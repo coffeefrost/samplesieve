@@ -16,7 +16,7 @@ from pathlib import Path
 import time
 from urllib.error import HTTPError, URLError
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 BASE = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items"
 API_HOST = "api.waterdata.usgs.gov"
@@ -25,6 +25,25 @@ MAX_PAGE_BYTES = 50 * 1024 * 1024
 MAX_PAGES = 1000
 MAX_FEATURES = 1_000_000
 PAGE_SIZE = 10_000
+
+
+class _OfficialHostRedirectHandler(HTTPRedirectHandler):
+    """Reject redirects that could leak an optional API key off the USGS host."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        parsed = urlparse(newurl)
+        if (
+            parsed.scheme != "https"
+            or parsed.hostname != API_HOST
+            or parsed.port not in (None, 443)
+            or parsed.username is not None
+            or parsed.password is not None
+        ):
+            raise ValueError("USGS redirect must remain on the official HTTPS API host")
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+_OPENER = build_opener(_OfficialHostRedirectHandler())
 
 
 def _parse_date(value: str) -> date:
@@ -59,7 +78,7 @@ def _fetch(url: str) -> bytes:
     request = Request(url, headers={"Accept": "application/geo+json", "User-Agent": USER_AGENT})
     for attempt in range(5):
         try:
-            with urlopen(request, timeout=60) as response:
+            with _OPENER.open(request, timeout=60) as response:
                 body = response.read(MAX_PAGE_BYTES + 1)
             if len(body) > MAX_PAGE_BYTES:
                 raise ValueError(f"USGS response exceeds {MAX_PAGE_BYTES} bytes")
