@@ -1,3 +1,10 @@
-from .core import Predicate, EncodedStream, encode, decode_numeric, query_mask, verify, to_bytes, from_bytes
+"""SemTrace: approximate numeric traces with exact registered decisions."""
+from .core import (
+    EncodedStream, Predicate, decode_numeric, encode, from_bytes,
+    query_mask, to_bytes, verify,
+)
 
-__all__ = ["Predicate", "EncodedStream", "encode", "decode_numeric", "query_mask", "verify", "to_bytes", "from_bytes"]
+__all__ = [
+    "EncodedStream", "Predicate", "decode_numeric", "encode", "from_bytes",
+    "query_mask", "to_bytes", "verify",
+]
