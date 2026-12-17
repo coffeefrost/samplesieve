@@ -12,7 +12,7 @@ SampleSieve is an experimental Python reference codec. Its binary parser accepts
 - The format does not provide encryption, access control, or provenance.
 - No independent security audit or sustained fuzzing campaign has been completed. CI now runs a short 10,000-iteration Atheris parser-fuzz smoke test, alongside property-based round-trip tests and malformed-metadata regression tests; these are not substitutes for a sustained campaign or independent review.
 - Do not use this prototype as a security boundary or as the sole source for safety-critical alarms.
-- The parser rejects containers above 64 MiB, sample counts above 1,000,000, more than 256 predicates, more than 4,000,000 total predicate-mask cells, metadata above 1 MiB, and mask sections above the derived predicate/sample limit. The combined mask-cell limit prevents compact packed masks from expanding into excessive Python tuple memory.
+- The parser rejects containers above 64 MiB, sample counts above 1,000,000, more than 256 predicates, more than 4,000,000 total predicate-mask cells, metadata above 1 MiB, and mask sections above the derived predicate/sample limit. The combined mask-cell limit prevents compact packed masks from expanding into excessive Python tuple memory. For `memoryview` inputs, the byte limit is checked with `nbytes` before copying the buffer.
 - The encoder caps sample and predicate iterables before fully consuming oversized inputs and stops after 50,000,000 sample comparisons per call.
 - Validate data and enforce resource limits at the application boundary when processing untrusted inputs.
 
