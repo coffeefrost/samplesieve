@@ -70,16 +70,25 @@ def peak_bytes(call):
         tracemalloc.stop()
 
 
-def isolated_peak_rss(codec: str, values: list[float], tolerance: float) -> int | None:
+def isolated_peak_rss(
+    codec: str, values: list[float], tolerance: float, repeats: int
+) -> tuple[int | None, int | None]:
     worker = Path(__file__).with_name("rss_worker.py")
-    completed = subprocess.run(
-        [sys.executable, str(worker), "--codec", codec, "--tolerance", str(tolerance)],
-        input=json.dumps(values, separators=(",", ":")),
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    return json.loads(completed.stdout)["peak_rss_bytes"]
+    measurements = []
+    payload = json.dumps(values, separators=(",", ":"))
+    for _ in range(repeats):
+        completed = subprocess.run(
+            [sys.executable, str(worker), "--codec", codec, "--tolerance", str(tolerance)],
+            input=payload,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        measurements.append(json.loads(completed.stdout)["peak_rss_bytes"])
+    available = [value for value in measurements if value is not None]
+    if not available:
+        return None, None
+    return int(statistics.median(available)), max(available)
 
 
 def main():
@@ -103,8 +112,11 @@ def main():
         "gorilla_encode_median_ms,chimp_encode_median_ms,chimp128_encode_median_ms,"
         "samplesieve_encode_median_ms,gorilla_decode_median_ms,chimp_decode_median_ms,"
         "chimp128_decode_median_ms,samplesieve_decode_median_ms,"
-        "gorilla_peak_rss_bytes,chimp_peak_rss_bytes,chimp128_peak_rss_bytes,"
-        "samplesieve_peak_rss_bytes,samplesieve_peak_tracemalloc_bytes,"
+        "gorilla_peak_rss_median_bytes,gorilla_peak_rss_max_bytes,"
+        "chimp_peak_rss_median_bytes,chimp_peak_rss_max_bytes,"
+        "chimp128_peak_rss_median_bytes,chimp128_peak_rss_max_bytes,"
+        "samplesieve_peak_rss_median_bytes,samplesieve_peak_rss_max_bytes,"
+        "samplesieve_peak_tracemalloc_bytes,"
         "numeric_max_error,registered_mask_exact"
     )
     for name, (values, tolerance) in datasets().items():
@@ -158,7 +170,7 @@ def main():
 
         sample_peak = peak_bytes(lambda: encode(values, [predicate], tolerance))
         rss = {
-            codec: isolated_peak_rss(codec, values, tolerance)
+            codec: isolated_peak_rss(codec, values, tolerance, args.repeats)
             for codec in ("gorilla", "chimp", "chimp128", "samplesieve")
         }
         gorilla_payload = gorilla_content["encoded"]
@@ -172,8 +184,11 @@ def main():
             f"{chimp_encode_ms:.3f},{chimp128_encode_ms:.3f},"
             f"{samplesieve_encode_ms:.3f},{gorilla_decode_ms:.3f},"
             f"{chimp_decode_ms:.3f},{chimp128_decode_ms:.3f},"
-            f"{samplesieve_decode_ms:.3f},{rss['gorilla']},"
-            f"{rss['chimp']},{rss['chimp128']},{rss['samplesieve']},"
+            f"{samplesieve_decode_ms:.3f},"
+            f"{rss['gorilla'][0]},{rss['gorilla'][1]},"
+            f"{rss['chimp'][0]},{rss['chimp'][1]},"
+            f"{rss['chimp128'][0]},{rss['chimp128'][1]},"
+            f"{rss['samplesieve'][0]},{rss['samplesieve'][1]},"
             f"{sample_peak},{observed_error:.12g},{mask_exact}"
         )
 
