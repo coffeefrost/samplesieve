@@ -26,3 +26,7 @@ A suitable next dataset is USGS instantaneous streamflow and gage-height data. T
 ## Scope still open
 
 This harness does not yet compare Chimp/Chimp128 or a separately implemented bounded-error Swing/Swinging Door baseline, and it does not yet include licensed real-world telemetry datasets. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
+
+## Chimp and Chimp128 implementation note
+
+The optional benchmark dependency pins `floatbungler==0.1.2`, a Rust-backed Python package providing Gorilla, Chimp, and Chimp128 encoders/decoders. Its maintainers describe it as an educational/reference implementation and explicitly state that the algorithms have not been tested against other implementations. SampleSieve benchmarks these as implementation-specific lossless baselines and verifies exact round-trips locally; this does not establish conformance with the original Chimp reference implementation. See [PyPI project documentation](https://pypi.org/project/floatbungler/) and [source repository](https://github.com/miikka/floatbungler).
