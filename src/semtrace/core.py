@@ -17,6 +17,9 @@ _MAGIC = b"STC1"
 # enormous sample counts that would trigger multi-gigabyte allocations on decode.
 _MAX_SAMPLES = 1_000_000
 _MAX_PREDICATES = 256
+# Bound decoded Python Boolean-mask cells, not only packed bytes. A packed
+# 32 MiB mask section can expand to multiple GiB of Python tuple references.
+_MAX_TOTAL_MASK_BITS = 4_000_000
 _MAX_PREDICATE_NAME_LENGTH = 1_024
 _MAX_METADATA_BYTES = 1_048_576
 _MAX_CONTAINER_BYTES = 64 * 1024 * 1024
@@ -116,6 +119,7 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
         raise ValueError("values must all be finite")
     if any(not isinstance(p, Predicate) for p in ps):
         raise TypeError("predicates must contain Predicate instances")
+    _check_mask_budget(len(xs), len(ps))
     if len({p.name for p in ps}) != len(ps):
         raise ValueError("predicate names must be unique")
     if not xs:
@@ -181,6 +185,13 @@ def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
     }
 
 
+def _check_mask_budget(sample_count: int, predicate_count: int) -> None:
+    if sample_count * predicate_count > _MAX_TOTAL_MASK_BITS:
+        raise ValueError(
+            f"total predicate mask cells exceed maximum {_MAX_TOTAL_MASK_BITS}"
+        )
+
+
 def _validate_stream(stream: EncodedStream) -> None:
     if not isinstance(stream, EncodedStream):
         raise TypeError("expected EncodedStream")
@@ -206,6 +217,7 @@ def _validate_stream(stream: EncodedStream) -> None:
             raise ValueError("anchor values must be finite")
     if len(stream.predicates) > _MAX_PREDICATES:
         raise ValueError(f"predicate count exceeds maximum {_MAX_PREDICATES}")
+    _check_mask_budget(stream.length, len(stream.predicates))
     if any(not isinstance(p, Predicate) for p in stream.predicates):
         raise ValueError("invalid predicate metadata")
     names = [p.name for p in stream.predicates]
@@ -280,6 +292,9 @@ def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
     offset += metadata_len
     if not isinstance(meta, list):
         raise ValueError("predicate metadata must be a list")
+    if len(meta) > _MAX_PREDICATES:
+        raise ValueError(f"predicate count exceeds maximum {_MAX_PREDICATES}")
+    _check_mask_budget(length, len(meta))
     try:
         predicates = tuple(Predicate(item["name"], item["op"], item["value"]) for item in meta)
     except (KeyError, TypeError, ValueError) as exc:
