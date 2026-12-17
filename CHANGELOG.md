@@ -6,7 +6,8 @@
 - Retained the `semtrace` distribution and import names for 0.2.x compatibility pending package-index name verification and a separately tested migration.
 - Added a deterministic encoder comparison-work ceiling and regression coverage.
 - Hardened predicate metadata parsing against duplicate keys, noncanonical entries, boolean thresholds, and excessively nested JSON.
-- Added an optional pinned Gorilla benchmark, synthetic signal-shape coverage, encode/decode timing, allocation measurement, and CI benchmark artifacts.
+- Added an optional pinned Gorilla benchmark, synthetic signal-shape coverage, two warmups and five-trial median timings, allocation measurement, and CI benchmark artifacts.
+- Added an optional Atheris parser fuzz target and a 10,000-iteration CI smoke run; a sustained fuzz campaign and independent security audit remain open.
 - Recorded the first CI synthetic comparison with explicit limitations; real-world data and additional codec baselines remain open.
 
 ## 0.2.0
