@@ -191,3 +191,26 @@ def test_parser_rejects_too_many_predicates_before_constructing_them():
     blob = body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
     with pytest.raises(ValueError, match="predicate count"):
         from_bytes(blob)
+
+
+
+def test_parser_rejects_mask_expansion_budget_before_unpacking_masks():
+    import json, struct, zlib
+    from semtrace import from_bytes
+
+    sample_count = 1_000_000
+    metadata = json.dumps(
+        [{"name": f"p{i}", "op": "gt", "value": 0} for i in range(5)],
+        separators=(",", ":"),
+    ).encode("utf-8")
+    packed_masks = bytes(5 * ((sample_count + 7) // 8))
+    body = (
+        struct.pack(">4sQIdII", b"STC1", sample_count, 2, 0.0, len(metadata), len(packed_masks))
+        + struct.pack(">Qd", 0, 0.0)
+        + struct.pack(">Qd", sample_count - 1, 0.0)
+        + metadata
+        + packed_masks
+    )
+    blob = body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
+    with pytest.raises(ValueError, match="total predicate mask cells"):
+        from_bytes(blob)
