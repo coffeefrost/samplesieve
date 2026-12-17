@@ -93,8 +93,15 @@ def decode_greedy_chord(
     if not anchors or anchors[0][0] != 0 or anchors[-1][0] != length - 1:
         raise ValueError("anchors must include both endpoints")
     if any(
+        not isinstance(anchor, (tuple, list)) or len(anchor) != 2
+        for anchor in anchors
+    ):
+        raise ValueError("each anchor must contain an index and value")
+    if any(
         isinstance(index, bool) or not isinstance(index, int)
-        or index < 0 or index >= length or not math.isfinite(value)
+        or index < 0 or index >= length
+        or isinstance(value, bool) or not isinstance(value, (int, float))
+        or not math.isfinite(value)
         for index, value in anchors
     ):
         raise ValueError("anchors must contain in-range indices and finite values")
@@ -122,7 +129,14 @@ def verify_greedy_chord(
     tolerance = float(tolerance)
     if not math.isfinite(tolerance) or tolerance < 0:
         raise ValueError("tolerance must be a finite non-negative number")
-    samples = [float(value) for value in values]
+    samples: list[float] = []
+    for value in values:
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("values must all be finite numbers")
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("values must all be finite numbers")
+        samples.append(number)
     reconstructed = decode_greedy_chord(len(samples), anchors)
     error = max(
         (abs(actual - approx) for actual, approx in zip(samples, reconstructed)),
