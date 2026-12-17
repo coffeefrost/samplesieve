@@ -4,7 +4,7 @@
 
 **Approximate the signal. Keep the events exact.**
 
-SampleSieve is an experimental codec for sampled numeric time series. The current package supports Python 3.11–3.14 (Python 3.10 reached end of life in October 2026). It stores two deliberately separate channels:
+SampleSieve is an experimental codec for sampled numeric time series. The current package supports Python 3.11–3.15 (Python 3.10 reached end of life in October 2026). It stores two deliberately separate channels:
 
 1. A piecewise-linear numeric reconstruction with a verified maximum absolute error bound at every original sample.
 2. Exact, bit-packed Boolean masks for predicates registered before encoding.
