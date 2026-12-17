@@ -1,0 +1,6 @@
+dataset,n,anchors,raw_bytes,zlib_raw_bytes,gorilla_payload_bytes,gorilla_framed_estimate_bytes,samplesieve_bytes,zlib_samplesieve_bytes,gorilla_encode_ms,samplesieve_encode_ms,gorilla_decode_ms,samplesieve_decode_ms,samplesieve_peak_tracemalloc_bytes,numeric_max_error,registered_mask_exact
+smooth,4096,109,32768,29911,27045,27054,2333,1215,3.876,4.535,19.263,0.354,93088,0.149815525721,True
+smooth_spikes,4096,118,32768,29911,28839,28848,2477,1301,3.946,5.045,21.905,0.330,87904,0.149815525721,True
+periodic,4096,811,32768,31684,33699,33708,13565,8612,3.800,9.236,18.649,0.486,177096,0.099410329923,True
+noise,4096,3885,32768,31505,33794,33803,62749,40548,3.678,22.056,15.845,1.184,525552,0.495372552192,True
+rare_spikes,4096,2,32768,94,528,537,621,84,1.566,0.817,1.036,0.287,75032,45,True
