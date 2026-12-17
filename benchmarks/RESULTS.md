@@ -1,13 +1,14 @@
 # First synthetic comparison results
 
-**Run:** GitHub Actions [#49969837966](https://github.com/coffeefrost/samplesieve/actions/runs/49969837966)  
-**Runtime:** Ubuntu GitHub-hosted runner, Python 3.12  
+**Run:** GitHub Actions [#49970020651](https://github.com/coffeefrost/samplesieve/actions/runs/49970020651)  
+**Runtime:** Ubuntu GitHub-hosted runner, Python 3.12.16  
 **Reference:** `gorillacompression==1.0.2`  
+**Protocol:** Two warmups, five timed trials; median encode/decode times  
 **Dataset:** Five deterministic synthetic signals, 4,096 float64 samples each  
 **Raw output:** [ci-synthetic-python312.csv](results/ci-synthetic-python312.csv)  
-**Downloadable CI artifact:** [benchmark CSV artifact](https://github.com/coffeefrost/samplesieve/actions/runs/49969837966)
+**Downloadable CI artifact:** [benchmark CSV artifact](https://github.com/coffeefrost/samplesieve/actions/runs/49970020651)
 
-These are single-run CI observations, not publication-quality performance measurements. Hosted-runner hardware and load vary. Do not generalize the timings or treat this as proof that SampleSieve is better overall.
+These are reproducible CI observations, not publication-quality performance measurements. Hosted-runner hardware and load vary. Do not generalize the timings or treat this as proof that SampleSieve is better overall.
 
 ## Storage results
 
@@ -32,8 +33,8 @@ The raw float64 size is 32,768 bytes in every row. Gorilla's values-only payload
 
 ## Timing and memory
 
-The one-run measurements are in the CSV. SampleSieve's memory column is Python allocation peak from `tracemalloc`, not process RSS, and Gorilla's allocation peak is not measured. Encode/decode times are not statistically robust and should not be compared as production throughput.
+The CSV reports median timings after two warmups and five trials. SampleSieve's memory column is Python allocation peak from `tracemalloc`, not process RSS, and Gorilla's allocation peak is not measured. Timings remain dependent on the shared hosted runner and should not be read as production throughput.
 
 ## Next research requirements
 
-This is a harness smoke test. It still needs repeated trials with warmups and medians/dispersion, peak process RSS for both codecs, Chimp/Chimp128, a separately implemented bounded-error Swing/Swinging Door baseline, and licensed real-world telemetry datasets with provenance. See [benchmark methodology](README.md) and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
+This remains a synthetic harness. It still needs Chimp/Chimp128, a separately implemented bounded-error Swing/Swinging Door baseline, licensed real-world telemetry datasets with provenance, process RSS for both codecs, and independent reproduction. See [benchmark methodology](README.md) and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
