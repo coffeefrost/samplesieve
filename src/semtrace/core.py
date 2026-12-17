@@ -40,7 +40,7 @@ class Predicate:
             raise ValueError("predicate name must be a non-empty string")
         if len(self.name) > _MAX_PREDICATE_NAME_LENGTH:
             raise ValueError(f"predicate name exceeds maximum length {_MAX_PREDICATE_NAME_LENGTH}")
-        if self.op not in _OPS:
+        if not isinstance(self.op, str) or self.op not in _OPS:
             raise ValueError(f"unsupported predicate operator: {self.op}")
         try:
             threshold = float(self.value)
