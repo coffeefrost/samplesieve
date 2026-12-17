@@ -266,7 +266,7 @@ def test_property_based_round_trip_preserves_masks_and_error_bound():
         restored = from_bytes(to_bytes(stream))
         assert query_mask(restored, "positive") == tuple(x > 0 for x in values)
         assert verify(restored, values)["passed"]
-        assert verify(restored, values)["numeric_max_error"] <= tolerance + 1e-12
+        assert verify(restored, values)["numeric_max_error"] <= tolerance
 
     check()
 
@@ -298,3 +298,19 @@ def test_parser_rejects_excessively_nested_json_metadata_cleanly():
 def test_predicate_rejects_boolean_threshold():
     with pytest.raises(ValueError, match="finite number"):
         Predicate("boolean-threshold", "gt", True)
+
+
+def test_verify_does_not_allow_error_above_requested_tolerance():
+    from semtrace.core import EncodedStream
+
+    stream = EncodedStream(
+        length=3,
+        anchors=((0, 0.0), (2, 0.0)),
+        predicates=(),
+        masks=(),
+        max_error_bound=0.0,
+    )
+    report = verify(stream, [0.0, 1e-13, 0.0])
+    assert report["numeric_max_error"] == 1e-13
+    assert not report["numeric_bound_ok"]
+    assert not report["passed"]
