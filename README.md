@@ -70,6 +70,7 @@ Starting points:
 - [MILTON: quantifying the impact of lossy transformations on event detection](https://dbis.ipd.kit.edu/english/722_2411.php)
 - [Evaluation of lossy compression and change-detection combinations](https://www.sciencedirect.com/science/article/pii/S0306437916300266)
 - [Sempress Core: semantic compression for numeric tabular data](https://github.com/jalyper/sempress-core)
+- [Progressive Bounded Error Piecewise Linear Approximation / Swing-RR](https://pmc.ncbi.nlm.nih.gov/articles/PMC11722988/) — directly relevant to SemTrace's piecewise-linear bounded-error numeric channel.
 - [Gorilla: A Fast, Scalable, In-Memory Time Series Database](https://www.vldb.org/pvldb/vol8/p1816-teller.pdf)
 - [Chimp: Efficient Lossless Floating Point Compression](https://www.vldb.org/pvldb/vol15/p3058-li.pdf)
 
