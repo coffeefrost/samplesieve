@@ -71,7 +71,7 @@ USGS legacy WaterServices is scheduled to shut down on 2027-02-22. Do not build 
 
 **Exit criteria:** timestamp and channel semantics are explicit, tested, and losslessly round-trip.
 
-Design a v2 format rather than silently changing v1.
+Design a v2 format rather than silently changing v1. The initial logical-model proposal is recorded in [ADR 0001](docs/adr/0001-timestamped-multichannel-v2.md); it is proposed, not an approved wire-format specification.
 
 - Signed 64-bit integer timestamps with explicit unit and epoch; normalize interchange timestamps to UTC while preserving source-time metadata when needed.
 - Distinguish event/sample time from ingestion/receive time.
@@ -153,7 +153,7 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 3. [x] Establish the USGS acquisition utility and manual workflow; retrieve and review the bounded sample next.
 4. [x] Add isolated-process RSS measurement and improve reproducibility reporting; validate the first expanded artifact.
 5. Implement and validate a bounded-error Swinging Door reference.
-6. Write the timestamped v2 schema ADR.
+6. [x] Draft the timestamped multi-channel v2 logical-model ADR; obtain review and resolve open schema decisions before implementation.
 7. Prototype streaming only after algorithm and invariants are agreed.
 8. [x] Draft a scoped paid evaluation offer; run customer discovery and secure a paid design-partner pilot.
 
