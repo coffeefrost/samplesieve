@@ -3,6 +3,7 @@
 ## Unreleased
 
 - Reject invalid UTF-8 predicate names in manually constructed encoded streams.
+- Validate manually constructed streams before dictionary export.
 - Rebranded the project as SampleSieve and clarified its core promise: error-bounded numeric approximation with exact registered event masks.
 - Added the `samplesieve-demo` CLI entry point while retaining `semtrace-demo` as a compatibility alias.
 - Retained the `semtrace` distribution and import names for 0.2.x compatibility pending package-index name verification and a separately tested migration.
