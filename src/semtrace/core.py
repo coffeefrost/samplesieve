@@ -93,6 +93,7 @@ class EncodedStream:
         return from_bytes(data)
 
     def as_dict(self) -> dict:
+        _validate_stream(self)
         return {
             "format": "semtrace/1",
             "length": self.length,
