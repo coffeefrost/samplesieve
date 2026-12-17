@@ -6,7 +6,7 @@ Please do not publish exploitable details in a public issue. Use GitHub's privat
 
 ## Scope and current limitations
 
-SampleSieve is an experimental Python reference codec. The current package support floor is Python 3.11–3.15; Python 3.10 is end-of-life and is no longer in the supported CI matrix. Its binary parser accepts untrusted byte input and should be treated as attack surface.
+SampleSieve is an experimental Python reference codec. The current package support range is Python 3.11–3.15; Python 3.10 is end-of-life and is no longer in the supported CI matrix. Its binary parser accepts untrusted byte input and should be treated as attack surface.
 
 - CRC-32 is used for accidental-corruption detection, not authenticity or tamper resistance.
 - The format does not provide encryption, access control, or provenance.
