@@ -7,7 +7,7 @@ name = "semtrace"
 version = "0.2.0"
 description = "Error-bounded time-series approximation with exact registered event masks"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 license = "MIT"
 authors = [{name = "Coffee Froth"}]
 keywords = ["time-series", "compression", "telemetry", "event-preservation", "binary-format", "piecewise-linear"]
@@ -15,10 +15,10 @@ keywords = ["time-series", "compression", "telemetry", "event-preservation", "bi
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3",
-  "Programming Language :: Python :: 3.10",
   "Programming Language :: Python :: 3.11",
   "Programming Language :: Python :: 3.12",
   "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
   "Topic :: Scientific/Engineering",
 ]
 
