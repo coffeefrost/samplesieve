@@ -50,7 +50,7 @@ Let \(N\) be the number of samples, \(K\) the number of retained anchors, and \(
 - Input materialization is \(O(N)\).
 - Predicate evaluation and mask storage are \(O(NP)\) time and \(O(NP)\) bits, respectively (excluding Python object overhead).
 - The current subdivision implementation scans the interior of each processed interval. Its worst-case running time can be \(O(N^2)\); balanced subdivision is approximately \(O(N\log N)\). It is a reference implementation, not a high-throughput streaming codec.
-- The implementation currently caps samples at 1,000,000, predicates at 256, predicate names at 1,024 characters, metadata at 1 MiB, and serialized containers at 64 MiB.
+- The implementation currently caps samples at 1,000,000, predicates at 256, total mask cells at 4,000,000, encoder sample comparisons at 50,000,000 per call, predicate names at 1,024 characters, metadata at 1 MiB, and serialized containers at 64 MiB. The comparison budget makes worst-case subdivision fail predictably rather than consuming unbounded CPU.
 
 ## Research questions
 
