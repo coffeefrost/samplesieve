@@ -269,3 +269,8 @@ def test_property_based_round_trip_preserves_masks_and_error_bound():
         assert verify(restored, values)["numeric_max_error"] <= tolerance + 1e-12
 
     check()
+
+
+def test_predicate_rejects_non_string_operator_cleanly():
+    with pytest.raises(ValueError, match="unsupported predicate operator"):
+        Predicate("bad-op", [], 1)
