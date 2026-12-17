@@ -14,7 +14,7 @@ The masks do not detect unregistered events, infer behavior between samples, or 
 
 | Area | Current reference | Engineering implication |
 |---|---|---|
-| Python runtime | Python 3.10 reached end of life on 2026-10-01; package floor raised to 3.11 | Test maintained Python releases and avoid EOL runtimes. |
+| Python runtime | Python 3.10 reached end of life on 2026-10-01; package floor raised to 3.11 | Test maintained Python releases and avoid EOL runtimes; CI now includes stable Python 3.15. |
 | Observability | OpenTelemetry semantic conventions 1.46.0 | Expose stable metrics/traces for duration, bytes, errors, fallback, queue pressure, and resource use; avoid high-cardinality labels. |
 | Time-series storage | Apache IoTDB documents PLAIN, TS_2DIFF, RLE, Gorilla, Chimp, SPRINTZ and RLBE | Benchmark against native database choices and deployed customer paths, not only Python libraries. |
 | Public telemetry | USGS Water Data OGC APIs, including continuous observations | Use the modern OGC API and record full provenance. Do not build new tooling on legacy WaterServices. |
@@ -120,7 +120,7 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 
 - [x] Add CodeQL security-extended analysis, weekly Dependabot updates for pip and GitHub Actions, and pip-audit to CI; the first CodeQL analysis completed successfully and the dependency audit passed.
 - [x] Pin checkout, setup-python, upload-artifact, and CodeQL actions to immutable commit SHAs.
-- [x] Expand the test matrix to Python 3.11–3.14 across Ubuntu, macOS, and Windows.
+- [x] Expand the test matrix to Python 3.11–3.15 across Ubuntu, macOS, and Windows.
 - [ ] Threat model parser, ingestion, configuration, credentials, update path, and any future control plane.
 - [ ] Fuzz parser and streaming state machine continuously with a maintained corpus, not only a short smoke test.
 - [ ] Independent review of parser, arithmetic, binary format, and fallback semantics.
