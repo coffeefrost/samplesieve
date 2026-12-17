@@ -203,9 +203,12 @@ def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
     _validate_stream(stream)
     if len(original) != stream.length:
         raise ValueError("original length does not match encoded stream")
-    xs = [float(x) for x in original]
+    try:
+        xs = [float(x) for x in original]
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("original values must all be finite numbers") from exc
     if any(not math.isfinite(x) for x in xs):
-        raise ValueError("original values must all be finite")
+        raise ValueError("original values must all be finite numbers")
     reconstructed = decode_numeric(stream)
     max_error = max((abs(a - b) for a, b in zip(xs, reconstructed)), default=0.0)
     predicate_ok = all(query_mask(stream, p.name) == tuple(p.evaluate(x) for x in xs) for p in stream.predicates)
