@@ -21,11 +21,11 @@ The included deterministic synthetic signals cover smooth, smooth-with-spikes, p
 
 ## Real-world data candidates
 
-A suitable next dataset is USGS instantaneous streamflow and gage-height data. The [USGS Instantaneous Values API](https://waterservices.usgs.gov/docs/instantaneous-values/instantaneous-values-details/) documents site, parameter, and date-range queries; USGS states that USGS-authored or produced data are generally public domain and asks users to credit the agency ([USGS data licensing](https://www.usgs.gov/data-management/data-licensing)). Any adopted sample must still record the exact query, retrieval date, parameter codes, qualifiers, missing-value handling, and checksum.
+A suitable next dataset is USGS continuous streamflow and gage-height observations from the modern [USGS Water Data OGC API](https://api.waterdata.usgs.gov/docs/ogcapi/). The API exposes a continuous observations collection and paginated item endpoint. USGS states the data are U.S. Government work in the public domain and requests attribution. See [benchmarks/REAL_DATA.md](REAL_DATA.md) for the acquisition manifest and guardrails. Do not build new tooling on legacy WaterServices: USGS schedules its shutdown for 2027-02-22.
 
 ## Scope still open
 
-Chimp and Chimp128 are now included as pinned, implementation-specific lossless baselines. Their package maintainers explicitly state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. A separately implemented bounded-error Swing/Swinging Door baseline and licensed real-world telemetry datasets remain outstanding. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
+Chimp and Chimp128 are now included as pinned, implementation-specific lossless baselines. Their package maintainers explicitly state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. A separately implemented bounded-error Swing/Swinging Door baseline and a retrieved, validated real-world telemetry dataset remain outstanding. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
 
 ## Chimp and Chimp128 implementation note
 
