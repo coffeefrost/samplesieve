@@ -44,7 +44,7 @@ jobs:
       - run: python -m pip install --upgrade pip
       - run: python -m pip install -e ".[benchmark]"
       - run: python benchmarks/bench.py --repeats 5 | tee benchmark-results.csv
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: samplesieve-benchmark-${{ github.sha }}
           path: benchmark-results.csv
