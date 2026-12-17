@@ -454,3 +454,11 @@ def test_verify_rejects_boolean_original_samples():
     )
     with pytest.raises(ValueError, match="original values must all be finite numbers"):
         verify(stream, [True])
+
+
+
+def test_query_mask_rejects_malformed_encoded_stream():
+    stream = encode([1.0, 2.0], [Predicate("event", "ge", 1.5)], 0.0)
+    object.__setattr__(stream, "masks", (("event", (True,)),))
+    with pytest.raises(ValueError, match="invalid predicate mask"):
+        query_mask(stream, "event")
