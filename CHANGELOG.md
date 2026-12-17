@@ -8,6 +8,7 @@
 - Hardened predicate metadata parsing against duplicate keys, noncanonical entries, boolean thresholds, and excessively nested JSON.
 - Added an optional pinned Gorilla benchmark, synthetic signal-shape coverage, two warmups and five-trial median timings, allocation measurement, and CI benchmark artifacts.
 - Added an optional Atheris parser fuzz target and a 10,000-iteration CI smoke run; a sustained fuzz campaign and independent security audit remain open.
+- Hardened parser input sizing by checking memoryview byte length before copying and added regression tests for oversized views and invalid input types.
 - Recorded the first CI synthetic comparison with explicit limitations; real-world data and additional codec baselines remain open.
 
 ## 0.2.0
