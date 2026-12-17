@@ -15,6 +15,10 @@ USGS describes continuous measurements as automated sensor observations, often a
 
 Do not use legacy waterservices.usgs.gov for new tooling. USGS states that legacy WaterServices is scheduled to shut down on **2027-02-22**. New benchmark acquisition must use api.waterdata.usgs.gov.
 
+## Candidate station and parameter
+
+USGS station **USGS-01646500** (Potomac River near Washington, DC, Little Falls Pumping Station) lists continuous discharge parameter **00060** in the USGS station record, with observations reported through 2026-12-16. This confirms the station/parameter are real candidates; it does not confirm that the modern OGC API query has been executed. A bounded January 2024 query is the first reproducibility test. See the [USGS station record](https://waterdata.usgs.gov/usa/nwis/uv?site_no=01646500).
+
 ## Dataset selection protocol
 
 No real dataset is bundled or claimed as evaluated yet. Before committing a sample:
