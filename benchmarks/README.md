@@ -9,7 +9,7 @@ python -m pip install -e ".[benchmark]"
 python benchmarks/bench.py --repeats 5
 ```
 
-The optional benchmark extra pins `gorillacompression==1.0.2`, a Python implementation of Gorilla's lossless floating-point value codec. The harness checks that Gorilla decodes every value exactly. It compares its values-only encoded payload against SampleSieve's complete serialized container; the Gorilla framed estimate adds an 8-byte sample count and 1-byte float-format tag, but does not include Python object overhead. Raw float64 and zlib(raw) are also reported.
+The optional benchmark extra pins `gorillacompression==1.0.2`, the [Python Gorilla implementation](https://github.com/ghilesmeddour/gorilla-time-series-compression) of the [Gorilla lossless time-series codec](https://www.vldb.org/pvldb/vol8/p1816-teller.pdf). The harness checks that Gorilla decodes every value exactly. It compares its values-only encoded payload against SampleSieve's complete serialized container; the Gorilla framed estimate adds an 8-byte sample count and 1-byte float-format tag, but does not include Python object overhead. Raw float64 and zlib(raw) are also reported.
 
 SampleSieve uses a registered `value >= 80` predicate and verifies exact mask equality and its numeric error bound on every dataset. Gorilla is lossless, so its values can be used to recompute any predicate; the two systems have different guarantees and are not interchangeable. SampleSieve's payload includes its registered mask and metadata.
 
@@ -18,6 +18,10 @@ The benchmark performs two warmups and reports median encode/decode wall-clock t
 ## Signal shapes
 
 The included deterministic synthetic signals cover smooth, smooth-with-spikes, periodic, random-noise, and rare-spike cases. They are useful for regression and for exposing expected failure modes: noisy inputs can expand, while lossless Gorilla may retain more precision than SampleSieve needs.
+
+## Real-world data candidates
+
+A suitable next dataset is USGS instantaneous streamflow and gage-height data. The [USGS Instantaneous Values API](https://waterservices.usgs.gov/docs/instantaneous-values/instantaneous-values-details/) documents site, parameter, and date-range queries; USGS states that USGS-authored or produced data are generally public domain and asks users to credit the agency ([USGS data licensing](https://www.usgs.gov/data-management/data-licensing)). Any adopted sample must still record the exact query, retrieval date, parameter codes, qualifiers, missing-value handling, and checksum.
 
 ## Scope still open
 
