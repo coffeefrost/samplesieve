@@ -406,3 +406,18 @@ def test_utf8_predicate_name_survives_binary_round_trip():
     restored = from_bytes(to_bytes(encode(values, [predicate], tolerance=0.0)))
     assert query_mask(restored, predicate.name) == (False, True, False)
     assert verify(restored, values)["passed"]
+
+def test_stream_rejects_invalid_utf8_predicate_name_even_if_mutated():
+    from semtrace import EncodedStream
+
+    predicate = Predicate("valid", "gt", 0.0)
+    object.__setattr__(predicate, "name", "invalid-\ud800-name")
+    stream = EncodedStream(
+        length=1,
+        anchors=((0, 0.0),),
+        predicates=(predicate,),
+        masks=((predicate.name, (False,)),),
+        max_error_bound=0.0,
+    )
+    with pytest.raises(ValueError, match="invalid predicate metadata"):
+        decode_numeric(stream)
