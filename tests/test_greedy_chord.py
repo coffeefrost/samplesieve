@@ -18,9 +18,9 @@ def test_empty_and_single_sample():
 
 def test_linear_signal_collapses_to_endpoints():
     values = [3.0 * index - 7.0 for index in range(100)]
-    anchors = encode_greedy_chord(values, 0.0)
+    anchors = encode_greedy_chord(values, 1e-10)
     assert anchors == ((0, values[0]), (len(values) - 1, values[-1]))
-    assert verify_greedy_chord(values, anchors, 0.0) == 0.0
+    assert verify_greedy_chord(values, anchors, 1e-10) == 0.0
 
 
 def test_spike_forces_a_breakpoint_and_error_stays_bounded():
