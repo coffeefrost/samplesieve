@@ -421,3 +421,16 @@ def test_stream_rejects_invalid_utf8_predicate_name_even_if_mutated():
     )
     with pytest.raises(ValueError, match="invalid predicate metadata"):
         decode_numeric(stream)
+
+def test_as_dict_rejects_malformed_encoded_stream():
+    from semtrace import EncodedStream
+
+    stream = EncodedStream(
+        length=1,
+        anchors=None,
+        predicates=(),
+        masks=(),
+        max_error_bound=0.0,
+    )
+    with pytest.raises(ValueError, match="anchors must be a sequence"):
+        stream.as_dict()
