@@ -66,4 +66,4 @@ def test_decoder_rejects_missing_or_reversed_endpoints():
     with pytest.raises(ValueError, match="both endpoints"):
         decode_greedy_chord(3, ((1, 1.0), (2, 2.0)))
     with pytest.raises(ValueError, match="strictly increasing"):
-        decode_greedy_chord(3, ((0, 0.0), (2, 2.0), (1, 1.0)))
+        decode_greedy_chord(4, ((0, 0.0), (2, 2.0), (1, 1.0), (3, 3.0)))
