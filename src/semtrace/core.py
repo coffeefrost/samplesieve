@@ -276,6 +276,8 @@ def _validate_stream(stream: EncodedStream) -> None:
         raise ValueError("masks must be a sequence")
     if any(not isinstance(entry, (tuple, list)) or len(entry) != 2 for entry in stream.masks):
         raise ValueError("each mask entry must contain a name and mask")
+    if any(not isinstance(name, str) for name, _ in stream.masks):
+        raise ValueError("mask names must be strings")
     if len(stream.masks) != len(names) or {n for n, _ in stream.masks} != set(names):
         raise ValueError("predicate metadata and masks do not match")
     if any(
