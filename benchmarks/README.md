@@ -23,6 +23,23 @@ The included deterministic synthetic signals cover smooth, smooth-with-spikes, p
 
 A suitable next dataset is USGS continuous streamflow and gage-height observations from the modern [USGS Water Data OGC API](https://api.waterdata.usgs.gov/docs/ogcapi/). The API exposes a continuous observations collection and paginated item endpoint. USGS states the data are U.S. Government work in the public domain and requests attribution. See [benchmarks/REAL_DATA.md](REAL_DATA.md) for the acquisition manifest and guardrails. Do not build new tooling on legacy WaterServices: USGS schedules its shutdown for 2027-02-22.
 
+## Fetching a reproducible USGS sample
+
+The standard-library downloader preserves each raw GeoJSON page, follows the API's pagination links, writes a field-projection CSV, and records SHA-256 hashes and query provenance. It validates the station/parameter identifiers and enforces the USGS three-year continuous-query limit. Optional API credentials are read from the USGS_API_KEY environment variable and are redacted from the manifest.
+
+Example (the station/parameter pair is documented by USGS as a current continuous discharge series; this specific date-range query still needs to be executed and validated):
+
+```bash
+python benchmarks/fetch_usgs.py \
+  --site USGS-01646500 \
+  --parameter 00060 \
+  --start 2024-01-01 \
+  --end 2024-01-07 \
+  --output benchmarks/data/usgs-01646500-00060-2024-01
+```
+
+The downloader is an acquisition utility, not a benchmark result. Do not add downloaded data or claim real-data performance until the retrieval, manifest, preprocessing, and checksum have been reviewed. See [REAL_DATA.md](REAL_DATA.md).
+
 ## Scope still open
 
 Chimp and Chimp128 are now included as pinned, implementation-specific lossless baselines. Their package maintainers explicitly state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. A separately implemented bounded-error Swing/Swinging Door baseline and a retrieved, validated real-world telemetry dataset remain outstanding. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
