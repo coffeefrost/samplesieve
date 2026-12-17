@@ -67,7 +67,7 @@ Historical raw/zlib-only measurements from an earlier local run (Python 3.13; re
 | Smooth + 3 spikes | 118 | 32,768 B | 29,911 B | 2,481 B | 1,306 B |
 | Random noise | 3,885 | 32,768 B | 31,505 B | 62,753 B | 41,070 B |
 
-These are illustrative synthetic measurements, not general performance claims. For the current Gorilla comparison, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark is included so users can reproduce and challenge the result. Chimp/Chimp128 and a separately implemented bounded-error Swing/Swinging Door baseline have not yet been completed.
+These are illustrative synthetic measurements, not general performance claims. For the current comparison and raw CI artifact, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark now includes pinned Chimp/Chimp128 baselines; the latest CI artifact is linked from the results page. A separately implemented bounded-error Swing/Swinging Door baseline remains outstanding.
 
 ## Rare-event example
 
@@ -78,6 +78,12 @@ python examples/rare_event.py
 ```
 
 See [SECURITY.md](SECURITY.md) for the parser threat model and responsible reporting guidance.
+
+## Commercial direction
+
+The most plausible initial market is industrial and IoT telemetry preprocessing: reduce the amount of numeric history sent to or retained by an existing historian while keeping explicitly registered alarm conditions exact at the sampled input points. SampleSieve is not a historian, alerting system, or drop-in replacement for InfluxDB, Apache IoTDB, TimescaleDB, or an industrial PI system.
+
+The commercial hypothesis is an edge-side SDK/agent plus paid deployment, integration, validation, and support—not a paywall around the current reference codec. Before making a savings claim or charging for a production deployment, the project needs timestamp-aware records, bounded-memory streaming, real customer telemetry evaluations, event-fidelity studies, operational observability, and an independently reproducible benchmark. See [COMMERCIALIZATION.md](COMMERCIALIZATION.md) for customer hypotheses, monetization options, validation gates, and risks.
 
 ## Prior art and research status
 
