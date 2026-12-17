@@ -462,3 +462,22 @@ def test_query_mask_rejects_malformed_encoded_stream():
     object.__setattr__(stream, "masks", (("event", (True,)),))
     with pytest.raises(ValueError, match="invalid predicate mask"):
         query_mask(stream, "event")
+
+
+
+@pytest.mark.parametrize("value", ["1.0", b"1.0", bytearray(b"1.0")])
+def test_encoder_rejects_textual_numeric_samples(value):
+    with pytest.raises(ValueError, match="values must all be finite numbers"):
+        encode([value], [], 0.0)
+
+
+@pytest.mark.parametrize("tolerance", [True, "0.1", b"0.1"])
+def test_encoder_rejects_boolean_or_textual_tolerance(tolerance):
+    with pytest.raises(ValueError, match="tolerance must be finite and non-negative"):
+        encode([1.0, 2.0], [], tolerance)
+
+
+def test_verify_rejects_textual_original_samples():
+    stream = encode([1.0, 2.0], [], 0.0)
+    with pytest.raises(ValueError, match="original values must all be finite numbers"):
+        verify(stream, ["1.0", 2.0])
