@@ -11,14 +11,14 @@ SampleSieve is an experimental codec for sampled numeric time series. It stores 
 
 A short spike may be smoothed out of the approximate waveform while its registered event mask still records the exact samples at which the condition was true.
 
-This is not lossless numeric compression. Original numeric samples between retained anchors are discarded. The current Python distribution and import name remain `semtrace` for 0.2.x compatibility; the project branding is SampleSieve. A package-namespace migration will be handled as a separately tested compatibility change.
+This is not lossless numeric compression. Original numeric samples between retained anchors are discarded. The current Python distribution and import name remain `semtrace` for 0.2.x compatibility. The `samplesieve-demo` command is the branded entry point; `semtrace-demo` remains as a compatibility alias. The distribution name will only change after its package-index availability and migration path are verified.
 
 ## Install and run
 
 ```bash
 python -m pip install -e ".[dev]"
 python -m pytest -q
-semtrace-demo
+samplesieve-demo  # semtrace-demo remains available as a compatibility alias
 ```
 
 ## Minimal API
