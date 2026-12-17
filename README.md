@@ -57,7 +57,7 @@ See [DESIGN.md](DESIGN.md) for the mathematical invariants, correctness argument
 
 ## Preliminary synthetic benchmark
 
-Run `python benchmarks/bench.py` after installing the package. The benchmark uses deterministic synthetic signals (4,096 float64 samples) and reports raw, zlib, SampleSieve, and zlib(SampleSieve) sizes, encoding time, and error-bound verification.
+Run `python -m pip install -e ".[benchmark]"` followed by `python benchmarks/bench.py`. The reproducible harness compares raw float64, zlib(raw), Gorilla lossless value encoding, SampleSieve, and zlib(SampleSieve) across deterministic synthetic signal shapes. It reports encoded sizes, encode/decode times, SampleSieve allocation peak, numeric error, and exact registered-mask verification. Gorilla is a lossless baseline; SampleSieve is bounded-error, so their guarantees differ. See [benchmark methodology](benchmarks/README.md) for accounting details and limitations.
 
 One local run (Python 3.13) produced:
 
