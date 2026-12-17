@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import sys
 
 
@@ -14,7 +15,11 @@ def main() -> None:
     args = parser.parse_args()
 
     values = json.load(sys.stdin)
-    if not isinstance(values, list) or any(type(value) not in (int, float) for value in values):
+    if not isinstance(values, list) or any(
+        type(value) not in (int, float)
+        or (isinstance(value, float) and not math.isfinite(value))
+        for value in values
+    ):
         raise ValueError("worker input must be a JSON array of finite numbers")
 
     if args.codec == "gorilla":
