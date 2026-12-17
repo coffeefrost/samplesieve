@@ -1,6 +1,6 @@
 # Contributing
 
-SampleSieve is an experimental reference implementation. The supported Python range is 3.11–3.14; Python 3.10 is end-of-life. Contributions should prioritize correctness, explicit guarantees, and reproducibility over headline compression ratios.
+SampleSieve is an experimental reference implementation. The supported Python range is 3.11–3.15; Python 3.10 is end-of-life. Contributions should prioritize correctness, explicit guarantees, and reproducibility over headline compression ratios.
 
 ## Development
 
