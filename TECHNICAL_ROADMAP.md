@@ -50,9 +50,9 @@ References:
 - [x] Raw, zlib(raw), Gorilla, Chimp, Chimp128 and SampleSieve benchmark paths.
 - [x] Exact local round-trip checks for lossless codecs; SampleSieve error-bound and mask checks.
 - [x] Median timings with warmups and downloadable CI CSV artifact.
-- [ ] Extract/review Chimp and Chimp128 artifact values; never backfill estimates.
+- [x] Extract and review the expanded Chimp/Chimp128 artifact values; publish the measured payload sizes and retain the raw CI artifact. Canonical conformance remains open.
 - [ ] Add a separately implemented bounded-error Swinging Door baseline only after deriving and testing its precise sampled-point guarantee.
-- [x] Add isolated-process peak RSS measurement for Gorilla, Chimp, Chimp128, and SampleSieve; retain tracemalloc as a separate SampleSieve Python-allocation metric. The expanded CI benchmark passed; review raw artifact values before copying them into the static results table.
+- [x] Add isolated-process peak RSS measurement for Gorilla, Chimp, Chimp128, and SampleSieve; retain tracemalloc as a separate SampleSieve Python-allocation metric. Reviewed values are published in benchmarks/RESULTS.md; this run's process-level RSS does not establish a codec memory winner.
 - [ ] Report trial dispersion, CPU model, OS/kernel, Python/compiler/dependency versions, and power settings.
 - [ ] Include timestamps, masks, metadata, indexes, checksums, framing, and transport overhead.
 - [ ] Compare with native deadband and compression options in a real target database.
@@ -149,9 +149,9 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 ## Current execution order
 
 1. [x] Modernize CI and automated security checks (cross-platform Python matrix, CodeQL, Dependabot, pip-audit).
-2. Correct benchmark documentation and extract the new benchmark artifact.
+2. [x] Correct benchmark documentation and publish the reviewed expanded benchmark artifact values; continue to label the evidence as synthetic and environment-specific.
 3. [x] Establish the USGS acquisition utility and manual workflow; retrieve and review the bounded sample next.
-4. [x] Add isolated-process RSS measurement and improve reproducibility reporting; validate the first expanded artifact.
+4. [x] Add isolated-process RSS measurement and improve reproducibility reporting; validate and publish the expanded artifact results.
 5. Implement and validate a bounded-error Swinging Door reference.
 6. [x] Draft the timestamped multi-channel v2 logical-model ADR; obtain review and resolve open schema decisions before implementation.
 7. Prototype streaming only after algorithm and invariants are agreed.
