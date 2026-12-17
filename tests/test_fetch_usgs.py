@@ -75,6 +75,15 @@ def test_download_preserves_raw_pages_and_records_provenance(tmp_path, monkeypat
 
     assert manifest["observation_count"] == 2
     assert manifest["missing_value_count"] == 1
+    assert manifest["timestamp_coverage_utc"]["first"] == "2024-01-01T00:00:00+00:00"
+    assert manifest["timestamp_coverage_utc"]["last"] == "2024-01-01T00:15:00+00:00"
+    assert manifest["sampling_interval_seconds"] == {
+        "count": 1,
+        "minimum_seconds": 900.0,
+        "median_seconds": 900.0,
+        "maximum_seconds": 900.0,
+    }
+    assert manifest["unit_of_measure_values"] == ["ft3/s"]
     assert len(manifest["pages"]) == 2
     assert (output / "raw-pages" / "page-0001.geojson").read_bytes() == page_one
     assert (output / "raw-pages" / "page-0002.geojson").read_bytes() == page_two
