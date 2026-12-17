@@ -1,4 +1,4 @@
-"""Reproducible synthetic benchmark against raw, zlib, and Gorilla.
+"""Reproducible synthetic benchmark against raw, zlib, Gorilla, Chimp, and Chimp128.
 
 Gorilla is lossless; SampleSieve is bounded-error and carries registered masks.
 The Gorilla value payload size excludes its Python dictionary wrapper. The
@@ -19,6 +19,7 @@ import zlib
 from importlib.metadata import version
 
 from gorillacompression import ValuesDecoder, ValuesEncoder
+from floatbungler import chimp, chimp128
 
 from semtrace import Predicate, decode_numeric, encode, query_mask, to_bytes, verify
 
@@ -73,18 +74,20 @@ def main():
         parser.error("--repeats must be at least 1")
 
     gorilla_version = version("gorillacompression")
+    floatbungler_version = version("floatbungler")
     python_version = platform.python_version()
     print(
         f"# python={python_version}, gorillacompression={gorilla_version}, "
-        f"warmups=2, repeats={args.repeats}"
+        f"floatbungler={floatbungler_version}, warmups=2, repeats={args.repeats}"
     )
     print(
         "dataset,n,anchors,raw_bytes,zlib_raw_bytes,gorilla_payload_bytes,"
-        "gorilla_framed_estimate_bytes,zlib_gorilla_framed_estimate_bytes,"
-        "samplesieve_bytes,zlib_samplesieve_bytes,gorilla_encode_median_ms,"
-        "samplesieve_encode_median_ms,gorilla_decode_median_ms,"
-        "samplesieve_decode_median_ms,samplesieve_peak_tracemalloc_bytes,"
-        "numeric_max_error,registered_mask_exact"
+        "chimp_payload_bytes,chimp128_payload_bytes,gorilla_framed_estimate_bytes,"
+        "zlib_gorilla_framed_estimate_bytes,samplesieve_bytes,zlib_samplesieve_bytes,"
+        "gorilla_encode_median_ms,chimp_encode_median_ms,chimp128_encode_median_ms,"
+        "samplesieve_encode_median_ms,gorilla_decode_median_ms,chimp_decode_median_ms,"
+        "chimp128_decode_median_ms,samplesieve_decode_median_ms,"
+        "samplesieve_peak_tracemalloc_bytes,numeric_max_error,registered_mask_exact"
     )
     for name, (values, tolerance) in datasets().items():
         raw = struct.pack(f">{len(values)}d", *values)
@@ -97,6 +100,24 @@ def main():
         )
         if gorilla_decoded != values:
             raise AssertionError(f"Gorilla failed exact round-trip for {name}")
+
+        chimp_content, chimp_encode_ms = median_timed(
+            lambda: chimp.encode(values), args.repeats
+        )
+        chimp_decoded, chimp_decode_ms = median_timed(
+            lambda: chimp.decode(chimp_content, len(values)), args.repeats
+        )
+        if chimp_decoded != values:
+            raise AssertionError(f"Chimp failed exact round-trip for {name}")
+
+        chimp128_content, chimp128_encode_ms = median_timed(
+            lambda: chimp128.encode(values), args.repeats
+        )
+        chimp128_decoded, chimp128_decode_ms = median_timed(
+            lambda: chimp128.decode(chimp128_content, len(values)), args.repeats
+        )
+        if chimp128_decoded != values:
+            raise AssertionError(f"Chimp128 failed exact round-trip for {name}")
 
         stream, samplesieve_encode_ms = median_timed(
             lambda: encode(values, [predicate], tolerance), args.repeats
@@ -122,10 +143,13 @@ def main():
         print(
             f"{name},{len(values)},{len(stream.anchors)},{len(raw)},"
             f"{len(zlib.compress(raw))},{len(gorilla_payload)},"
+            f"{len(chimp_content)},{len(chimp128_content)},"
             f"{len(gorilla_payload) + 9},"
             f"{len(zlib.compress(gorilla_payload)) + 9},{len(blob)},"
             f"{len(zlib.compress(blob))},{gorilla_encode_ms:.3f},"
+            f"{chimp_encode_ms:.3f},{chimp128_encode_ms:.3f},"
             f"{samplesieve_encode_ms:.3f},{gorilla_decode_ms:.3f},"
+            f"{chimp_decode_ms:.3f},{chimp128_decode_ms:.3f},"
             f"{samplesieve_decode_ms:.3f},{sample_peak},"
             f"{observed_error:.12g},{mask_exact}"
         )
