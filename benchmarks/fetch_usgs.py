@@ -104,11 +104,6 @@ def _redact_url(url: str) -> str:
     return urlunparse(parsed._replace(query=urlencode(query)))
 
 
-def _time_key(feature: dict) -> tuple[str, str]:
-    properties = feature.get("properties") or {}
-    return str(properties.get("time_series_id", "")), str(properties.get("time", ""))
-
-
 def _sha256_file(path: Path) -> str:
     digest = hashlib.sha256()
     with path.open("rb") as handle:
@@ -227,33 +222,41 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
         else:
             raise ValueError(f"USGS pagination exceeded maximum {MAX_PAGES} pages")
 
-    all_timestamps = [
-        value for series_values in timestamps_by_series.values()
-        for value in series_values
-    ]
     interval_us: list[int] = []
     duplicates = 0
+    first_timestamp_us = None
+    last_timestamp_us = None
     for series_values in timestamps_by_series.values():
         series_values.sort()
+        if series_values:
+            series_min = series_values[0]
+            series_max = series_values[-1]
+            first_timestamp_us = (
+                series_min if first_timestamp_us is None
+                else min(first_timestamp_us, series_min)
+            )
+            last_timestamp_us = (
+                series_max if last_timestamp_us is None
+                else max(last_timestamp_us, series_max)
+            )
         for previous, current in zip(series_values, series_values[1:]):
             if current == previous:
                 duplicates += 1
             else:
                 interval_us.append(current - previous)
-    interval_seconds = [value / 1_000_000 for value in interval_us]
     first_timestamp = (
-        (epoch + timedelta(microseconds=min(all_timestamps))).isoformat()
-        if all_timestamps else None
+        (epoch + timedelta(microseconds=first_timestamp_us)).isoformat()
+        if first_timestamp_us is not None else None
     )
     last_timestamp = (
-        (epoch + timedelta(microseconds=max(all_timestamps))).isoformat()
-        if all_timestamps else None
+        (epoch + timedelta(microseconds=last_timestamp_us)).isoformat()
+        if last_timestamp_us is not None else None
     )
     sampling_intervals = {
-        "count": len(interval_seconds),
-        "minimum_seconds": min(interval_seconds) if interval_seconds else None,
-        "median_seconds": statistics.median(interval_seconds) if interval_seconds else None,
-        "maximum_seconds": max(interval_seconds) if interval_seconds else None,
+        "count": len(interval_us),
+        "minimum_seconds": min(interval_us) / 1_000_000 if interval_us else None,
+        "median_seconds": statistics.median(interval_us) / 1_000_000 if interval_us else None,
+        "maximum_seconds": max(interval_us) / 1_000_000 if interval_us else None,
     }
     csv_hash = _sha256_file(csv_path)
     manifest = {
