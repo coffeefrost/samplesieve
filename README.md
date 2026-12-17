@@ -45,6 +45,7 @@ restored = from_bytes(blob)
 - Unregistered predicates cannot be recovered exactly.
 - This is not lossless numeric compression.
 - The prototype is in-memory, not a bounded-memory streaming codec.
+- The current reference implementation caps streams at 1,000,000 samples to limit accidental or hostile memory exhaustion.
 - No entropy coding is implemented.
 - High-entropy/noisy inputs can become larger than raw storage.
 - CRC-32 detects accidental corruption; it is not cryptographic authentication.
