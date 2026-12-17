@@ -45,6 +45,8 @@ class Predicate:
             raise ValueError(f"predicate name exceeds maximum length {_MAX_PREDICATE_NAME_LENGTH}")
         if not isinstance(self.op, str) or self.op not in _OPS:
             raise ValueError(f"unsupported predicate operator: {self.op}")
+        if isinstance(self.value, bool):
+            raise ValueError("predicate threshold must be a finite number")
         try:
             threshold = float(self.value)
         except (TypeError, ValueError, OverflowError) as exc:
