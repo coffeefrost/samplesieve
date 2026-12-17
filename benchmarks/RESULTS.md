@@ -1,35 +1,39 @@
 # First synthetic comparison results
 
-**Run:** GitHub Actions run [#49969672223](https://github.com/coffeefrost/samplesieve/actions/runs/49969672223)  
+**Run:** GitHub Actions [#49969837966](https://github.com/coffeefrost/samplesieve/actions/runs/49969837966)  
 **Runtime:** Ubuntu GitHub-hosted runner, Python 3.12  
 **Reference:** `gorillacompression==1.0.2`  
 **Dataset:** Five deterministic synthetic signals, 4,096 float64 samples each  
-**Raw output:** [ci-synthetic-python312.csv](results/ci-synthetic-python312.csv)
+**Raw output:** [ci-synthetic-python312.csv](results/ci-synthetic-python312.csv)  
+**Downloadable CI artifact:** [benchmark CSV artifact](https://github.com/coffeefrost/samplesieve/actions/runs/49969837966)
 
-These are one-run CI observations, not publication-quality performance measurements. Hosted-runner hardware and load vary. Do not generalize the timings or treat this as proof that SampleSieve is better overall.
+These are single-run CI observations, not publication-quality performance measurements. Hosted-runner hardware and load vary. Do not generalize the timings or treat this as proof that SampleSieve is better overall.
 
 ## Storage results
 
-| Signal | Gorilla framed estimate | SampleSieve container | zlib(Gorilla payload)* | zlib(SampleSieve) |
-|---|---:|---:|---:|---:|
-| Smooth | 27,054 B | 2,333 B | — | 1,215 B |
-| Smooth + spikes | 28,848 B | 2,477 B | — | 1,301 B |
-| Periodic | 33,708 B | 13,565 B | — | 8,612 B |
-| Random noise | 33,803 B | 62,749 B | — | 40,548 B |
-| Rare spikes | 537 B | 621 B | — | 84 B |
+| Signal | zlib(raw) | Gorilla framed estimate | zlib(Gorilla framed estimate) | SampleSieve container | zlib(SampleSieve) |
+|---|---:|---:|---:|---:|---:|
+| Smooth | 29,911 B | 27,054 B | 26,772 B | 2,333 B | 1,215 B |
+| Smooth + spikes | 29,911 B | 28,848 B | 27,791 B | 2,477 B | 1,301 B |
+| Periodic | 31,684 B | 33,708 B | 32,017 B | 13,565 B | 8,612 B |
+| Random noise | 31,505 B | 33,803 B | 33,014 B | 62,749 B | 40,548 B |
+| Rare spikes | 94 B | 537 B | 35 B | 621 B | 84 B |
 
-*The benchmark currently reports Gorilla's encoded value payload and a framed estimate that adds the count and float-format fields. The table deliberately does not report a zlib(Gorilla) value because that transform has not been included in the harness yet.
-
-The raw float64 size is 32,768 bytes in every row. zlib(raw) sizes were 29,911 B (smooth), 29,911 B (smooth + spikes), 31,684 B (periodic), 31,505 B (noise), and 94 B (rare spikes).
+The raw float64 size is 32,768 bytes in every row. Gorilla's values-only payload is measured directly; its framed estimate adds the 8-byte sample count and 1-byte float-format tag needed by the reference API. The compressed Gorilla estimate compresses the payload and then adds those 9 framing bytes. SampleSieve sizes include its complete binary container, metadata, and registered mask.
 
 ## What this says—and does not say
 
-- SampleSieve's complete container was much smaller than the Gorilla values-only estimate on the smooth and periodic synthetic cases.
-- SampleSieve expanded the random-noise data beyond raw float64 storage. Even after zlib, it remained larger than zlib(raw) for this case.
-- On the rare-spike signal, Gorilla's lossless values-only representation was smaller than the SampleSieve container. zlib(SampleSieve) was slightly smaller than zlib(raw), but that is a narrow synthetic result.
+- SampleSieve's complete container was much smaller than Gorilla's framed estimate on the smooth and smooth-with-spikes synthetic cases.
+- SampleSieve was also smaller than Gorilla on the periodic case, though its advantage was narrower.
+- SampleSieve expanded the random-noise data beyond raw float64 storage. Even after zlib, it remained larger than zlib(raw) and zlib(Gorilla).
+- On the rare-spike signal, Gorilla's lossless representation was much smaller than the SampleSieve container. zlib(SampleSieve) was slightly smaller than zlib(raw), while zlib(Gorilla) was smallest.
 - The benchmark verified Gorilla's exact value round-trip and SampleSieve's registered event masks and numeric error bounds on all five cases.
 - Gorilla is lossless; SampleSieve is lossy within a sampled absolute-error bound and stores masks for predicates registered before encoding. Their guarantees differ, so size alone is not a complete comparison.
 
+## Timing and memory
+
+The one-run measurements are in the CSV. SampleSieve's memory column is Python allocation peak from `tracemalloc`, not process RSS, and Gorilla's allocation peak is not measured. Encode/decode times are not statistically robust and should not be compared as production throughput.
+
 ## Next research requirements
 
-This is only a harness smoke test. It still needs repeated trials with medians and dispersion, peak process RSS for both codecs, Chimp/Chimp128, a separately implemented bounded-error Swing/Swinging Door baseline, zlib(Gorilla) measurements, and licensed real-world telemetry datasets with provenance. See [benchmark methodology](README.md) and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
+This is a harness smoke test. It still needs repeated trials with warmups and medians/dispersion, peak process RSS for both codecs, Chimp/Chimp128, a separately implemented bounded-error Swing/Swinging Door baseline, and licensed real-world telemetry datasets with provenance. See [benchmark methodology](README.md) and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
