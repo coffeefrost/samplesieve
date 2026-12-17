@@ -2,7 +2,8 @@
 
 ## Unreleased
 - Rebranded the project as SampleSieve and clarified its core promise: error-bounded numeric approximation with exact registered event masks.
-- Retained the `semtrace` distribution, import, and CLI names for 0.2.x compatibility; a package namespace migration requires a separately tested release.
+- Added the `samplesieve-demo` CLI entry point while retaining `semtrace-demo` as a compatibility alias.
+- Retained the `semtrace` distribution and import names for 0.2.x compatibility pending package-index name verification and a separately tested migration.
 
 ## 0.2.0
 - Added deterministic binary serialization and parsing.
