@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Restored the complete standard MIT license text; GitHub now correctly identifies the repository as MIT-licensed.
+
 - Added a reproducible USGS Water Data OGC API downloader with pagination, raw GeoJSON preservation, SHA-256 provenance manifest, bounded-memory CSV export, redirect-host validation, unit tests, and a manual GitHub Actions acquisition workflow. No real-data benchmark result is claimed until the workflow is run and reviewed.
 - Added isolated-process peak RSS measurements for Gorilla, Chimp, Chimp128, and SampleSieve, repeated per codec and reported as median/maximum alongside SampleSieve tracemalloc.
 - Expanded CI to Python 3.11–3.14 on Ubuntu, macOS, and Windows; added CodeQL security-extended analysis, weekly Dependabot updates, and pip-audit.
