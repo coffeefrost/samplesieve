@@ -1,6 +1,6 @@
 # Contributing
 
-SemTrace is an experimental reference implementation. Contributions should prioritize correctness, explicit guarantees, and reproducibility over headline compression ratios.
+SampleSieve is an experimental reference implementation. Contributions should prioritize correctness, explicit guarantees, and reproducibility over headline compression ratios.
 
 ## Development
 

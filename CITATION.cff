@@ -1,6 +1,6 @@
 cff-version: 1.2.0
-message: "If you use SemTrace in research, please cite this software."
-title: "SemTrace: Approximate Numeric Traces with Exact Predicate Masks"
+message: "If you use SampleSieve in research, please cite this software."
+title: "SampleSieve: Error-Bounded Time-Series Approximation with Exact Event Masks"
 authors:
   - name: "Coffee Froth"
 version: 0.2.0

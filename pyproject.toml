@@ -5,12 +5,12 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "semtrace"
 version = "0.2.0"
-description = "Approximate numeric traces with exact registered predicate masks"
+description = "Error-bounded time-series approximation with exact registered event masks"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"
 authors = [{name = "Coffee Froth"}]
-keywords = ["time-series", "compression", "telemetry", "event-preservation", "binary-format"]
+keywords = ["time-series", "compression", "telemetry", "event-preservation", "binary-format", "piecewise-linear"]
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3",

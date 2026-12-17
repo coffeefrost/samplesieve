@@ -12,7 +12,7 @@ def datasets(n: int = 4096):
     return {"smooth": (smooth, 0.15), "spikes": (spikes, 0.15), "noise": (noisy, 0.5)}
 
 def main():
-    print("dataset,n,anchors,raw_bytes,zlib_raw_bytes,semtrace_bytes,zlib_semtrace_bytes,encode_ms,verified")
+    print("dataset,n,anchors,raw_bytes,zlib_raw_bytes,samplesieve_bytes,zlib_samplesieve_bytes,encode_ms,verified")
     for name, (values, tolerance) in datasets().items():
         raw = struct.pack(f">{len(values)}d", *values)
         start = time.perf_counter()
