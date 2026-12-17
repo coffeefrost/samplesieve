@@ -193,12 +193,19 @@ def decode_numeric(stream: EncodedStream) -> list[float]:
     return _interpolate(stream.length, stream.anchors)
 
 
-def query_mask(stream: EncodedStream, predicate_name: str) -> tuple[bool, ...]:
-    """Return the exact original truth sequence for a registered predicate."""
+def _query_mask_unchecked(
+    stream: EncodedStream, predicate_name: str
+) -> tuple[bool, ...]:
     for name, mask in stream.masks:
         if name == predicate_name:
             return mask
     raise KeyError(predicate_name)
+
+
+def query_mask(stream: EncodedStream, predicate_name: str) -> tuple[bool, ...]:
+    """Return the exact original truth sequence for a registered predicate."""
+    _validate_stream(stream)
+    return _query_mask_unchecked(stream, predicate_name)
 
 
 def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
@@ -216,7 +223,7 @@ def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
         raise ValueError("original values must all be finite numbers")
     reconstructed = decode_numeric(stream)
     max_error = max((abs(a - b) for a, b in zip(xs, reconstructed)), default=0.0)
-    predicate_ok = all(query_mask(stream, p.name) == tuple(p.evaluate(x) for x in xs) for p in stream.predicates)
+    predicate_ok = all(_query_mask_unchecked(stream, p.name) == tuple(p.evaluate(x) for x in xs) for p in stream.predicates)
     anchors_ok = all(xs[i] == value for i, value in stream.anchors)
     bound_ok = max_error <= stream.max_error_bound
     return {
