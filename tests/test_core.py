@@ -381,3 +381,28 @@ def test_stream_rejects_malformed_container_fields(field, value):
 def test_predicate_rejects_invalid_unicode_surrogates():
     with pytest.raises(ValueError, match="valid UTF-8"):
         Predicate("invalid-\ud800-name", "gt", 0.0)
+
+def test_verify_normalizes_invalid_original_numeric_values():
+    from semtrace.core import EncodedStream
+
+    stream = EncodedStream(
+        length=1,
+        anchors=((0, 1.0),),
+        predicates=(),
+        masks=(),
+        max_error_bound=0.0,
+    )
+    with pytest.raises(ValueError, match="original values must all be finite numbers"):
+        verify(stream, [10 ** 400])
+    with pytest.raises(ValueError, match="original values must all be finite numbers"):
+        verify(stream, [object()])
+
+
+def test_utf8_predicate_name_survives_binary_round_trip():
+    from semtrace import from_bytes, to_bytes
+
+    values = [0.0, 2.0, 0.0]
+    predicate = Predicate("température 🔥", "gt", 1.0)
+    restored = from_bytes(to_bytes(encode(values, [predicate], tolerance=0.0)))
+    assert query_mask(restored, predicate.name) == (False, True, False)
+    assert verify(restored, values)["passed"]
