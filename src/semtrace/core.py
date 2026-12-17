@@ -53,6 +53,10 @@ class Predicate:
             raise ValueError("predicate name must be a non-empty string")
         if len(self.name) > _MAX_PREDICATE_NAME_LENGTH:
             raise ValueError(f"predicate name exceeds maximum length {_MAX_PREDICATE_NAME_LENGTH}")
+        try:
+            self.name.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise ValueError("predicate name must be valid UTF-8 text") from exc
         if not isinstance(self.op, str) or self.op not in _OPS:
             raise ValueError(f"unsupported predicate operator: {self.op}")
         if isinstance(self.value, bool):
