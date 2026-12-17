@@ -40,9 +40,27 @@ python benchmarks/fetch_usgs.py \
 
 The downloader is an acquisition utility, not a benchmark result. Do not add downloaded data or claim real-data performance until the retrieval, manifest, preprocessing, and checksum have been reviewed. See [REAL_DATA.md](REAL_DATA.md).
 
+## Independent greedy-chord reference
+
+A small, deliberately conservative reference implementation is available in
+[`greedy_chord.py`](greedy_chord.py), with correctness tests in
+[`tests/test_greedy_chord.py`](../tests/test_greedy_chord.py). It greedily tests
+each candidate endpoint by checking every sample against the proposed
+piecewise-linear chord. It is an auditable sampled-point max-absolute-error
+baseline, not a canonical Swinging Door implementation and not a streaming
+algorithm. Its nested candidate/sample scans have cubic worst-case work, so
+the helper caps inputs at 512 samples and enforces a comparison budget. It is
+for tiny reference fixtures only; do not compare its speed against optimized
+production codecs or use it for large datasets.
+
+This is an intentional intermediate research step: establish a simple
+independent correctness oracle before implementing an optimized slope-envelope
+algorithm. A true Swinging Door implementation still needs its own formal
+semantics, boundary-case proofs, and property tests.
+
 ## Scope still open
 
-Chimp and Chimp128 are now included as pinned, implementation-specific lossless baselines. Their package maintainers explicitly state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. A separately implemented bounded-error Swing/Swinging Door baseline and a retrieved, validated real-world telemetry dataset remain outstanding. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
+Chimp and Chimp128 are now included as pinned, implementation-specific lossless baselines. Their package maintainers explicitly state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. A canonical independently implemented bounded-error Swing/Swinging Door baseline and a retrieved, validated real-world telemetry dataset remain outstanding. The small greedy-chord reference is not a substitute. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
 
 ## Chimp and Chimp128 implementation note
 
