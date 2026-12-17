@@ -16,6 +16,10 @@ _MAGIC = b"STC1"
 # Defensive in-memory limit: prevents tiny malicious containers from declaring
 # enormous sample counts that would trigger multi-gigabyte allocations on decode.
 _MAX_SAMPLES = 1_000_000
+_MAX_PREDICATES = 256
+_MAX_PREDICATE_NAME_LENGTH = 1_024
+_MAX_METADATA_BYTES = 1_048_576
+_MAX_CONTAINER_BYTES = 64 * 1024 * 1024
 _HEADER = struct.Struct(">4sQIdII")
 _ANCHOR = struct.Struct(">Qd")
 _CRC = struct.Struct(">I")
@@ -31,6 +35,8 @@ class Predicate:
     def __post_init__(self) -> None:
         if not isinstance(self.name, str) or not self.name.strip():
             raise ValueError("predicate name must be a non-empty string")
+        if len(self.name) > _MAX_PREDICATE_NAME_LENGTH:
+            raise ValueError(f"predicate name exceeds maximum length {_MAX_PREDICATE_NAME_LENGTH}")
         if self.op not in _OPS:
             raise ValueError(f"unsupported predicate operator: {self.op}")
         threshold = float(self.value)
@@ -97,7 +103,12 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
         if len(xs) >= _MAX_SAMPLES:
             raise ValueError(f"sample count exceeds maximum {_MAX_SAMPLES}")
         xs.append(float(value))
-    ps = tuple(predicates)
+    ps_list: list[Predicate] = []
+    for predicate in predicates:
+        if len(ps_list) >= _MAX_PREDICATES:
+            raise ValueError(f"predicate count exceeds maximum {_MAX_PREDICATES}")
+        ps_list.append(predicate)
+    ps = tuple(ps_list)
     tolerance = float(tolerance)
     if tolerance < 0 or not math.isfinite(tolerance):
         raise ValueError("tolerance must be finite and non-negative")
@@ -193,6 +204,8 @@ def _validate_stream(stream: EncodedStream) -> None:
             raise ValueError("anchor indices must be strictly increasing")
         if any(not math.isfinite(v) for _, v in stream.anchors):
             raise ValueError("anchor values must be finite")
+    if len(stream.predicates) > _MAX_PREDICATES:
+        raise ValueError(f"predicate count exceeds maximum {_MAX_PREDICATES}")
     if any(not isinstance(p, Predicate) for p in stream.predicates):
         raise ValueError("invalid predicate metadata")
     names = [p.name for p in stream.predicates]
@@ -223,6 +236,8 @@ def to_bytes(stream: EncodedStream) -> bytes:
         [{"name": p.name, "op": p.op, "value": p.value} for p in stream.predicates],
         separators=(",", ":"), ensure_ascii=False, allow_nan=False,
     ).encode("utf-8")
+    if len(metadata) > _MAX_METADATA_BYTES:
+        raise ValueError(f"predicate metadata exceeds maximum {_MAX_METADATA_BYTES} bytes")
     packed = b"".join(_pack_mask(mask) for _, mask in stream.masks)
     header = _HEADER.pack(_MAGIC, stream.length, len(stream.anchors), stream.max_error_bound, len(metadata), len(packed))
     anchors = b"".join(_ANCHOR.pack(i, value) for i, value in stream.anchors)
@@ -232,6 +247,8 @@ def to_bytes(stream: EncodedStream) -> bytes:
 
 def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
     """Parse and validate a SemTrace v1 binary container."""
+    if len(data) > _MAX_CONTAINER_BYTES:
+        raise ValueError(f"container exceeds maximum {_MAX_CONTAINER_BYTES} bytes")
     raw = bytes(data)
     if len(raw) < _HEADER.size + _CRC.size:
         raise ValueError("truncated SemTrace container")
@@ -240,6 +257,13 @@ def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
         raise ValueError("unknown SemTrace format or version")
     if length > _MAX_SAMPLES:
         raise ValueError(f"invalid stream length (maximum {_MAX_SAMPLES})")
+    if anchor_count > length:
+        raise ValueError("anchor count cannot exceed sample count")
+    if metadata_len > _MAX_METADATA_BYTES:
+        raise ValueError(f"predicate metadata exceeds maximum {_MAX_METADATA_BYTES} bytes")
+    max_mask_bytes = _MAX_PREDICATES * ((length + 7) // 8)
+    if mask_len > max_mask_bytes:
+        raise ValueError("predicate mask section exceeds resource limit")
     expected = _HEADER.size + anchor_count * _ANCHOR.size + metadata_len + mask_len + _CRC.size
     if len(raw) != expected:
         raise ValueError("container length does not match header")
