@@ -230,6 +230,15 @@ def _check_mask_budget(sample_count: int, predicate_count: int) -> None:
         )
 
 
+
+
+def _is_valid_utf8(value: str) -> bool:
+    try:
+        value.encode("utf-8")
+    except UnicodeEncodeError:
+        return False
+    return True
+
 def _validate_stream(stream: EncodedStream) -> None:
     if not isinstance(stream, EncodedStream):
         raise TypeError("expected EncodedStream")
@@ -270,6 +279,7 @@ def _validate_stream(stream: EncodedStream) -> None:
             not isinstance(predicate.name, str)
             or not predicate.name.strip()
             or len(predicate.name) > _MAX_PREDICATE_NAME_LENGTH
+            or not _is_valid_utf8(predicate.name)
             or not isinstance(predicate.op, str)
             or predicate.op not in _OPS
             or not isinstance(predicate.value, float)
