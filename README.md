@@ -1,5 +1,7 @@
 # SemTrace
 
+[![Tests](https://github.com/coffeefrost/new/actions/workflows/tests.yml/badge.svg)](https://github.com/coffeefrost/new/actions/workflows/tests.yml)
+
 **Approximate the waveform. Preserve the decisions.**
 
 SemTrace is an experimental codec for sampled numeric streams. It keeps two representations separate:
