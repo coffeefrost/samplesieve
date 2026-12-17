@@ -123,3 +123,18 @@ def test_registered_spike_survives_when_numeric_waveform_smooths_it_away():
     assert report["numeric_bound_ok"]
     assert report["predicate_masks_exact"]
     assert report["passed"]
+
+
+def test_parser_rejects_declared_sample_count_above_resource_limit():
+    import struct, zlib
+    from semtrace import from_bytes
+
+    # Structurally small container claiming over one million samples.
+    body = (
+        struct.pack(">4sQIdII", b"STC1", 1_000_001, 2, 0.0, 0, 0)
+        + struct.pack(">Qd", 0, 0.0)
+        + struct.pack(">Qd", 1_000_000, 0.0)
+    )
+    blob = body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
+    with pytest.raises(ValueError, match="maximum"):
+        from_bytes(blob)
