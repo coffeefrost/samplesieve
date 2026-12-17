@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added pinned Chimp and Chimp128 lossless baselines to the synthetic benchmark, with exact round-trip checks and explicit implementation-conformance caveats.
+
 - Reject invalid UTF-8 predicate names in manually constructed encoded streams.
 - Validate manually constructed streams before dictionary export.
 - Rebranded the project as SampleSieve and clarified its core promise: error-bounded numeric approximation with exact registered event masks.
