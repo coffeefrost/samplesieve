@@ -49,7 +49,7 @@ See [DESIGN.md](DESIGN.md) for the mathematical invariants, correctness argument
 - Unregistered predicates cannot be recovered exactly.
 - This is not lossless numeric compression and says nothing about unknown behavior between samples.
 - The prototype is in-memory, not a bounded-memory streaming codec.
-- The reference implementation caps streams at 1,000,000 samples, 256 predicates, 4,000,000 total predicate-mask cells, 1,024 characters per predicate name, 1 MiB of predicate metadata, and 64 MiB per serialized container.
+- The reference implementation caps streams at 1,000,000 samples, 256 predicates, 4,000,000 total predicate-mask cells, 50,000,000 encoder sample comparisons per call, 1,024 characters per predicate name, 1 MiB of predicate metadata, and 64 MiB per serialized container.
 - No entropy coding is implemented.
 - High-entropy/noisy inputs can become larger than raw storage.
 - CRC-32 detects accidental corruption; it is not cryptographic authentication.
