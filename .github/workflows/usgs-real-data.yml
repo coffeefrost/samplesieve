@@ -1,0 +1,56 @@
+name: USGS real-data acquisition
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "USGS monitoring location ID"
+        required: true
+        default: "USGS-01646500"
+        type: string
+      parameter:
+        description: "Five-digit USGS parameter code"
+        required: true
+        default: "00060"
+        type: string
+      start:
+        description: "Start date (YYYY-MM-DD)"
+        required: true
+        default: "2024-01-01"
+        type: string
+      end:
+        description: "End date (YYYY-MM-DD)"
+        required: true
+        default: "2024-01-07"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  acquire:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+      - name: Fetch bounded public telemetry sample
+        env:
+          SITE: ${{ inputs.site }}
+          PARAMETER: ${{ inputs.parameter }}
+          START_DATE: ${{ inputs.start }}
+          END_DATE: ${{ inputs.end }}
+        run: |
+          python benchmarks/fetch_usgs.py \
+            --site "$SITE" \
+            --parameter "$PARAMETER" \
+            --start "$START_DATE" \
+            --end "$END_DATE" \
+            --output usgs-sample
+      - uses: actions/upload-artifact@v4
+        with:
+          name: samplesieve-usgs-sample-${{ github.run_id }}
+          path: usgs-sample/
+          if-no-files-found: error
+          retention-days: 30
