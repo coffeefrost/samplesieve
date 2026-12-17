@@ -23,6 +23,9 @@ _MAX_TOTAL_MASK_BITS = 4_000_000
 _MAX_PREDICATE_NAME_LENGTH = 1_024
 _MAX_METADATA_BYTES = 1_048_576
 _MAX_CONTAINER_BYTES = 64 * 1024 * 1024
+# Deterministic work ceiling prevents adversarial inputs from triggering the
+# subdivision algorithm's quadratic worst case for an unbounded time.
+_MAX_ENCODE_COMPARISONS = 50_000_000
 _HEADER = struct.Struct(">4sQIdII")
 _ANCHOR = struct.Struct(">Qd")
 _CRC = struct.Struct(">I")
@@ -130,6 +133,7 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
 
     keep = {0, len(xs) - 1}
     stack = [(0, len(xs) - 1)]
+    comparisons = 0
     while stack:
         left, right = stack.pop()
         if right - left <= 1:
@@ -137,6 +141,11 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
         a, b = xs[left], xs[right]
         worst_i, worst_err = -1, -1.0
         for i in range(left + 1, right):
+            comparisons += 1
+            if comparisons > _MAX_ENCODE_COMPARISONS:
+                raise ValueError(
+                    f"encoding work exceeds maximum {_MAX_ENCODE_COMPARISONS} sample comparisons"
+                )
             fraction = (i - left) / (right - left)
             estimate = a * (1.0 - fraction) + b * fraction
             err = abs(xs[i] - estimate)
