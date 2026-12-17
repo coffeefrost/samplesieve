@@ -8,7 +8,7 @@
 **Raw output:** [ci-synthetic-python312.csv](results/ci-synthetic-python312.csv)  
 **Downloadable CI artifact:** [benchmark CSV artifact](https://github.com/coffeefrost/samplesieve/actions/runs/49970020651)
 
-The storage table below is retained from the earlier Gorilla-only CI run; it does not include Chimp/Chimp128 values. The expanded benchmark ran successfully in GitHub Actions run [#49972606768](https://github.com/coffeefrost/samplesieve/actions/runs/49972606768) on commit `2b6f15bda7e25cdb1ce7ea4722b16b6af3d72ba8`. Its uploaded artifact is named `samplesieve-benchmark-2b6f15bda7e25cdb1ce7ea4722b16b6af3d72ba8` and contains the expanded CSV schema. The artifact is retained until 2027-03-17. The connector exposed artifact metadata but not the binary CSV contents, so no Chimp/Chimp128 measurements are reproduced here. Do not infer their results from the historical table.
+The storage table below is retained from the earlier Gorilla-only CI run; it does not include Chimp/Chimp128 or RSS values. The expanded benchmark passed in GitHub Actions run [#49974598571](https://github.com/coffeefrost/samplesieve/actions/runs/49974598571) on commit `3c1ba4faa9a0a18072905214d5cec431dbeff438`. Its uploaded artifact is named `samplesieve-benchmark-3c1ba4faa9a0a18072905214d5cec431dbeff438` and contains the expanded CSV schema: Gorilla, Chimp, Chimp128, SampleSieve, and repeated isolated-process RSS median/maximum measurements. The artifact is retained until 2027-03-17. Download the artifact for the raw measurements; do not infer new values from the historical table.
 
 These are reproducible CI observations, not publication-quality performance measurements. Hosted-runner hardware and load vary. Do not generalize the timings or treat this as proof that SampleSieve is better overall.
 
@@ -35,8 +35,8 @@ The raw float64 size is 32,768 bytes in every row. Gorilla's values-only payload
 
 ## Timing and memory
 
-The CSV reports median timings after two warmups and five trials. SampleSieve's memory column is Python allocation peak from `tracemalloc`, not process RSS, and Gorilla's allocation peak is not measured. Timings remain dependent on the shared hosted runner and should not be read as production throughput.
+The historical CSV reports only SampleSieve's Python allocation peak from `tracemalloc`. The expanded artifact now reports repeated isolated-process peak RSS for all four codec implementations (median and maximum) plus SampleSieve's separate tracemalloc peak. RSS includes interpreter and imported-library overhead, so it is a process-level comparison rather than codec-only memory. Hosted-runner timing and memory remain environment-dependent and are not production throughput or memory guarantees.
 
 ## Next research requirements
 
-This remains a synthetic harness. Chimp/Chimp128 are now included in the expanded benchmark, but their numerical results still need extraction and review from the CI artifact, and canonical conformance remains unverified. Remaining work: a separately implemented bounded-error Swing/Swinging Door baseline, licensed real-world telemetry datasets with provenance, process RSS for every codec, event-fidelity analysis, and independent reproduction. See [benchmark methodology](README.md) and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
+This remains a synthetic harness. Chimp/Chimp128 and isolated-process RSS are included in the expanded benchmark artifact, but the numerical results still need review before being copied into a static results table, and canonical Chimp/Chimp128 conformance remains unverified. Remaining work: a separately implemented bounded-error Swing/Swinging Door baseline, execute and review the USGS real-data acquisition workflow, event-fidelity analysis, and independent reproduction. See [benchmark methodology](README.md) and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
