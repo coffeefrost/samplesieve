@@ -13,9 +13,13 @@ import platform
 import random
 import statistics
 import struct
+import subprocess
+import sys
 import time
 import tracemalloc
 import zlib
+import json
+from pathlib import Path
 from importlib.metadata import version
 
 from gorillacompression import ValuesDecoder, ValuesEncoder
@@ -66,6 +70,18 @@ def peak_bytes(call):
         tracemalloc.stop()
 
 
+def isolated_peak_rss(codec: str, values: list[float], tolerance: float) -> int | None:
+    worker = Path(__file__).with_name("rss_worker.py")
+    completed = subprocess.run(
+        [sys.executable, str(worker), "--codec", codec, "--tolerance", str(tolerance)],
+        input=json.dumps(values, separators=(",", ":")),
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    return json.loads(completed.stdout)["peak_rss_bytes"]
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repeats", type=int, default=5)
@@ -87,7 +103,9 @@ def main():
         "gorilla_encode_median_ms,chimp_encode_median_ms,chimp128_encode_median_ms,"
         "samplesieve_encode_median_ms,gorilla_decode_median_ms,chimp_decode_median_ms,"
         "chimp128_decode_median_ms,samplesieve_decode_median_ms,"
-        "samplesieve_peak_tracemalloc_bytes,numeric_max_error,registered_mask_exact"
+        "gorilla_peak_rss_bytes,chimp_peak_rss_bytes,chimp128_peak_rss_bytes,"
+        "samplesieve_peak_rss_bytes,samplesieve_peak_tracemalloc_bytes,"
+        "numeric_max_error,registered_mask_exact"
     )
     for name, (values, tolerance) in datasets().items():
         raw = struct.pack(f">{len(values)}d", *values)
@@ -139,6 +157,10 @@ def main():
             raise AssertionError(f"SampleSieve error bound failed for {name}")
 
         sample_peak = peak_bytes(lambda: encode(values, [predicate], tolerance))
+        rss = {
+            codec: isolated_peak_rss(codec, values, tolerance)
+            for codec in ("gorilla", "chimp", "chimp128", "samplesieve")
+        }
         gorilla_payload = gorilla_content["encoded"]
         print(
             f"{name},{len(values)},{len(stream.anchors)},{len(raw)},"
@@ -150,8 +172,9 @@ def main():
             f"{chimp_encode_ms:.3f},{chimp128_encode_ms:.3f},"
             f"{samplesieve_encode_ms:.3f},{gorilla_decode_ms:.3f},"
             f"{chimp_decode_ms:.3f},{chimp128_decode_ms:.3f},"
-            f"{samplesieve_decode_ms:.3f},{sample_peak},"
-            f"{observed_error:.12g},{mask_exact}"
+            f"{samplesieve_decode_ms:.3f},{rss['gorilla']},"
+            f"{rss['chimp']},{rss['chimp128']},{rss['samplesieve']},"
+            f"{sample_peak},{observed_error:.12g},{mask_exact}"
         )
 
 
