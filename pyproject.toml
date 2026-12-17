@@ -29,7 +29,7 @@ Issues = "https://github.com/coffeefrost/samplesieve/issues"
 
 [project.optional-dependencies]
 dev = ["pytest>=8", "hypothesis>=6.100"]
-benchmark = ["gorillacompression==1.0.2"]
+benchmark = ["gorillacompression==1.0.2", "floatbungler==0.1.2"]
 fuzz = ["atheris>=2.3.0"]
 [project.scripts]
 samplesieve-demo = "semtrace.demo:main"
