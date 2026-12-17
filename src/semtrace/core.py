@@ -312,7 +312,7 @@ def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
             raw[offset:offset + metadata_len].decode("utf-8"),
             object_pairs_hook=_unique_json_object,
         )
-    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError, RecursionError) as exc:
         raise ValueError("invalid predicate metadata") from exc
     offset += metadata_len
     if not isinstance(meta, list):
