@@ -101,7 +101,8 @@ Starting points:
 - [ ] Bounded-memory streaming encoder
 - [ ] Stateful predicates (hysteresis, dwell time, rate-of-change)
 - [ ] Benchmarks against established event-preserving and time-series codecs
-- [ ] Property-based fuzzing and independent format review
+- [x] Property-based round-trip tests and malformed-metadata regression cases
+- [ ] Dedicated fuzzing campaign and independent format review
 - [ ] Real-world telemetry datasets and independent replication
 - [ ] Package namespace migration from the legacy `semtrace` import
 
