@@ -25,4 +25,4 @@ print(f"Numeric error bound verified: {verify(stream, samples)}")
 # The numeric trace is intentionally approximate. The registered alarm
 # history is exact for every original sample.
 assert exact_alarm_history == tuple(value >= 80.0 for value in samples)
-assert max(approximation) < 80.0  # this spike is smoothed out numerically\nassert verify(stream, samples)
+assert max(approximation) < 80.0  # this spike is smoothed out numerically\nassert verify(stream, samples)["passed"]
