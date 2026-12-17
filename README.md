@@ -64,6 +64,16 @@ One local run (Python 3.13) produced:
 
 These are illustrative synthetic measurements, not general performance claims. They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark is included so users can reproduce and challenge the result. No comparison against Gorilla, Chimp, Swing, or other specialized codecs has yet been completed.
 
+## Rare-event example
+
+The shortest way to see the design is the [rare-event example](examples/rare_event.py): a one-sample spike can be absent from the approximate waveform while its pre-registered alarm bit remains exact. Run it after installation with:
+
+```bash
+python examples/rare_event.py
+```
+
+See [SECURITY.md](SECURITY.md) for the parser threat model and responsible reporting guidance.
+
 ## Prior art and research status
 
 The broad problem area is established: lossy compression can affect downstream event detection, and semantic compression of numeric data has prior implementations. SemTrace does not claim absolute first-ever novelty, patentability, or freedom to operate. Its narrower engineering hypothesis is a separately addressable exact truth-mask channel paired with an error-bounded geometric reconstruction. Whether that combination is distinct or useful remains unproven.
