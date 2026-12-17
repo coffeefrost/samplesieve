@@ -4,7 +4,7 @@
 
 **Approximate the signal. Keep the events exact.**
 
-SampleSieve is an experimental codec for sampled numeric time series. It stores two deliberately separate channels:
+SampleSieve is an experimental codec for sampled numeric time series. The current package supports Python 3.11–3.14 (Python 3.10 reached end of life in October 2026). It stores two deliberately separate channels:
 
 1. A piecewise-linear numeric reconstruction with a verified maximum absolute error bound at every original sample.
 2. Exact, bit-packed Boolean masks for predicates registered before encoding.
@@ -67,7 +67,7 @@ Historical raw/zlib-only measurements from an earlier local run (Python 3.13; re
 | Smooth + 3 spikes | 118 | 32,768 B | 29,911 B | 2,481 B | 1,306 B |
 | Random noise | 3,885 | 32,768 B | 31,505 B | 62,753 B | 41,070 B |
 
-These are illustrative synthetic measurements, not general performance claims. For the current comparison and raw CI artifact, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark now includes pinned Chimp/Chimp128 baselines; the latest CI artifact is linked from the results page. A separately implemented bounded-error Swing/Swinging Door baseline remains outstanding.
+These are illustrative synthetic measurements, not general performance claims. For the current comparison and raw CI artifact, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark now includes pinned Chimp/Chimp128 baselines; the latest CI artifact is linked from the results page. A separately implemented bounded-error Swing/Swinging Door baseline remains outstanding. The USGS continuous-data acquisition utility is documented in [benchmarks/REAL_DATA.md](benchmarks/REAL_DATA.md), but no real-data result is claimed yet.
 
 ## Rare-event example
 
@@ -97,19 +97,21 @@ Starting points:
 - [Gorilla: A Fast, Scalable, In-Memory Time Series Database](https://www.vldb.org/pvldb/vol8/p1816-teller.pdf)
 - [Chimp: Efficient Lossless Floating Point Compression](https://www.vldb.org/pvldb/vol15/p3058-li.pdf)
 
+See [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) for the detailed, current engineering roadmap and production-readiness gates.
+
 ## Roadmap
 
 - [x] Piecewise-linear bounded-error numeric reconstruction
 - [x] Exact registered predicate masks
 - [x] Bit-packed masks and checksummed binary container
 - [x] Deterministic serialization round-trip and corruption tests
-- [x] Reproducible synthetic benchmark against raw float64 and zlib
+- [x] Reproducible synthetic benchmark against raw float64, zlib, Gorilla, Chimp, and Chimp128
 - [ ] Bounded-memory streaming encoder
 - [ ] Stateful predicates (hysteresis, dwell time, rate-of-change)
-- [ ] Benchmarks against established event-preserving and time-series codecs
+- [ ] Independently implemented bounded-error Swinging Door baseline and real-database native compression/deadband comparisons
 - [x] Property-based round-trip tests and malformed-metadata regression cases
 - [ ] Dedicated fuzzing campaign and independent format review
-- [ ] Real-world telemetry datasets and independent replication
+- [ ] Retrieve and validate real USGS telemetry, then run an independently reproducible benchmark
 - [ ] Package namespace migration from the legacy `semtrace` import
 
 ## Contributing
