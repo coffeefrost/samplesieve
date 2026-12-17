@@ -8,7 +8,8 @@ from __future__ import annotations
 
 import argparse
 import csv
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
+import statistics
 import hashlib
 import json
 import os
@@ -141,10 +142,15 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
     raw_dir = output / "raw-pages"
     raw_dir.mkdir()
     pages: list[dict] = []
-    seen: set[tuple[str, str]] = set()
-    duplicates = 0
+    timestamps_by_series: dict[str, list[int]] = {}
+    last_timestamp_by_series: dict[str, int] = {}
+    out_of_order_count = 0
     missing_values = 0
     observation_count = 0
+    units: set[str] = set()
+    approval_counts: dict[str, int] = {}
+    qualifier_counts: dict[str, int] = {}
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
     csv_path = output / "observations.csv"
     columns = [
         "time", "value", "unit_of_measure", "monitoring_location_id",
@@ -176,15 +182,34 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
                     raise ValueError("USGS response contains an unexpected monitoring location")
                 if properties.get("parameter_code") != parameter:
                     raise ValueError("USGS response contains an unexpected parameter code")
-                if not properties.get("time_series_id") or not properties.get("time"):
-                    raise ValueError("USGS observation is missing its time-series ID or timestamp")
-                key = _time_key(feature)
-                if key in seen:
-                    duplicates += 1
-                else:
-                    seen.add(key)
+                series_id = str(properties["time_series_id"])
+                try:
+                    timestamp = datetime.fromisoformat(
+                        str(properties["time"]).replace("Z", "+00:00")
+                    )
+                except ValueError as exc:
+                    raise ValueError("USGS observation has an invalid timestamp") from exc
+                if timestamp.tzinfo is None:
+                    raise ValueError("USGS observation timestamp must include a timezone")
+                utc_timestamp = timestamp.astimezone(timezone.utc)
+                delta = utc_timestamp - epoch
+                timestamp_us = (
+                    (delta.days * 86400 + delta.seconds) * 1_000_000
+                    + delta.microseconds
+                )
+                previous = last_timestamp_by_series.get(series_id)
+                if previous is not None and timestamp_us < previous:
+                    out_of_order_count += 1
+                last_timestamp_by_series[series_id] = timestamp_us
+                timestamps_by_series.setdefault(series_id, []).append(timestamp_us)
                 if properties.get("value") is None:
                     missing_values += 1
+                if properties.get("unit_of_measure") is not None:
+                    units.add(str(properties["unit_of_measure"]))
+                approval = json.dumps(properties.get("approval_status"), sort_keys=True)
+                approval_counts[approval] = approval_counts.get(approval, 0) + 1
+                qualifier = json.dumps(properties.get("qualifier"), sort_keys=True)
+                qualifier_counts[qualifier] = qualifier_counts.get(qualifier, 0) + 1
                 writer.writerow({key: properties.get(key) for key in columns})
                 observation_count += 1
             pages.append({
@@ -202,6 +227,34 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
         else:
             raise ValueError(f"USGS pagination exceeded maximum {MAX_PAGES} pages")
 
+    all_timestamps = [
+        value for series_values in timestamps_by_series.values()
+        for value in series_values
+    ]
+    interval_us: list[int] = []
+    duplicates = 0
+    for series_values in timestamps_by_series.values():
+        series_values.sort()
+        for previous, current in zip(series_values, series_values[1:]):
+            if current == previous:
+                duplicates += 1
+            else:
+                interval_us.append(current - previous)
+    interval_seconds = [value / 1_000_000 for value in interval_us]
+    first_timestamp = (
+        (epoch + timedelta(microseconds=min(all_timestamps))).isoformat()
+        if all_timestamps else None
+    )
+    last_timestamp = (
+        (epoch + timedelta(microseconds=max(all_timestamps))).isoformat()
+        if all_timestamps else None
+    )
+    sampling_intervals = {
+        "count": len(interval_seconds),
+        "minimum_seconds": min(interval_seconds) if interval_seconds else None,
+        "median_seconds": statistics.median(interval_seconds) if interval_seconds else None,
+        "maximum_seconds": max(interval_seconds) if interval_seconds else None,
+    }
     csv_hash = _sha256_file(csv_path)
     manifest = {
         "dataset": "USGS Water Data API continuous observations",
@@ -218,6 +271,15 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
         "observation_count": observation_count,
         "missing_value_count": missing_values,
         "duplicate_time_series_timestamp_count": duplicates,
+        "out_of_order_observation_count_in_api_response": out_of_order_count,
+        "timestamp_coverage_utc": {
+            "first": first_timestamp,
+            "last": last_timestamp,
+        },
+        "sampling_interval_seconds": sampling_intervals,
+        "unit_of_measure_values": sorted(units),
+        "approval_status_counts": approval_counts,
+        "qualifier_counts": qualifier_counts,
         "derived_csv": {"file": "observations.csv", "sha256": csv_hash},
         "license": "U.S. Government work; public domain",
         "attribution": "Source: U.S. Geological Survey (USGS), Water Data APIs.",
