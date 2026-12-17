@@ -376,3 +376,8 @@ def test_stream_rejects_malformed_container_fields(field, value):
     stream = EncodedStream(**fields)
     with pytest.raises(ValueError):
         decode_numeric(stream)
+
+    
+def test_predicate_rejects_invalid_unicode_surrogates():
+    with pytest.raises(ValueError, match="valid UTF-8"):
+        Predicate("invalid-\ud800-name", "gt", 0.0)
