@@ -114,7 +114,7 @@ def main():
             (abs(a - b) for a, b in zip(values, reconstructed)),
             default=0.0,
         )
-        if observed_error > tolerance + 1e-12:
+        if observed_error > tolerance:
             raise AssertionError(f"SampleSieve error bound failed for {name}")
 
         sample_peak = peak_bytes(lambda: encode(values, [predicate], tolerance))
