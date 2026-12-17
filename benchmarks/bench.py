@@ -3,16 +3,20 @@
 Gorilla is lossless; SampleSieve is bounded-error and carries registered masks.
 The Gorilla value payload size excludes its Python dictionary wrapper. The
 framed estimate adds an 8-byte sample count and 1-byte float-format tag.
-Run with: pip install -e ".[benchmark]" && python benchmarks/bench.py
+Run: pip install -e ".[benchmark]" && python benchmarks/bench.py --repeats 5
 """
 from __future__ import annotations
 
+import argparse
 import math
+import platform
 import random
+import statistics
 import struct
 import time
 import tracemalloc
 import zlib
+from importlib.metadata import version
 
 from gorillacompression import ValuesDecoder, ValuesEncoder
 
@@ -39,6 +43,18 @@ def datasets(n: int = 4096):
     }
 
 
+def median_timed(call, repeats: int, warmups: int = 2):
+    for _ in range(warmups):
+        call()
+    measurements = []
+    result = None
+    for _ in range(repeats):
+        start = time.perf_counter()
+        result = call()
+        measurements.append((time.perf_counter() - start) * 1000)
+    return result, statistics.median(measurements)
+
+
 def peak_bytes(call):
     tracemalloc.start()
     try:
@@ -49,38 +65,45 @@ def peak_bytes(call):
         tracemalloc.stop()
 
 
-def timed(call):
-    start = time.perf_counter()
-    result = call()
-    return result, (time.perf_counter() - start) * 1000
-
-
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--repeats", type=int, default=5)
+    args = parser.parse_args()
+    if args.repeats < 1:
+        parser.error("--repeats must be at least 1")
+
+    gorilla_version = version("gorillacompression")
+    python_version = platform.python_version()
+    print(
+        f"# python={python_version}, gorillacompression={gorilla_version}, "
+        f"warmups=2, repeats={args.repeats}"
+    )
     print(
         "dataset,n,anchors,raw_bytes,zlib_raw_bytes,gorilla_payload_bytes,"
-        "gorilla_framed_estimate_bytes,zlib_gorilla_framed_estimate_bytes,samplesieve_bytes,zlib_samplesieve_bytes,"
-        "gorilla_encode_ms,samplesieve_encode_ms,gorilla_decode_ms,"
-        "samplesieve_decode_ms,samplesieve_peak_tracemalloc_bytes,"
+        "gorilla_framed_estimate_bytes,zlib_gorilla_framed_estimate_bytes,"
+        "samplesieve_bytes,zlib_samplesieve_bytes,gorilla_encode_median_ms,"
+        "samplesieve_encode_median_ms,gorilla_decode_median_ms,"
+        "samplesieve_decode_median_ms,samplesieve_peak_tracemalloc_bytes,"
         "numeric_max_error,registered_mask_exact"
     )
     for name, (values, tolerance) in datasets().items():
         raw = struct.pack(f">{len(values)}d", *values)
         predicate = Predicate("event", "ge", 80.0)
-        gorilla_content, gorilla_encode_ms = timed(
-            lambda: ValuesEncoder.encode_all(values)
+        gorilla_content, gorilla_encode_ms = median_timed(
+            lambda: ValuesEncoder.encode_all(values), args.repeats
         )
-        gorilla_decoded, gorilla_decode_ms = timed(
-            lambda: ValuesDecoder.decode_all(gorilla_content)
+        gorilla_decoded, gorilla_decode_ms = median_timed(
+            lambda: ValuesDecoder.decode_all(gorilla_content), args.repeats
         )
         if gorilla_decoded != values:
             raise AssertionError(f"Gorilla failed exact round-trip for {name}")
 
-        stream, samplesieve_encode_ms = timed(
-            lambda: encode(values, [predicate], tolerance)
+        stream, samplesieve_encode_ms = median_timed(
+            lambda: encode(values, [predicate], tolerance), args.repeats
         )
         blob = to_bytes(stream)
-        reconstructed, samplesieve_decode_ms = timed(
-            lambda: decode_numeric(stream)
+        reconstructed, samplesieve_decode_ms = median_timed(
+            lambda: decode_numeric(stream), args.repeats
         )
         report = verify(stream, values)
         expected_mask = tuple(predicate.evaluate(value) for value in values)
@@ -99,7 +122,8 @@ def main():
         print(
             f"{name},{len(values)},{len(stream.anchors)},{len(raw)},"
             f"{len(zlib.compress(raw))},{len(gorilla_payload)},"
-            f"{len(gorilla_payload) + 9},{len(zlib.compress(gorilla_payload)) + 9},{len(blob)},"
+            f"{len(gorilla_payload) + 9},"
+            f"{len(zlib.compress(gorilla_payload)) + 9},{len(blob)},"
             f"{len(zlib.compress(blob))},{gorilla_encode_ms:.3f},"
             f"{samplesieve_encode_ms:.3f},{gorilla_decode_ms:.3f},"
             f"{samplesieve_decode_ms:.3f},{sample_peak},"
