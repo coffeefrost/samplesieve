@@ -52,7 +52,7 @@ References:
 - [x] Median timings with warmups and downloadable CI CSV artifact.
 - [ ] Extract/review Chimp and Chimp128 artifact values; never backfill estimates.
 - [ ] Add a separately implemented bounded-error Swinging Door baseline only after deriving and testing its precise sampled-point guarantee.
-- [x] Add isolated-process peak RSS measurement for Gorilla, Chimp, Chimp128, and SampleSieve; retain tracemalloc as a separate SampleSieve Python-allocation metric. Await the first passing expanded CI benchmark before publishing values.
+- [x] Add isolated-process peak RSS measurement for Gorilla, Chimp, Chimp128, and SampleSieve; retain tracemalloc as a separate SampleSieve Python-allocation metric. The expanded CI benchmark passed; review raw artifact values before copying them into the static results table.
 - [ ] Report trial dispersion, CPU model, OS/kernel, Python/compiler/dependency versions, and power settings.
 - [ ] Include timestamps, masks, metadata, indexes, checksums, framing, and transport overhead.
 - [ ] Compare with native deadband and compression options in a real target database.
@@ -118,7 +118,7 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 
 **Exit criteria:** documented threat model, repeatable release process, and external review.
 
-- [x] Add CodeQL security-extended analysis, weekly Dependabot updates for pip and GitHub Actions, and pip-audit to CI.
+- [x] Add CodeQL security-extended analysis, weekly Dependabot updates for pip and GitHub Actions, and pip-audit to CI; the first CodeQL analysis completed successfully and the dependency audit passed.
 - [x] Pin checkout, setup-python, upload-artifact, and CodeQL actions to immutable commit SHAs.
 - [x] Expand the test matrix to Python 3.11–3.14 across Ubuntu, macOS, and Windows.
 - [ ] Threat model parser, ingestion, configuration, credentials, update path, and any future control plane.
@@ -155,6 +155,6 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 5. Implement and validate a bounded-error Swinging Door reference.
 6. Write the timestamped v2 schema ADR.
 7. Prototype streaming only after algorithm and invariants are agreed.
-8. Run customer discovery and secure a paid design-partner pilot.
+8. [x] Draft a scoped paid evaluation offer; run customer discovery and secure a paid design-partner pilot.
 
 **No release or production claim is authorized by this roadmap.** SampleSieve remains an experimental research prototype until the applicable exit criteria are met.
