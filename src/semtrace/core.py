@@ -230,6 +230,8 @@ def _validate_stream(stream: EncodedStream) -> None:
         raise ValueError(f"invalid stream length (maximum {_MAX_SAMPLES})")
     if not _is_finite_number(stream.max_error_bound) or stream.max_error_bound < 0:
         raise ValueError("invalid error bound")
+    if not isinstance(stream.anchors, (tuple, list)):
+        raise ValueError("anchors must be a sequence")
     if stream.length == 0:
         if stream.anchors:
             raise ValueError("empty stream cannot contain anchors")
@@ -237,26 +239,51 @@ def _validate_stream(stream: EncodedStream) -> None:
         expected_anchor_count = 1 if stream.length == 1 else 2
         if len(stream.anchors) < expected_anchor_count:
             raise ValueError("non-empty stream requires first and last anchors")
-        indices = [i for i, _ in stream.anchors]
+        if any(not isinstance(anchor, (tuple, list)) or len(anchor) != 2 for anchor in stream.anchors):
+            raise ValueError("each anchor must contain an index and value")
+        indices = [anchor[0] for anchor in stream.anchors]
+        values = [anchor[1] for anchor in stream.anchors]
         if indices[0] != 0 or indices[-1] != stream.length - 1:
             raise ValueError("anchors must include both endpoints")
         if any(not isinstance(i, int) or isinstance(i, bool) or i < 0 or i >= stream.length for i in indices):
             raise ValueError("anchor index out of range")
         if any(a >= b for a, b in zip(indices, indices[1:])):
             raise ValueError("anchor indices must be strictly increasing")
-        if any(not _is_finite_number(v) for _, v in stream.anchors):
+        if any(not _is_finite_number(value) for value in values):
             raise ValueError("anchor values must be finite numbers")
+    if not isinstance(stream.predicates, (tuple, list)):
+        raise ValueError("predicates must be a sequence")
     if len(stream.predicates) > _MAX_PREDICATES:
         raise ValueError(f"predicate count exceeds maximum {_MAX_PREDICATES}")
     _check_mask_budget(stream.length, len(stream.predicates))
     if any(not isinstance(p, Predicate) for p in stream.predicates):
         raise ValueError("invalid predicate metadata")
+    for predicate in stream.predicates:
+        if (
+            not isinstance(predicate.name, str)
+            or not predicate.name.strip()
+            or len(predicate.name) > _MAX_PREDICATE_NAME_LENGTH
+            or not isinstance(predicate.op, str)
+            or predicate.op not in _OPS
+            or not isinstance(predicate.value, float)
+            or not math.isfinite(predicate.value)
+        ):
+            raise ValueError("invalid predicate metadata")
     names = [p.name for p in stream.predicates]
     if len(set(names)) != len(names):
         raise ValueError("predicate names must be unique")
+    if not isinstance(stream.masks, (tuple, list)):
+        raise ValueError("masks must be a sequence")
+    if any(not isinstance(entry, (tuple, list)) or len(entry) != 2 for entry in stream.masks):
+        raise ValueError("each mask entry must contain a name and mask")
     if len(stream.masks) != len(names) or {n for n, _ in stream.masks} != set(names):
         raise ValueError("predicate metadata and masks do not match")
-    if any(len(mask) != stream.length or any(type(bit) is not bool for bit in mask) for _, mask in stream.masks):
+    if any(
+        not isinstance(mask, (tuple, list))
+        or len(mask) != stream.length
+        or any(type(bit) is not bool for bit in mask)
+        for _, mask in stream.masks
+    ):
         raise ValueError("invalid predicate mask")
 
 
