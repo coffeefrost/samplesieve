@@ -1,7 +1,5 @@
 from datetime import date
 import json
-from pathlib import Path
-
 import pytest
 
 from benchmarks import fetch_usgs
