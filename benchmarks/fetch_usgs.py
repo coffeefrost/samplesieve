@@ -1,0 +1,228 @@
+#!/usr/bin/env python3
+"""Download a bounded USGS continuous-data sample with provenance.
+
+Uses the modern USGS Water Data OGC API. No third-party dependencies.
+Never commits API credentials to the output manifest.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+from datetime import date, datetime, timezone
+import hashlib
+import json
+import os
+from pathlib import Path
+import time
+from urllib.error import HTTPError, URLError
+from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
+from urllib.request import Request, urlopen
+
+BASE = "https://api.waterdata.usgs.gov/ogcapi/v1/collections/continuous/items"
+API_HOST = "api.waterdata.usgs.gov"
+USER_AGENT = "SampleSieve-research-benchmark/0.1 (public reproducibility workflow)"
+MAX_PAGE_BYTES = 50 * 1024 * 1024
+MAX_PAGES = 1000
+MAX_FEATURES = 1_000_000
+PAGE_SIZE = 10_000
+
+
+def _parse_date(value: str) -> date:
+    try:
+        return date.fromisoformat(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(f"invalid ISO date: {value}") from exc
+
+
+def _within_three_years(start: date, end: date) -> bool:
+    if end < start:
+        return False
+    year = start.year + 3
+    try:
+        limit = start.replace(year=year)
+    except ValueError:  # February 29
+        limit = start.replace(year=year, day=28)
+    return end <= limit
+
+
+def _safe_next_url(url: str, api_key: str | None) -> str:
+    parsed = urlparse(url)
+    if parsed.scheme != "https" or parsed.hostname != API_HOST:
+        raise ValueError("USGS pagination link must remain on the official HTTPS API host")
+    query = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    if api_key and "api_key" not in query:
+        query["api_key"] = api_key
+    return urlunparse(parsed._replace(query=urlencode(query)))
+
+
+def _fetch(url: str) -> bytes:
+    request = Request(url, headers={"Accept": "application/geo+json", "User-Agent": USER_AGENT})
+    for attempt in range(5):
+        try:
+            with urlopen(request, timeout=60) as response:
+                body = response.read(MAX_PAGE_BYTES + 1)
+            if len(body) > MAX_PAGE_BYTES:
+                raise ValueError(f"USGS response exceeds {MAX_PAGE_BYTES} bytes")
+            return body
+        except HTTPError as exc:
+            if exc.code not in (429, 500, 502, 503, 504) or attempt == 4:
+                raise
+            retry_after = exc.headers.get("Retry-After")
+            delay = min(float(retry_after), 60.0) if retry_after and retry_after.isdigit() else min(2 ** attempt, 30)
+            time.sleep(delay)
+        except (URLError, TimeoutError):
+            if attempt == 4:
+                raise
+            time.sleep(min(2 ** attempt, 30))
+    raise RuntimeError("USGS request retry loop exhausted")
+
+
+def _redact_url(url: str) -> str:
+    parsed = urlparse(url)
+    query = [(key, "REDACTED" if key.lower() in {"api_key", "key", "token"} else value)
+             for key, value in parse_qsl(parsed.query, keep_blank_values=True)]
+    return urlunparse(parsed._replace(query=urlencode(query)))
+
+
+def _time_key(feature: dict) -> tuple[str, str]:
+    properties = feature.get("properties") or {}
+    return str(properties.get("time_series_id", "")), str(properties.get("time", ""))
+
+
+def download(site: str, parameter: str, start: date, end: date, output: Path) -> dict:
+    if not site.startswith("USGS-") or not site[5:].isdigit():
+        raise ValueError("site must look like USGS-01646500")
+    if len(parameter) != 5 or not parameter.isdigit():
+        raise ValueError("parameter code must contain exactly five digits")
+    if not _within_three_years(start, end):
+        raise ValueError("USGS continuous queries must cover no more than three years")
+    if output.exists():
+        raise FileExistsError(f"output path already exists: {output}")
+    output.mkdir(parents=True)
+
+    api_key = os.environ.get("USGS_API_KEY")
+    params = {
+        "f": "json",
+        "limit": str(PAGE_SIZE),
+        "monitoring_location_id": site,
+        "parameter_code": parameter,
+        "datetime": f"{start.isoformat()}/{end.isoformat()}",
+    }
+    if api_key:
+        params["api_key"] = api_key
+    current_url = BASE + "?" + urlencode(params)
+    raw_dir = output / "raw-pages"
+    raw_dir.mkdir()
+    features: list[dict] = []
+    pages: list[dict] = []
+    seen: set[tuple[str, str]] = set()
+    duplicates = 0
+    missing_values = 0
+
+    for page_number in range(1, MAX_PAGES + 1):
+        body = _fetch(current_url)
+        page_name = f"page-{page_number:04d}.geojson"
+        (raw_dir / page_name).write_bytes(body)
+        digest = hashlib.sha256(body).hexdigest()
+        try:
+            document = json.loads(body)
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"USGS page {page_number} is not valid JSON") from exc
+        if document.get("type") != "FeatureCollection" or not isinstance(document.get("features"), list):
+            raise ValueError(f"USGS page {page_number} is not a GeoJSON FeatureCollection")
+        page_features = document["features"]
+        if len(features) + len(page_features) > MAX_FEATURES:
+            raise ValueError(f"dataset exceeds maximum {MAX_FEATURES} observations")
+        for feature in page_features:
+            if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
+                raise ValueError(f"USGS page {page_number} contains a malformed feature")
+            properties = feature["properties"]
+            if properties.get("monitoring_location_id") != site:
+                raise ValueError("USGS response contains an unexpected monitoring location")
+            if properties.get("parameter_code") != parameter:
+                raise ValueError("USGS response contains an unexpected parameter code")
+            key = _time_key(feature)
+            if key in seen:
+                duplicates += 1
+            else:
+                seen.add(key)
+            if properties.get("value") is None:
+                missing_values += 1
+        features.extend(page_features)
+        pages.append({
+            "file": f"raw-pages/{page_name}",
+            "sha256": digest,
+            "bytes": len(body),
+            "features": len(page_features),
+            "request_url": _redact_url(current_url),
+        })
+        next_links = [link.get("href") for link in document.get("links", [])
+                      if link.get("rel") == "next" and link.get("href")]
+        if not next_links:
+            break
+        current_url = _safe_next_url(next_links[0], api_key)
+    else:
+        raise ValueError(f"USGS pagination exceeded maximum {MAX_PAGES} pages")
+
+    csv_path = output / "observations.csv"
+    columns = [
+        "time", "value", "unit_of_measure", "monitoring_location_id",
+        "parameter_code", "time_series_id", "approval_status", "qualifier",
+    ]
+    with csv_path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.DictWriter(handle, fieldnames=columns)
+        writer.writeheader()
+        for feature in features:
+            props = feature["properties"]
+            writer.writerow({key: props.get(key) for key in columns})
+
+    csv_hash = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+    manifest = {
+        "dataset": "USGS Water Data API continuous observations",
+        "source_url": "https://api.waterdata.usgs.gov/",
+        "collection": "continuous",
+        "query": {
+            "monitoring_location_id": site,
+            "parameter_code": parameter,
+            "datetime": f"{start.isoformat()}/{end.isoformat()}",
+            "limit": PAGE_SIZE,
+        },
+        "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+        "pages": pages,
+        "observation_count": len(features),
+        "missing_value_count": missing_values,
+        "duplicate_time_series_timestamp_count": duplicates,
+        "derived_csv": {"file": "observations.csv", "sha256": csv_hash},
+        "license": "U.S. Government work; public domain",
+        "attribution": "Source: U.S. Geological Survey (USGS), Water Data APIs.",
+        "preprocessing": (
+            "Raw GeoJSON response pages are preserved byte-for-byte. CSV is a direct "
+            "field projection; null values and qualifier/approval fields are retained. "
+            "No interpolation, deduplication, resampling, or quality-flag filtering is applied."
+        ),
+    }
+    manifest_path = output / "manifest.json"
+    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return manifest
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--site", required=True, help="USGS monitoring location, e.g. USGS-01646500")
+    parser.add_argument("--parameter", required=True, help="Five-digit USGS parameter code, e.g. 00060")
+    parser.add_argument("--start", required=True, type=_parse_date, help="Start date (YYYY-MM-DD)")
+    parser.add_argument("--end", required=True, type=_parse_date, help="End date (YYYY-MM-DD)")
+    parser.add_argument("--output", required=True, type=Path, help="New output directory; must not exist")
+    args = parser.parse_args()
+    manifest = download(args.site, args.parameter, args.start, args.end, args.output)
+    print(json.dumps({
+        "output": str(args.output),
+        "observations": manifest["observation_count"],
+        "pages": len(manifest["pages"]),
+        "missing_values": manifest["missing_value_count"],
+        "duplicates": manifest["duplicate_time_series_timestamp_count"],
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
