@@ -2,35 +2,35 @@
 
 ## Data model
 
-For finite samples \\(x_0,\\ldots,x_{N-1}\\), an encoder is given an absolute tolerance \\(\\varepsilon\\ge 0\\) and a finite set of registered predicates \\(p_j\\).
+For finite samples \(x_0,\ldots,x_{N-1}\), an encoder is given an absolute tolerance \(\varepsilon\ge 0\) and a finite set of registered predicates \(p_j\).
 
 It stores:
 
-- An ordered anchor set \\(A=((i_0,x_{i_0}),\\ldots,(i_k,x_{i_k}))\\), including both endpoints when \\(N>0\\).
-- A piecewise-linear reconstruction \\(\\hat{x}_i\\) between adjacent anchors.
-- For each registered predicate, an exact Boolean mask \\(m_j[i]=p_j(x_i)\\), packed one bit per sample.
+- An ordered anchor set \(A=((i_0,x_{i_0}),\ldots,(i_k,x_{i_k}))\), including both endpoints when \(N>0\).
+- A piecewise-linear reconstruction \(\hat{x}_i\) between adjacent anchors.
+- For each registered predicate, an exact Boolean mask \(m_j[i]=p_j(x_i)\), packed one bit per sample.
 
 The numeric and logical channels have intentionally different guarantees.
 
 ## Numeric invariant
 
-For every adjacent anchor pair \\((a,x_a),(b,x_b)\\), the encoder evaluates the linear interpolation at every original sample index \\(i\\in(a,b)\\). It finds the sample with maximum absolute deviation. If that deviation exceeds \\(\\varepsilon\\), that sample becomes a new anchor and the two resulting intervals are processed recursively (implemented with an explicit stack).
+For every adjacent anchor pair \((a,x_a),(b,x_b)\), the encoder evaluates the linear interpolation at every original sample index \(i\in(a,b)\). It finds the sample with maximum absolute deviation. If that deviation exceeds \(\varepsilon\), that sample becomes a new anchor and the two resulting intervals are processed recursively (implemented with an explicit stack).
 
-When the algorithm terminates, every unanchored sample in every final interval has been checked and has deviation at most \\(\\varepsilon\\). Therefore, for the finite input samples:
+When the algorithm terminates, every unanchored sample in every final interval has been checked and has deviation at most \(\varepsilon\). Therefore, for the finite input samples:
 
-\\[
-\\max_{0\\le i<N}|x_i-\\hat{x}_i|\\le\\varepsilon.
-\\]
+\[
+\max_{0\le i<N}|x_i-\hat{x}_i|\le\varepsilon.
+\]
 
 This is a sampled-data guarantee. It says nothing about unknown behavior between input samples, nor does it make the numeric channel lossless.
 
 ## Exact predicate invariant
 
-Masks are evaluated against the original finite sample sequence before the encoder returns. For each registered predicate \\(p_j\\):
+Masks are evaluated against the original finite sample sequence before the encoder returns. For each registered predicate \(p_j\):
 
-\\[
-m_j[i]=p_j(x_i)\\quad\\text{for every }i.
-\\]
+\[
+m_j[i]=p_j(x_i)\quad\text{for every }i.
+\]
 
 The mask is bit-packed for storage, but unpacking returns the same Boolean sequence. This guarantee applies only to predicates supplied during encoding; arbitrary new predicates cannot be evaluated exactly from the approximate numeric reconstruction.
 
@@ -45,11 +45,11 @@ The mask is bit-packed for storage, but unpacking returns the same Boolean seque
 
 ## Complexity and resource behavior
 
-Let \\(N\\) be the number of samples, \\(K\\) the number of retained anchors, and \\(P\\) the number of predicates.
+Let \(N\) be the number of samples, \(K\) the number of retained anchors, and \(P\) the number of predicates.
 
-- Input materialization is \\(O(N)\\).
-- Predicate evaluation and mask storage are \\(O(NP)\\) time and \\(O(NP)\\) bits, respectively (excluding Python object overhead).
-- The current subdivision implementation scans the interior of each processed interval. Its worst-case running time can be \\(O(N^2)\\); balanced subdivision is approximately \\(O(N\\log N)\\). It is a reference implementation, not a high-throughput streaming codec.
+- Input materialization is \(O(N)\).
+- Predicate evaluation and mask storage are \(O(NP)\) time and \(O(NP)\) bits, respectively (excluding Python object overhead).
+- The current subdivision implementation scans the interior of each processed interval. Its worst-case running time can be \(O(N^2)\); balanced subdivision is approximately \(O(N\log N)\). It is a reference implementation, not a high-throughput streaming codec.
 - The implementation currently caps samples at 1,000,000, predicates at 256, predicate names at 1,024 characters, metadata at 1 MiB, and serialized containers at 64 MiB.
 
 ## Research questions
