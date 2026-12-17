@@ -128,7 +128,7 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
     for value in values:
         if len(xs) >= _MAX_SAMPLES:
             raise ValueError(f"sample count exceeds maximum {_MAX_SAMPLES}")
-        if isinstance(value, bool):
+        if isinstance(value, (bool, str, bytes, bytearray)):
             raise ValueError("values must all be finite numbers")
         try:
             numeric_value = float(value)
@@ -143,6 +143,8 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
             raise ValueError(f"predicate count exceeds maximum {_MAX_PREDICATES}")
         ps_list.append(predicate)
     ps = tuple(ps_list)
+    if isinstance(tolerance, (bool, str, bytes, bytearray)):
+        raise ValueError("tolerance must be finite and non-negative")
     try:
         tolerance = float(tolerance)
     except (TypeError, ValueError, OverflowError) as exc:
@@ -213,7 +215,7 @@ def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
     _validate_stream(stream)
     if len(original) != stream.length:
         raise ValueError("original length does not match encoded stream")
-    if any(isinstance(x, bool) for x in original):
+    if any(isinstance(x, (bool, str, bytes, bytearray)) for x in original):
         raise ValueError("original values must all be finite numbers")
     try:
         xs = [float(x) for x in original]
