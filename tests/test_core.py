@@ -350,3 +350,29 @@ def test_stream_rejects_non_numeric_anchor_values_cleanly():
     )
     with pytest.raises(ValueError, match="anchor values must be finite numbers"):
         decode_numeric(stream)
+
+    
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("anchors", None),
+        ("predicates", None),
+        ("masks", None),
+        ("anchors", ((0, 1.0, 2),)),
+        ("masks", (([], ()),)),
+    ],
+)
+def test_stream_rejects_malformed_container_fields(field, value):
+    from semtrace import EncodedStream
+
+    fields = {
+        "length": 1,
+        "anchors": ((0, 1.0),),
+        "predicates": (),
+        "masks": (),
+        "max_error_bound": 0.0,
+    }
+    fields[field] = value
+    stream = EncodedStream(**fields)
+    with pytest.raises(ValueError):
+        decode_numeric(stream)
