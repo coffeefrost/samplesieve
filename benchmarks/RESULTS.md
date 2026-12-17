@@ -8,7 +8,7 @@
 **Raw output:** [ci-synthetic-python312.csv](results/ci-synthetic-python312.csv)  
 **Downloadable CI artifact:** [benchmark CSV artifact](https://github.com/coffeefrost/samplesieve/actions/runs/49970020651)
 
-The measurements below are from the earlier Gorilla-only CI run; they do not include the newly added Chimp/Chimp128 baselines. The next successful CI benchmark artifact will contain the expanded CSV schema. Do not infer Chimp/Chimp128 results from this historical table.
+The storage table below is retained from the earlier Gorilla-only CI run; it does not include Chimp/Chimp128 values. The expanded benchmark ran successfully in GitHub Actions run [#49972606768](https://github.com/coffeefrost/samplesieve/actions/runs/49972606768) on commit `2b6f15bda7e25cdb1ce7ea4722b16b6af3d72ba8`. Its uploaded artifact is named `samplesieve-benchmark-2b6f15bda7e25cdb1ce7ea4722b16b6af3d72ba8` and contains the expanded CSV schema. The artifact is retained until 2027-03-17. The connector exposed artifact metadata but not the binary CSV contents, so no Chimp/Chimp128 measurements are reproduced here. Do not infer their results from the historical table.
 
 These are reproducible CI observations, not publication-quality performance measurements. Hosted-runner hardware and load vary. Do not generalize the timings or treat this as proof that SampleSieve is better overall.
 
@@ -39,4 +39,4 @@ The CSV reports median timings after two warmups and five trials. SampleSieve's 
 
 ## Next research requirements
 
-This remains a synthetic harness. It still needs Chimp/Chimp128, a separately implemented bounded-error Swing/Swinging Door baseline, licensed real-world telemetry datasets with provenance, process RSS for both codecs, and independent reproduction. See [benchmark methodology](README.md) and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
+This remains a synthetic harness. Chimp/Chimp128 are now included in the expanded benchmark, but their numerical results still need extraction and review from the CI artifact, and canonical conformance remains unverified. Remaining work: a separately implemented bounded-error Swing/Swinging Door baseline, licensed real-world telemetry datasets with provenance, process RSS for every codec, event-fidelity analysis, and independent reproduction. See [benchmark methodology](README.md) and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
