@@ -138,3 +138,9 @@ def test_parser_rejects_declared_sample_count_above_resource_limit():
     blob = body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
     with pytest.raises(ValueError, match="maximum"):
         from_bytes(blob)
+
+
+def test_encode_stops_consuming_oversized_iterables_at_limit():
+    from itertools import repeat
+    with pytest.raises(ValueError, match="maximum"):
+        encode(repeat(1.0), [], 0.0)
