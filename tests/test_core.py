@@ -156,3 +156,13 @@ def test_interpolation_handles_large_opposite_finite_endpoints():
     )
     reconstructed = decode_numeric(stream)
     assert reconstructed == [-1e308, 0.0, 1e308]
+
+def test_encode_rejects_too_many_predicates():
+    predicates = [Predicate(f"p{i}", "gt", 0) for i in range(257)]
+    with pytest.raises(ValueError, match="predicate count"):
+        encode([0.0], predicates, 0.0)
+
+
+def test_predicate_name_has_a_resource_limit():
+    with pytest.raises(ValueError, match="name exceeds maximum"):
+        Predicate("x" * 1025, "gt", 0)
