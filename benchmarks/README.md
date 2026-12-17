@@ -9,7 +9,7 @@ python -m pip install -e ".[benchmark]"
 python benchmarks/bench.py --repeats 5
 ```
 
-The optional benchmark extra pins `gorillacompression==1.0.2`, the [Python Gorilla implementation](https://github.com/ghilesmeddour/gorilla-time-series-compression) of the [Gorilla lossless time-series codec](https://www.vldb.org/pvldb/vol8/p1816-teller.pdf). The harness checks that Gorilla decodes every value exactly. It compares its values-only encoded payload against SampleSieve's complete serialized container; the Gorilla framed estimate adds an 8-byte sample count and 1-byte float-format tag, but does not include Python object overhead. Raw float64 and zlib(raw) are also reported.
+The optional benchmark extra pins `gorillacompression==1.0.2` and `floatbungler==0.1.2`. Gorilla is provided by the [Python Gorilla implementation](https://github.com/ghilesmeddour/gorilla-time-series-compression); Chimp and Chimp128 are provided by the Rust-backed [floatbungler project](https://github.com/miikka/floatbungler). The harness verifies exact value round-trips for all three lossless codecs. It compares their encoded payloads against SampleSieve's complete serialized container; the Gorilla framed estimate adds an 8-byte sample count and 1-byte float-format tag, but does not include Python object overhead. Raw float64 and zlib(raw) are also reported.
 
 SampleSieve uses a registered `value >= 80` predicate and verifies exact mask equality and its numeric error bound on every dataset. Gorilla is lossless, so its values can be used to recompute any predicate; the two systems have different guarantees and are not interchangeable. SampleSieve's payload includes its registered mask and metadata.
 
@@ -25,7 +25,7 @@ A suitable next dataset is USGS instantaneous streamflow and gage-height data. T
 
 ## Scope still open
 
-This harness does not yet compare Chimp/Chimp128 or a separately implemented bounded-error Swing/Swinging Door baseline, and it does not yet include licensed real-world telemetry datasets. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
+Chimp and Chimp128 are now included as pinned, implementation-specific lossless baselines. Their package maintainers explicitly state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. A separately implemented bounded-error Swing/Swinging Door baseline and licensed real-world telemetry datasets remain outstanding. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
 
 ## Chimp and Chimp128 implementation note
 
