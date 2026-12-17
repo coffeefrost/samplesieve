@@ -49,7 +49,7 @@ Keep the reference codec and reproducible research harness public under the exis
 3. **Enterprise support and validation** — deployment assistance, integration adapters, compatibility commitments, security review support, long-term maintenance, and documented validation for specific supported environments.
 4. **Optional managed control plane** — later, only if customers want centralized fleet configuration and reporting. Avoid collecting raw telemetry by default.
 
-Pricing is not validated. Test willingness to pay through paid pilots before publishing a subscription price. Price should be tied to verified customer value and deployment/support cost, not an invented per-sample metric.
+Pricing is not validated. Test willingness to pay through paid pilots before publishing a subscription price. Price should be tied to verified customer value and deployment/support cost, not an invented per-sample metric. A customer-facing, non-production evaluation scope is documented in [PILOT_OFFER.md](PILOT_OFFER.md).
 
 ## 4. Required product capabilities before production claims
 
