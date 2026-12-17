@@ -189,7 +189,7 @@ def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
     max_error = max((abs(a - b) for a, b in zip(xs, reconstructed)), default=0.0)
     predicate_ok = all(query_mask(stream, p.name) == tuple(p.evaluate(x) for x in xs) for p in stream.predicates)
     anchors_ok = all(xs[i] == value for i, value in stream.anchors)
-    bound_ok = max_error <= stream.max_error_bound + 1e-12
+    bound_ok = max_error <= stream.max_error_bound
     return {
         "numeric_max_error": max_error,
         "numeric_bound_ok": bound_ok,
