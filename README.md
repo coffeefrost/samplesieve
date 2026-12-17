@@ -67,7 +67,7 @@ Historical raw/zlib-only measurements from an earlier local run (Python 3.13; re
 | Smooth + 3 spikes | 118 | 32,768 B | 29,911 B | 2,481 B | 1,306 B |
 | Random noise | 3,885 | 32,768 B | 31,505 B | 62,753 B | 41,070 B |
 
-These are illustrative synthetic measurements, not general performance claims. For the current Gorilla comparison, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark is included so users can reproduce and challenge the result. No comparison against Gorilla, Chimp, Swing, or other specialized codecs has yet been completed.
+These are illustrative synthetic measurements, not general performance claims. For the current Gorilla comparison, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark is included so users can reproduce and challenge the result. The Gorilla comparison is published in [benchmarks/RESULTS.md](benchmarks/RESULTS.md). Chimp/Chimp128 and a separately implemented bounded-error Swing/Swinging Door baseline have not yet been completed.
 
 ## Rare-event example
 
