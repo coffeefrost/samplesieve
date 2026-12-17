@@ -10,10 +10,10 @@ SampleSieve is an experimental Python reference codec. Its binary parser accepts
 
 - CRC-32 is used for accidental-corruption detection, not authenticity or tamper resistance.
 - The format does not provide encryption, access control, or provenance.
-- No security audit or dedicated fuzzing campaign has been completed. Property-based round-trip tests and malformed-metadata regression tests are included, but they are not a substitute for sustained fuzzing or independent review.
+- No independent security audit or sustained fuzzing campaign has been completed. CI now runs a short 10,000-iteration Atheris parser-fuzz smoke test, alongside property-based round-trip tests and malformed-metadata regression tests; these are not substitutes for a sustained campaign or independent review.
 - Do not use this prototype as a security boundary or as the sole source for safety-critical alarms.
 - The parser rejects containers above 64 MiB, sample counts above 1,000,000, more than 256 predicates, more than 4,000,000 total predicate-mask cells, metadata above 1 MiB, and mask sections above the derived predicate/sample limit. The combined mask-cell limit prevents compact packed masks from expanding into excessive Python tuple memory.
-- The encoder caps sample and predicate iterables before fully consuming oversized inputs.
+- The encoder caps sample and predicate iterables before fully consuming oversized inputs and stops after 50,000,000 sample comparisons per call.
 - Validate data and enforce resource limits at the application boundary when processing untrusted inputs.
 
-Please include the affected version, Python version, a minimal reproducer, and the expected versus actual behavior in reports.
+To run the parser fuzz smoke test locally, install `.[fuzz]` and run `python fuzz/fuzz_from_bytes.py -runs=10000`. Please include the affected version, Python version, a minimal reproducer, and the expected versus actual behavior in reports.
