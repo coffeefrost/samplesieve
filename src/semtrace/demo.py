@@ -1,11 +1,23 @@
+from .core import Predicate, encode, decode_numeric, query_mask, verify, to_bytes, from_bytes
 import math
-from .core import Predicate, encode, decode_numeric, query_mask, to_bytes, from_bytes
+
+
 def main():
-    xs=[65+.3*math.sin(i/4) for i in range(40)]; xs[19]=91.5
-    s=encode(xs,[Predicate("overheat","ge",85)],30)
-    print("anchors:",len(s.anchors),"of",len(xs))
-    print("approximate:",[round(x,1) for x in decode_numeric(s)])
-    print("exact alarm:",query_mask(s,"overheat"))
-    print("serialized bytes:",len(to_bytes(s)))
-    print("round-trip:",query_mask(from_bytes(to_bytes(s)),"overheat")==query_mask(s,"overheat"))
-if __name__=="__main__": main()
+    values = [65 + 0.3 * math.sin(i / 4) for i in range(40)]
+    values[19] = 91.5
+    rules = [Predicate("overheat", "ge", 85.0), Predicate("above_normal", "gt", 75.0)]
+    packed = encode(values, rules, tolerance=30.0)
+    print("SemTrace demonstration")
+    print(f"samples: {len(values)} -> numeric anchors: {len(packed.anchors)}")
+    print("approximate reconstruction:", [round(x, 1) for x in decode_numeric(packed)])
+    print("exact overheat decisions:", list(query_mask(packed, "overheat")))
+    print("verification:", verify(packed, values))
+    blob = to_bytes(packed)
+    restored = from_bytes(blob)
+    print(f"binary container: {len(blob)} bytes; raw float64 baseline: {len(values) * 8} bytes")
+    print("round-trip exact masks:", query_mask(restored, "overheat") == query_mask(packed, "overheat"))
+    print("Note: size comparison is illustrative, not a benchmark; numeric values are approximate and registered masks are exact.")
+
+
+if __name__ == "__main__":
+    main()
