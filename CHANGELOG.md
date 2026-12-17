@@ -11,7 +11,7 @@
 - Hardened parser input sizing by checking memoryview byte length before copying and added regression tests for oversized views and invalid input types.
 - Recorded the first CI synthetic comparison with explicit limitations; real-world data and additional codec baselines remain open.
 - Tightened numeric error-bound verification and benchmark checks to use the exact requested tolerance.
-- Normalized numeric conversion failures to clear validation errors and hardened validation of manually constructed streams against malformed fields, invalid bounds, and anchor values.
+- Normalized numeric conversion failures to clear validation errors and hardened validation of manually constructed streams against malformed fields, invalid bounds, anchor values, and predicate names that cannot be encoded as UTF-8.
 
 ## 0.2.0
 - Added deterministic binary serialization and parsing.
