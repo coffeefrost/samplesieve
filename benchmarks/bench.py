@@ -58,7 +58,7 @@ def timed(call):
 def main():
     print(
         "dataset,n,anchors,raw_bytes,zlib_raw_bytes,gorilla_payload_bytes,"
-        "gorilla_framed_estimate_bytes,samplesieve_bytes,zlib_samplesieve_bytes,"
+        "gorilla_framed_estimate_bytes,zlib_gorilla_payload_bytes,samplesieve_bytes,zlib_samplesieve_bytes,"
         "gorilla_encode_ms,samplesieve_encode_ms,gorilla_decode_ms,"
         "samplesieve_decode_ms,samplesieve_peak_tracemalloc_bytes,"
         "numeric_max_error,registered_mask_exact"
@@ -99,7 +99,7 @@ def main():
         print(
             f"{name},{len(values)},{len(stream.anchors)},{len(raw)},"
             f"{len(zlib.compress(raw))},{len(gorilla_payload)},"
-            f"{len(gorilla_payload) + 9},{len(blob)},"
+            f"{len(gorilla_payload) + 9},{len(zlib.compress(gorilla_payload))},{len(blob)},"
             f"{len(zlib.compress(blob))},{gorilla_encode_ms:.3f},"
             f"{samplesieve_encode_ms:.3f},{gorilla_decode_ms:.3f},"
             f"{samplesieve_decode_ms:.3f},{sample_peak},"
