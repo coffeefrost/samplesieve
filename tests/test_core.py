@@ -144,3 +144,15 @@ def test_encode_stops_consuming_oversized_iterables_at_limit():
     from itertools import repeat
     with pytest.raises(ValueError, match="maximum"):
         encode(repeat(1.0), [], 0.0)
+
+def test_interpolation_handles_large_opposite_finite_endpoints():
+    from semtrace.core import EncodedStream
+    stream = EncodedStream(
+        length=3,
+        anchors=((0, -1e308), (2, 1e308)),
+        predicates=(),
+        masks=(),
+        max_error_bound=1e308,
+    )
+    reconstructed = decode_numeric(stream)
+    assert reconstructed == [-1e308, 0.0, 1e308]
