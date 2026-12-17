@@ -1,23 +1,110 @@
-import math, pytest
-from semtrace import Predicate, encode, decode_numeric, query_mask, verify, to_bytes, from_bytes
+import math
+import pytest
+from semtrace import Predicate, encode, decode_numeric, query_mask, verify
 
-def test_exact_mask_survives_smoothing():
-    xs=[0,1,2,9,2,1,0]; s=encode(xs,[Predicate("alarm","ge",8)],10)
-    assert query_mask(s,"alarm")==tuple(x>=8 for x in xs)
-    assert verify(s,xs)["passed"]
 
-def test_error_bound():
-    xs=[math.sin(i/5) for i in range(100)]; s=encode(xs,[],.03)
-    assert verify(s,xs)["numeric_bound_ok"]
+def test_predicate_truth_is_exact_even_when_numeric_trace_is_approximate():
+    values = [0, 1, 2, 9, 2, 1, 0]
+    stream = encode(values, [Predicate("alarm", "ge", 8)], tolerance=10)
+    assert query_mask(stream, "alarm") == (False, False, False, True, False, False, False)
+    assert verify(stream, values)["predicate_masks_exact"]
+    assert verify(stream, values)["passed"]
 
-def test_roundtrip_and_corruption():
-    xs=[1,2,10,2,1]; s=encode(xs,[Predicate("hot","gt",5)],20)
-    b=to_bytes(s); r=from_bytes(b)
-    assert query_mask(r,"hot")==query_mask(s,"hot")
-    assert to_bytes(r)==b
-    damaged=bytearray(b); damaged[-5]^=1
-    with pytest.raises(ValueError,match="checksum"): from_bytes(damaged)
 
-def test_empty_and_invalid():
-    assert decode_numeric(encode([],[],0))==[]
-    with pytest.raises(ValueError): encode([float("nan")],[],1)
+def test_numeric_error_bound_and_anchor_endpoints():
+    values = [math.sin(i / 5) for i in range(100)]
+    stream = encode(values, [], tolerance=0.03)
+    report = verify(stream, values)
+    assert report["numeric_bound_ok"] and report["anchors_exact"]
+    assert decode_numeric(stream)[0] == values[0]
+    assert decode_numeric(stream)[-1] == values[-1]
+
+
+def test_empty_stream():
+    stream = encode([], [Predicate("hot", "gt", 4)], tolerance=0)
+    assert decode_numeric(stream) == []
+    assert query_mask(stream, "hot") == ()
+    assert verify(stream, [])["passed"]
+
+
+def test_rejects_duplicate_names_and_bad_values():
+    p = Predicate("x", "gt", 1)
+    with pytest.raises(ValueError): encode([1, 2], [p, p], 0.1)
+    with pytest.raises(ValueError): encode([float("nan")], [], 0.1)
+    with pytest.raises(ValueError): encode([1], [], -1)
+
+
+def test_unknown_mask_raises():
+    with pytest.raises(KeyError): query_mask(encode([1, 2], [], 0.1), "missing")
+
+
+def test_binary_round_trip_is_deterministic_and_exact_for_masks():
+    from semtrace import from_bytes, to_bytes
+    values = [0, 0, 1, 12, 1, 0, 0, 0, 9]
+    stream = encode(values, [Predicate("spike", "ge", 9), Predicate("positive", "gt", 0)], 20)
+    blob = to_bytes(stream)
+    restored = from_bytes(blob)
+    assert to_bytes(restored) == blob
+    assert decode_numeric(restored) == decode_numeric(stream)
+    assert query_mask(restored, "spike") == query_mask(stream, "spike")
+    assert verify(restored, values)["passed"]
+
+
+def test_binary_detects_corruption_and_truncation():
+    from semtrace import from_bytes, to_bytes
+    blob = bytearray(to_bytes(encode([1, 2, 3], [Predicate("high", "gt", 2)], 1)))
+    blob[-5] ^= 1
+    with pytest.raises(ValueError, match="checksum"): from_bytes(blob)
+    with pytest.raises(ValueError, match="truncated|length"): from_bytes(blob[:-2])
+
+
+def test_bit_packing_handles_non_byte_aligned_lengths():
+    from semtrace import from_bytes, to_bytes
+    values = [0, 4, 0, 4, 0, 4, 0, 4, 0, 4, 0]
+    stream = encode(values, [Predicate("high", "ge", 4)], 100)
+    assert query_mask(from_bytes(to_bytes(stream)), "high") == tuple(x >= 4 for x in values)
+
+
+def test_predicate_and_stream_validation():
+    with pytest.raises(ValueError): Predicate("", "gt", 1)
+    with pytest.raises(ValueError): Predicate("x", "near", 1)
+    with pytest.raises(ValueError): Predicate("x", "gt", float("inf"))
+    with pytest.raises(TypeError): encode([1], ["not a predicate"], 0)
+
+
+def test_randomized_error_bound_property():
+    import random
+    rng = random.Random(173)
+    for n in range(1, 80):
+        values = [rng.uniform(-100, 100) for _ in range(n)]
+        tolerance = rng.uniform(0, 20)
+        stream = encode(values, [Predicate("positive", "gt", 0)], tolerance)
+        report = verify(stream, values)
+        assert report["passed"]
+        assert report["numeric_max_error"] <= tolerance + 1e-12
+
+
+def test_single_sample_and_empty_binary_round_trips():
+    from semtrace import from_bytes, to_bytes
+    for values in ([], [7.25]):
+        stream = encode(values, [Predicate("eq", "eq", 7.25)], 0)
+        restored = from_bytes(to_bytes(stream))
+        assert decode_numeric(restored) == values
+        assert query_mask(restored, "eq") == tuple(x == 7.25 for x in values)
+        assert verify(restored, values)["passed"]
+
+
+def test_binary_rejects_bad_magic_and_nonzero_padding():
+    from semtrace import from_bytes, to_bytes
+    import zlib, struct
+    stream = encode([1, 2, 3], [Predicate("p", "gt", 1)], 5)
+    bad_magic = bytearray(to_bytes(stream)); bad_magic[0] = 0
+    with pytest.raises(ValueError, match="version"): from_bytes(bad_magic)
+    bad_padding = bytearray(to_bytes(stream)); bad_padding[-5] |= 0x01
+    bad_padding[-4:] = struct.pack(">I", zlib.crc32(bad_padding[:-4]) & 0xffffffff)
+    with pytest.raises(ValueError, match="padding"): from_bytes(bad_padding)
+
+
+def test_predicate_threshold_is_normalized_to_float():
+    p = Predicate("p", "gt", "3")
+    assert p.value == 3.0 and isinstance(p.value, float) and p.evaluate(4)
