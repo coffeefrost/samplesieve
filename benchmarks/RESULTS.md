@@ -8,6 +8,8 @@
 **Raw output:** [ci-synthetic-python312.csv](results/ci-synthetic-python312.csv)  
 **Downloadable CI artifact:** [benchmark CSV artifact](https://github.com/coffeefrost/samplesieve/actions/runs/49970020651)
 
+The measurements below are from the earlier Gorilla-only CI run; they do not include the newly added Chimp/Chimp128 baselines. The next successful CI benchmark artifact will contain the expanded CSV schema. Do not infer Chimp/Chimp128 results from this historical table.
+
 These are reproducible CI observations, not publication-quality performance measurements. Hosted-runner hardware and load vary. Do not generalize the timings or treat this as proof that SampleSieve is better overall.
 
 ## Storage results
