@@ -56,6 +56,8 @@ References:
 - [ ] Report trial dispersion, CPU model, OS/kernel, Python/compiler/dependency versions, and power settings.
 - [ ] Include timestamps, masks, metadata, indexes, checksums, framing, and transport overhead.
 - [ ] Compare with native deadband and compression options in a real target database.
+- [x] Add a standard-library USGS OGC API downloader, pagination, raw-page preservation, SHA-256 manifest, bounded-memory CSV export, redirect-host validation, unit tests, and manual GitHub Actions acquisition workflow.
+- [ ] Execute and review a real USGS retrieval; the downloader and workflow exist, but no real dataset has yet been captured or benchmarked.
 - [ ] Use real telemetry with exact query, source, retrieval date, checksum, preprocessing, qualifiers, missing-value policy, and attribution.
 - [ ] Publish negative results and regressions as well as wins.
 
@@ -116,6 +118,8 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 
 **Exit criteria:** documented threat model, repeatable release process, and external review.
 
+- [x] Add CodeQL security-extended analysis, weekly Dependabot updates for pip and GitHub Actions, and pip-audit to CI.
+- [x] Expand the test matrix to Python 3.11–3.14 across Ubuntu, macOS, and Windows.
 - [ ] Threat model parser, ingestion, configuration, credentials, update path, and any future control plane.
 - [ ] Fuzz parser and streaming state machine continuously with a maintained corpus, not only a short smoke test.
 - [ ] Independent review of parser, arithmetic, binary format, and fallback semantics.
@@ -143,9 +147,9 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 
 ## Current execution order
 
-1. Modernize CI and automated security checks.
+1. [x] Modernize CI and automated security checks (cross-platform Python matrix, CodeQL, Dependabot, pip-audit).
 2. Correct benchmark documentation and extract the new benchmark artifact.
-3. Establish real-data acquisition and retrieve a bounded USGS sample.
+3. [x] Establish the USGS acquisition utility and manual workflow; retrieve and review the bounded sample next.
 4. Add fair process-RSS and reproducibility reporting.
 5. Implement and validate a bounded-error Swinging Door reference.
 6. Write the timestamped v2 schema ADR.
