@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Added a reproducible USGS Water Data OGC API downloader with pagination, raw GeoJSON preservation, SHA-256 provenance manifest, bounded-memory CSV export, redirect-host validation, unit tests, and a manual GitHub Actions acquisition workflow. No real-data benchmark result is claimed until the workflow is run and reviewed.
+- Added isolated-process peak RSS measurements for Gorilla, Chimp, Chimp128, and SampleSieve, repeated per codec and reported as median/maximum alongside SampleSieve tracemalloc.
+- Expanded CI to Python 3.11–3.14 on Ubuntu, macOS, and Windows; added CodeQL security-extended analysis, weekly Dependabot updates, and pip-audit.
+- Pinned GitHub Actions dependencies to immutable commit SHAs and upgraded artifact uploads to the current Node 24-compatible action.
+- Raised the minimum supported Python version to 3.11 because Python 3.10 reached end of life in October 2026.
+- Rejected boolean sample values in encoding and verification; added regression tests.
+- Added an evidence-gated technical roadmap and commercialization plan focused on industrial/IoT edge telemetry, paid pilots, integrations, and enterprise support.
+
 - Added pinned Chimp and Chimp128 lossless baselines to the synthetic benchmark, with exact round-trip checks and explicit implementation-conformance caveats.
 
 - Reject invalid UTF-8 predicate names in manually constructed encoded streams.
