@@ -12,6 +12,8 @@ SemTrace is an experimental Python reference codec. Its binary parser accepts un
 - The format does not provide encryption, access control, or provenance.
 - No security audit or fuzzing campaign has been completed.
 - Do not use this prototype as a security boundary or as the sole source for safety-critical alarms.
+- The parser rejects containers above 64 MiB, sample counts above 1,000,000, more than 256 predicates, metadata above 1 MiB, and mask sections above the derived predicate/sample limit.
+- The encoder caps sample and predicate iterables before fully consuming oversized inputs.
 - Validate data and enforce resource limits at the application boundary when processing untrusted inputs.
 
 Please include the affected version, Python version, a minimal reproducer, and the expected versus actual behavior in reports.
