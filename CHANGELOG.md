@@ -10,6 +10,8 @@
 - Added an optional Atheris parser fuzz target and a 10,000-iteration CI smoke run; a sustained fuzz campaign and independent security audit remain open.
 - Hardened parser input sizing by checking memoryview byte length before copying and added regression tests for oversized views and invalid input types.
 - Recorded the first CI synthetic comparison with explicit limitations; real-world data and additional codec baselines remain open.
+- Tightened numeric error-bound verification and benchmark checks to use the exact requested tolerance.
+- Normalized numeric conversion failures to clear validation errors and hardened validation of manually constructed streams against invalid bounds and anchor values.
 
 ## 0.2.0
 - Added deterministic binary serialization and parsing.
