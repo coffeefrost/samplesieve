@@ -27,4 +27,4 @@ The fixed header is Python struct format `>4sQIdII`. Each anchor uses `>Qd`. The
 - Predicate names are unique. Thresholds, anchors, and the error bound must be finite.
 - CRC-32 detects accidental corruption; it does not authenticate the file.
 
-Metadata is UTF-8 JSON emitted without insignificant whitespace. Readers should validate structural invariants before exposing decoded values. This is an experimental reference format, not a finalized interoperability standard.
+Metadata is UTF-8 JSON emitted without insignificant whitespace. The current in-memory reference implementation rejects sample counts above 1,000,000 before decoding, to prevent a small hostile container from declaring an enormous allocation. This is an implementation resource limit, not a claim that the 64-bit field itself is limited by the format. Readers should validate structural invariants and apply their own resource limits before exposing decoded values. This is an experimental reference format, not a finalized interoperability standard.
