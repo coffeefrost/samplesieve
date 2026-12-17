@@ -1,116 +1,261 @@
-"""SemTrace reference codec: bounded-error numeric anchors + exact predicate masks."""
+"""Semantic-preserving compression for sampled numeric streams.
+
+SemTrace stores a bounded-error piecewise-linear trace alongside exact,
+bit-packed truth masks for explicitly registered predicates.
+"""
 from __future__ import annotations
+
 from dataclasses import dataclass
-import json, math, struct, zlib
+from typing import Iterable, Sequence
+import json
+import math
+import struct
+import zlib
+
+_MAGIC = b"STC1"
+_HEADER = struct.Struct(">4sQIdII")
+_ANCHOR = struct.Struct(">Qd")
+_CRC = struct.Struct(">I")
+_OPS = {"gt", "ge", "lt", "le", "eq"}
+
 
 @dataclass(frozen=True)
 class Predicate:
     name: str
     op: str
     value: float
-    def __post_init__(self):
-        if not isinstance(self.name, str) or not self.name.strip(): raise ValueError("predicate name must be non-empty")
-        if self.op not in {"gt", "ge", "lt", "le", "eq"}: raise ValueError("unsupported predicate operator")
-        v = float(self.value)
-        if not math.isfinite(v): raise ValueError("predicate threshold must be finite")
-        object.__setattr__(self, "value", v)
-    def evaluate(self, x):
-        return {"gt": x > self.value, "ge": x >= self.value, "lt": x < self.value, "le": x <= self.value, "eq": x == self.value}[self.op]
+
+    def __post_init__(self) -> None:
+        if not isinstance(self.name, str) or not self.name.strip():
+            raise ValueError("predicate name must be a non-empty string")
+        if self.op not in _OPS:
+            raise ValueError(f"unsupported predicate operator: {self.op}")
+        threshold = float(self.value)
+        if not math.isfinite(threshold):
+            raise ValueError("predicate threshold must be finite")
+        object.__setattr__(self, "value", threshold)
+
+    def evaluate(self, x: float) -> bool:
+        if self.op == "gt": return x > self.value
+        if self.op == "ge": return x >= self.value
+        if self.op == "lt": return x < self.value
+        if self.op == "le": return x <= self.value
+        return x == self.value
+
 
 @dataclass(frozen=True)
 class EncodedStream:
     length: int
-    anchors: tuple
-    predicates: tuple
-    masks: tuple
-    tolerance: float
+    anchors: tuple[tuple[int, float], ...]
+    predicates: tuple[Predicate, ...]
+    masks: tuple[tuple[str, tuple[bool, ...]], ...]
+    max_error_bound: float
 
-def _interp(a, b, i):
-    ia, va = a; ib, vb = b
-    if ia == ib: return va
-    return va + (vb-va) * ((i-ia)/(ib-ia))
+    def to_bytes(self) -> bytes:
+        return to_bytes(self)
 
-def encode(samples, predicates=(), tolerance=0.0):
-    xs = tuple(float(x) for x in samples); tol = float(tolerance)
-    if not math.isfinite(tol) or tol < 0: raise ValueError("tolerance must be finite and non-negative")
-    if any(not math.isfinite(x) for x in xs): raise ValueError("samples must be finite")
-    ps = tuple(predicates)
-    if any(not isinstance(p, Predicate) for p in ps): raise TypeError("predicates must be Predicate objects")
-    if len({p.name for p in ps}) != len(ps): raise ValueError("predicate names must be unique")
-    anchors = []
-    if xs:
-        chosen = {0, len(xs)-1}; stack = [(0, len(xs)-1)]
-        while stack:
-            lo, hi = stack.pop()
-            if hi-lo <= 1: continue
-            worst_i, worst_err = None, -1.0
-            for i in range(lo+1, hi):
-                err = abs(xs[i] - _interp((lo,xs[lo]), (hi,xs[hi]), i))
-                if err > worst_err: worst_i, worst_err = i, err
-            if worst_err > tol:
-                chosen.add(worst_i); stack.extend([(lo,worst_i),(worst_i,hi)])
-        anchors = [(i,xs[i]) for i in sorted(chosen)]
-    masks = tuple((p.name, tuple(p.evaluate(x) for x in xs)) for p in ps)
-    stream = EncodedStream(len(xs), tuple(anchors), ps, masks, tol)
-    if not verify(stream, xs)["passed"]: raise RuntimeError("internal error-bound verification failed")
-    return stream
+    @classmethod
+    def from_bytes(cls, data: bytes | bytearray | memoryview) -> "EncodedStream":
+        return from_bytes(data)
 
-def decode_numeric(stream):
-    if not stream.length: return []
-    out = [0.0]*stream.length
-    for (a,va),(b,vb) in zip(stream.anchors, stream.anchors[1:]):
-        for i in range(a,b+1): out[i] = _interp((a,va),(b,vb),i)
-    if len(stream.anchors)==1: out[0]=stream.anchors[0][1]
+    def as_dict(self) -> dict:
+        return {
+            "format": "semtrace/1",
+            "length": self.length,
+            "anchors": [[i, v] for i, v in self.anchors],
+            "predicates": [{"name": p.name, "op": p.op, "value": p.value} for p in self.predicates],
+            "masks": {name: list(mask) for name, mask in self.masks},
+            "max_error_bound": self.max_error_bound,
+        }
+
+
+def _interpolate(n: int, anchors: Sequence[tuple[int, float]]) -> list[float]:
+    if n == 0:
+        return []
+    if len(anchors) == 1:
+        return [anchors[0][1]] * n
+    out = [0.0] * n
+    for (i0, v0), (i1, v1) in zip(anchors, anchors[1:]):
+        span = i1 - i0
+        for i in range(i0, i1 + 1):
+            out[i] = v0 + (v1 - v0) * ((i - i0) / span)
     return out
 
-def query_mask(stream, name):
-    for key, mask in stream.masks:
-        if key == name: return mask
-    raise KeyError(name)
 
-def verify(stream, original):
-    xs = tuple(float(x) for x in original)
-    if len(xs) != stream.length: raise ValueError("original length mismatch")
-    decoded = decode_numeric(stream)
-    err = max((abs(a-b) for a,b in zip(xs,decoded)), default=0.0)
-    exact = all(mask == tuple(p.evaluate(x) for x in xs) for p in stream.predicates for name,mask in stream.masks if name == p.name)
-    anchors_ok = all(xs[i] == v for i,v in stream.anchors)
-    return {"numeric_max_error": err, "numeric_bound_ok": err <= stream.tolerance + 1e-12, "predicate_masks_exact": exact, "anchors_exact": anchors_ok, "passed": err <= stream.tolerance + 1e-12 and exact and anchors_ok}
+def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolerance: float = 0.0) -> EncodedStream:
+    """Encode values with a piecewise-linear error budget and exact predicate masks."""
+    xs = [float(x) for x in values]
+    ps = tuple(predicates)
+    tolerance = float(tolerance)
+    if tolerance < 0 or not math.isfinite(tolerance):
+        raise ValueError("tolerance must be finite and non-negative")
+    if any(not math.isfinite(x) for x in xs):
+        raise ValueError("values must all be finite")
+    if any(not isinstance(p, Predicate) for p in ps):
+        raise TypeError("predicates must contain Predicate instances")
+    if len({p.name for p in ps}) != len(ps):
+        raise ValueError("predicate names must be unique")
+    if not xs:
+        return EncodedStream(0, (), ps, tuple((p.name, ()) for p in ps), tolerance)
 
-_MAGIC=b"STC1"; _HEAD=struct.Struct(">4sQIdII"); _ANCH=struct.Struct(">Qd"); _CRC=struct.Struct(">I")
-def to_bytes(s):
-    meta=json.dumps([{"name":p.name,"op":p.op,"value":p.value} for p in s.predicates],separators=(",",":"),ensure_ascii=False).encode()
-    bmask=(s.length+7)//8; packed=bytearray()
-    for _,mask in s.masks:
-        buf=bytearray(bmask)
-        for i,v in enumerate(mask):
-            if v: buf[i//8] |= 1 << (7-i%8)
-        packed.extend(buf)
-    head=_HEAD.pack(_MAGIC,s.length,len(s.anchors),s.tolerance,len(meta),len(packed))
-    body=head+b"".join(_ANCH.pack(i,v) for i,v in s.anchors)+meta+bytes(packed)
-    return body+_CRC.pack(zlib.crc32(body)&0xffffffff)
+    keep = {0, len(xs) - 1}
+    stack = [(0, len(xs) - 1)]
+    while stack:
+        left, right = stack.pop()
+        if right - left <= 1:
+            continue
+        a, b = xs[left], xs[right]
+        worst_i, worst_err = -1, -1.0
+        for i in range(left + 1, right):
+            estimate = a + (b - a) * ((i - left) / (right - left))
+            err = abs(xs[i] - estimate)
+            if err > worst_err:
+                worst_i, worst_err = i, err
+        if worst_err > tolerance:
+            keep.add(worst_i)
+            stack.append((left, worst_i))
+            stack.append((worst_i, right))
 
-def from_bytes(data):
-    raw=bytes(data)
-    if len(raw)<_HEAD.size+4: raise ValueError("truncated container")
-    magic,n,ac,tol,ml,bl=_HEAD.unpack_from(raw)
-    if magic!=_MAGIC: raise ValueError("unknown format version")
-    expected=_HEAD.size+ac*_ANCH.size+ml+bl+4
-    if len(raw)!=expected: raise ValueError("container length mismatch")
-    if _CRC.unpack(raw[-4:])[0] != zlib.crc32(raw[:-4])&0xffffffff: raise ValueError("checksum mismatch")
-    off=_HEAD.size; anchors=tuple(_ANCH.unpack_from(raw,off+i*_ANCH.size) for i in range(ac)); off+=ac*_ANCH.size
-    try: meta=json.loads(raw[off:off+ml]); off+=ml; ps=tuple(Predicate(x["name"],x["op"],x["value"]) for x in meta)
-    except Exception as e: raise ValueError("invalid predicate metadata") from e
-    if len({p.name for p in ps})!=len(ps): raise ValueError("duplicate predicate names")
-    per=(n+7)//8
-    if bl!=per*len(ps): raise ValueError("invalid mask section length")
-    masks=[]
-    for j,p in enumerate(ps):
-        chunk=raw[off+j*per:off+(j+1)*per]
-        if n%8 and chunk and chunk[-1]&((1<<(8-n%8))-1): raise ValueError("non-zero padding")
-        masks.append((p.name,tuple(bool(chunk[i//8]&(1<<(7-i%8))) for i in range(n))))
-    s=EncodedStream(n,anchors,ps,tuple(masks),tol)
-    if n==0 and anchors or n and (not anchors or anchors[0][0]!=0 or anchors[-1][0]!=n-1): raise ValueError("invalid anchor endpoints")
-    if any(a[0]>=b[0] for a,b in zip(anchors,anchors[1:])): raise ValueError("invalid anchor order")
-    if not math.isfinite(tol) or tol<0 or any(not math.isfinite(v) for _,v in anchors): raise ValueError("invalid numeric metadata")
-    return s
+    anchors = tuple((i, xs[i]) for i in sorted(keep))
+    masks = tuple((p.name, tuple(p.evaluate(x) for x in xs)) for p in ps)
+    return EncodedStream(len(xs), anchors, ps, masks, tolerance)
+
+
+def decode_numeric(stream: EncodedStream) -> list[float]:
+    """Return approximate numeric reconstruction."""
+    _validate_stream(stream)
+    return _interpolate(stream.length, stream.anchors)
+
+
+def query_mask(stream: EncodedStream, predicate_name: str) -> tuple[bool, ...]:
+    """Return the exact original truth sequence for a registered predicate."""
+    for name, mask in stream.masks:
+        if name == predicate_name:
+            return mask
+    raise KeyError(predicate_name)
+
+
+def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
+    """Verify structure, anchor integrity, exact masks, and numeric error."""
+    _validate_stream(stream)
+    if len(original) != stream.length:
+        raise ValueError("original length does not match encoded stream")
+    xs = [float(x) for x in original]
+    if any(not math.isfinite(x) for x in xs):
+        raise ValueError("original values must all be finite")
+    reconstructed = decode_numeric(stream)
+    max_error = max((abs(a - b) for a, b in zip(xs, reconstructed)), default=0.0)
+    predicate_ok = all(query_mask(stream, p.name) == tuple(p.evaluate(x) for x in xs) for p in stream.predicates)
+    anchors_ok = all(xs[i] == value for i, value in stream.anchors)
+    bound_ok = max_error <= stream.max_error_bound + 1e-12
+    return {
+        "numeric_max_error": max_error,
+        "numeric_bound_ok": bound_ok,
+        "predicate_masks_exact": predicate_ok,
+        "anchors_exact": anchors_ok,
+        "passed": predicate_ok and anchors_ok and bound_ok,
+    }
+
+
+def _validate_stream(stream: EncodedStream) -> None:
+    if not isinstance(stream, EncodedStream):
+        raise TypeError("expected EncodedStream")
+    if not isinstance(stream.length, int) or isinstance(stream.length, bool) or stream.length < 0:
+        raise ValueError("invalid stream length")
+    if not math.isfinite(stream.max_error_bound) or stream.max_error_bound < 0:
+        raise ValueError("invalid error bound")
+    if stream.length == 0:
+        if stream.anchors:
+            raise ValueError("empty stream cannot contain anchors")
+    else:
+        expected_anchor_count = 1 if stream.length == 1 else 2
+        if len(stream.anchors) < expected_anchor_count:
+            raise ValueError("non-empty stream requires first and last anchors")
+        indices = [i for i, _ in stream.anchors]
+        if indices[0] != 0 or indices[-1] != stream.length - 1:
+            raise ValueError("anchors must include both endpoints")
+        if any(not isinstance(i, int) or isinstance(i, bool) or i < 0 or i >= stream.length for i in indices):
+            raise ValueError("anchor index out of range")
+        if any(a >= b for a, b in zip(indices, indices[1:])):
+            raise ValueError("anchor indices must be strictly increasing")
+        if any(not math.isfinite(v) for _, v in stream.anchors):
+            raise ValueError("anchor values must be finite")
+    if any(not isinstance(p, Predicate) for p in stream.predicates):
+        raise ValueError("invalid predicate metadata")
+    names = [p.name for p in stream.predicates]
+    if len(set(names)) != len(names):
+        raise ValueError("predicate names must be unique")
+    if len(stream.masks) != len(names) or {n for n, _ in stream.masks} != set(names):
+        raise ValueError("predicate metadata and masks do not match")
+    if any(len(mask) != stream.length or any(type(bit) is not bool for bit in mask) for _, mask in stream.masks):
+        raise ValueError("invalid predicate mask")
+
+
+def _pack_mask(mask: Sequence[bool]) -> bytes:
+    out = bytearray((len(mask) + 7) // 8)
+    for i, bit in enumerate(mask):
+        if bit:
+            out[i // 8] |= 1 << (7 - (i % 8))
+    return bytes(out)
+
+
+def _unpack_mask(data: bytes, length: int) -> tuple[bool, ...]:
+    return tuple(bool(data[i // 8] & (1 << (7 - (i % 8)))) for i in range(length))
+
+
+def to_bytes(stream: EncodedStream) -> bytes:
+    """Encode an EncodedStream as a portable binary container with CRC-32."""
+    _validate_stream(stream)
+    metadata = json.dumps(
+        [{"name": p.name, "op": p.op, "value": p.value} for p in stream.predicates],
+        separators=(",", ":"), ensure_ascii=False, allow_nan=False,
+    ).encode("utf-8")
+    packed = b"".join(_pack_mask(mask) for _, mask in stream.masks)
+    header = _HEADER.pack(_MAGIC, stream.length, len(stream.anchors), stream.max_error_bound, len(metadata), len(packed))
+    anchors = b"".join(_ANCHOR.pack(i, value) for i, value in stream.anchors)
+    body = header + anchors + metadata + packed
+    return body + _CRC.pack(zlib.crc32(body) & 0xffffffff)
+
+
+def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
+    """Parse and validate a SemTrace v1 binary container."""
+    raw = bytes(data)
+    if len(raw) < _HEADER.size + _CRC.size:
+        raise ValueError("truncated SemTrace container")
+    magic, length, anchor_count, tolerance, metadata_len, mask_len = _HEADER.unpack_from(raw)
+    if magic != _MAGIC:
+        raise ValueError("unknown SemTrace format or version")
+    expected = _HEADER.size + anchor_count * _ANCHOR.size + metadata_len + mask_len + _CRC.size
+    if len(raw) != expected:
+        raise ValueError("container length does not match header")
+    stored_crc, = _CRC.unpack(raw[-_CRC.size:])
+    if zlib.crc32(raw[:-_CRC.size]) & 0xffffffff != stored_crc:
+        raise ValueError("SemTrace checksum mismatch")
+    offset = _HEADER.size
+    anchors = tuple(_ANCHOR.unpack_from(raw, offset + i * _ANCHOR.size) for i in range(anchor_count))
+    offset += anchor_count * _ANCHOR.size
+    try:
+        meta = json.loads(raw[offset:offset + metadata_len].decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        raise ValueError("invalid predicate metadata") from exc
+    offset += metadata_len
+    if not isinstance(meta, list):
+        raise ValueError("predicate metadata must be a list")
+    try:
+        predicates = tuple(Predicate(item["name"], item["op"], item["value"]) for item in meta)
+    except (KeyError, TypeError, ValueError) as exc:
+        raise ValueError("invalid predicate metadata") from exc
+    if len({p.name for p in predicates}) != len(predicates):
+        raise ValueError("predicate names must be unique")
+    bytes_per_mask = (length + 7) // 8
+    if mask_len != bytes_per_mask * len(predicates):
+        raise ValueError("predicate mask section has invalid length")
+    masks = []
+    for i, predicate in enumerate(predicates):
+        chunk = raw[offset + i * bytes_per_mask:offset + (i + 1) * bytes_per_mask]
+        if length % 8 and chunk and (chunk[-1] & ((1 << (8 - (length % 8))) - 1)):
+            raise ValueError("non-zero padding bits in predicate mask")
+        masks.append((predicate.name, _unpack_mask(chunk, length)))
+    stream = EncodedStream(length, anchors, predicates, tuple(masks), tolerance)
+    _validate_stream(stream)
+    return stream
