@@ -81,7 +81,7 @@ def test_randomized_error_bound_property():
         stream = encode(values, [Predicate("positive", "gt", 0)], tolerance)
         report = verify(stream, values)
         assert report["passed"]
-        assert report["numeric_max_error"] <= tolerance + 1e-12
+        assert report["numeric_max_error"] <= tolerance
 
 
 def test_single_sample_and_empty_binary_round_trips():
@@ -314,3 +314,39 @@ def test_verify_does_not_allow_error_above_requested_tolerance():
     assert report["numeric_max_error"] == 1e-13
     assert not report["numeric_bound_ok"]
     assert not report["passed"]
+
+    
+def test_numeric_conversion_overflow_is_reported_as_value_error():
+    with pytest.raises(ValueError, match="values must all be finite"):
+        encode([10 ** 400], [], 0.0)
+    with pytest.raises(ValueError, match="tolerance must be finite"):
+        encode([1.0], [], 10 ** 400)
+
+
+@pytest.mark.parametrize("bound", ["0", True, 10 ** 400])
+def test_stream_rejects_invalid_error_bound_types_and_ranges(bound):
+    from semtrace import EncodedStream
+
+    stream = EncodedStream(
+        length=1,
+        anchors=((0, 1.0),),
+        predicates=(),
+        masks=(),
+        max_error_bound=bound,
+    )
+    with pytest.raises(ValueError, match="invalid error bound"):
+        decode_numeric(stream)
+
+
+def test_stream_rejects_non_numeric_anchor_values_cleanly():
+    from semtrace import EncodedStream
+
+    stream = EncodedStream(
+        length=1,
+        anchors=((0, "1.0"),),
+        predicates=(),
+        masks=(),
+        max_error_bound=0.0,
+    )
+    with pytest.raises(ValueError, match="anchor values must be finite numbers"):
+        decode_numeric(stream)
