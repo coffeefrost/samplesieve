@@ -283,9 +283,14 @@ def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
 
 def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
     """Parse and validate a SemTrace v1 binary container."""
-    if len(data) > _MAX_CONTAINER_BYTES:
+    if not isinstance(data, (bytes, bytearray, memoryview)):
+        raise TypeError("container data must be bytes-like")
+    # memoryview.__len__ counts elements, not bytes. Check nbytes before
+    # copying so a view over wide elements cannot bypass the allocation cap.
+    input_size = data.nbytes if isinstance(data, memoryview) else len(data)
+    if input_size > _MAX_CONTAINER_BYTES:
         raise ValueError(f"container exceeds maximum {_MAX_CONTAINER_BYTES} bytes")
-    raw = bytes(data)
+    raw = data.tobytes() if isinstance(data, memoryview) else bytes(data)
     if len(raw) < _HEADER.size + _CRC.size:
         raise ValueError("truncated SemTrace container")
     magic, length, anchor_count, tolerance, metadata_len, mask_len = _HEADER.unpack_from(raw)
