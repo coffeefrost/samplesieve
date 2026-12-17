@@ -13,6 +13,9 @@ import struct
 import zlib
 
 _MAGIC = b"STC1"
+# Defensive in-memory limit: prevents tiny malicious containers from declaring
+# enormous sample counts that would trigger multi-gigabyte allocations on decode.
+_MAX_SAMPLES = 1_000_000
 _HEADER = struct.Struct(">4sQIdII")
 _ANCHOR = struct.Struct(">Qd")
 _CRC = struct.Struct(">I")
@@ -160,8 +163,8 @@ def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
 def _validate_stream(stream: EncodedStream) -> None:
     if not isinstance(stream, EncodedStream):
         raise TypeError("expected EncodedStream")
-    if not isinstance(stream.length, int) or isinstance(stream.length, bool) or stream.length < 0:
-        raise ValueError("invalid stream length")
+    if not isinstance(stream.length, int) or isinstance(stream.length, bool) or stream.length < 0 or stream.length > _MAX_SAMPLES:
+        raise ValueError(f"invalid stream length (maximum {_MAX_SAMPLES})")
     if not math.isfinite(stream.max_error_bound) or stream.max_error_bound < 0:
         raise ValueError("invalid error bound")
     if stream.length == 0:
