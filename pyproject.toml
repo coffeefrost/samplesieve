@@ -21,7 +21,7 @@ classifiers = [
   "Topic :: Scientific/Engineering",
 ]
 [project.optional-dependencies]
-dev = ["pytest>=8"]
+dev = ["pytest>=8", "hypothesis>=6.100"]
 [project.scripts]
 semtrace-demo = "semtrace.demo:main"
 [tool.setuptools]
