@@ -1,0 +1,24 @@
+# Benchmark methodology
+
+The synthetic benchmark is a reproducibility and regression harness, not evidence of general performance superiority.
+
+## Run
+
+```bash
+python -m pip install -e ".[benchmark]"
+python benchmarks/bench.py
+```
+
+The optional benchmark extra pins `gorillacompression==1.0.2`, a Python implementation of Gorilla's lossless floating-point value codec. The harness checks that Gorilla decodes every value exactly. It compares its values-only encoded payload against SampleSieve's complete serialized container; the Gorilla framed estimate adds an 8-byte sample count and 1-byte float-format tag, but does not include Python object overhead. Raw float64 and zlib(raw) are also reported.
+
+SampleSieve uses a registered `value >= 80` predicate and verifies exact mask equality and its numeric error bound on every dataset. Gorilla is lossless, so its values can be used to recompute any predicate; the two systems have different guarantees and are not interchangeable. SampleSieve's payload includes its registered mask and metadata.
+
+The benchmark reports encoded sizes, encode/decode wall-clock times, SampleSieve's Python allocation peak from `tracemalloc`, anchor count, observed numeric error, and exact registered-mask status. Timing is a single local/CI observation, not a statistically rigorous throughput result. For publication-quality results, pin the machine and runtime, warm up, repeat trials, report medians and dispersion, and measure process RSS as well as Python allocations.
+
+## Signal shapes
+
+The included deterministic synthetic signals cover smooth, smooth-with-spikes, periodic, random-noise, and rare-spike cases. They are useful for regression and for exposing expected failure modes: noisy inputs can expand, while lossless Gorilla may retain more precision than SampleSieve needs.
+
+## Scope still open
+
+This harness does not yet compare Chimp/Chimp128 or a separately implemented bounded-error Swing/Swinging Door baseline, and it does not yet include licensed real-world telemetry datasets. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
