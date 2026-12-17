@@ -1,0 +1,155 @@
+# Technical roadmap and engineering standards
+
+**Last reviewed:** 2026-12-16  
+**Maturity:** experimental Python reference codec; not production software.  
+**Purpose:** keep technical decisions traceable and prevent planned capabilities from being mistaken for validated features.
+
+## Product boundary
+
+The candidate product is an edge-side telemetry preprocessing component. Its narrow differentiator is bounded-error numeric reconstruction at original sample indices plus exact Boolean masks for predicates registered before encoding.
+
+The masks do not detect unregistered events, infer behavior between samples, or guarantee downstream event detection. The current v1 format is sample-index based; it does not yet model timestamps, irregular sampling, or multi-channel records. Do not position this prototype as a safety controller, alarm system, historian replacement, or certified component.
+
+## Current technology and standards watch
+
+| Area | Current reference | Engineering implication |
+|---|---|---|
+| Python runtime | Python 3.10 reached end of life on 2026-10-01; package floor raised to 3.11 | Test maintained Python releases and avoid EOL runtimes. |
+| Observability | OpenTelemetry semantic conventions 1.46.0 | Expose stable metrics/traces for duration, bytes, errors, fallback, queue pressure, and resource use; avoid high-cardinality labels. |
+| Time-series storage | Apache IoTDB documents PLAIN, TS_2DIFF, RLE, Gorilla, Chimp, SPRINTZ and RLBE | Benchmark against native database choices and deployed customer paths, not only Python libraries. |
+| Public telemetry | USGS Water Data OGC APIs, including continuous observations | Use the modern OGC API and record full provenance. Do not build new tooling on legacy WaterServices. |
+| Supply-chain security | GitHub CodeQL, Dependabot, pip-audit, SBOM and provenance | Automate static analysis and dependency monitoring; publish attestations only after release automation is verified. |
+
+References:
+- Python release status: https://www.python.org/downloads/ and https://devguide.python.org/versions/
+- OpenTelemetry semantic conventions: https://opentelemetry.io/docs/specs/semconv/
+- Apache IoTDB encoding/compression: https://iotdb.apache.org/UserGuide/latest-Table/Technical-Insider/Encoding-and-Compression.html
+- USGS Water Data APIs: https://api.waterdata.usgs.gov/ and https://api.waterdata.usgs.gov/docs/ogcapi/
+- USGS legacy service shutdown notice: https://waterservices.usgs.gov/
+
+## Workstream 0 — reference-codec correctness
+
+**Exit criteria:** every published guarantee is an executable test and independently reproducible.
+
+- [x] Bounded numeric reconstruction at original sample indices.
+- [x] Exact registered predicate masks.
+- [x] Portable v1 binary format with structural validation and CRC-32 corruption detection.
+- [x] Resource ceilings for sample count, predicate count, mask cells, metadata, container size, and encoder work.
+- [x] Property-based round-trip tests and malformed-container regression tests.
+- [x] Explicit documentation that CRC-32 is not authentication.
+- [ ] Independent implementation or conformance vectors for the binary format.
+- [ ] Adversarial numeric corpus: subnormals, signed zero, extreme magnitudes, threshold equality, and interpolation boundaries.
+- [ ] Differential tests across supported Python versions and architectures.
+- [ ] Consistent numeric input and threshold coercion policy, documented and tested.
+
+## Workstream 1 — evidence-grade benchmarking
+
+**Exit criteria:** a second engineer can reproduce results from pinned inputs and report complete end-to-end cost.
+
+- [x] Deterministic synthetic signals: smooth, periodic, spikes, and high-entropy noise.
+- [x] Raw, zlib(raw), Gorilla, Chimp, Chimp128 and SampleSieve benchmark paths.
+- [x] Exact local round-trip checks for lossless codecs; SampleSieve error-bound and mask checks.
+- [x] Median timings with warmups and downloadable CI CSV artifact.
+- [ ] Extract/review Chimp and Chimp128 artifact values; never backfill estimates.
+- [ ] Add a separately implemented bounded-error Swinging Door baseline only after deriving and testing its precise sampled-point guarantee.
+- [ ] Measure process RSS for every codec in isolated subprocesses; retain tracemalloc separately.
+- [ ] Report trial dispersion, CPU model, OS/kernel, Python/compiler/dependency versions, and power settings.
+- [ ] Include timestamps, masks, metadata, indexes, checksums, framing, and transport overhead.
+- [ ] Compare with native deadband and compression options in a real target database.
+- [ ] Use real telemetry with exact query, source, retrieval date, checksum, preprocessing, qualifiers, missing-value policy, and attribution.
+- [ ] Publish negative results and regressions as well as wins.
+
+### Real-data candidate
+
+Use USGS continuous streamflow or gage-height observations as an openly accessible sensor dataset. The modern USGS OGC API documents a continuous collection; observations are often sub-hourly (commonly 15-minute) but actual cadence varies by site. Confirm queryable fields and returned schema before selecting a bounded station/parameter/time range. See benchmarks/REAL_DATA.md.
+
+USGS legacy WaterServices is scheduled to shut down on 2027-02-22. Do not build new acquisition tooling against that legacy endpoint.
+
+## Workstream 2 — timestamped multi-channel data model
+
+**Exit criteria:** timestamp and channel semantics are explicit, tested, and losslessly round-trip.
+
+Design a v2 format rather than silently changing v1.
+
+- Signed 64-bit integer timestamps with explicit unit and epoch; normalize interchange timestamps to UTC while preserving source-time metadata when needed.
+- Distinguish event/sample time from ingestion/receive time.
+- Explicit source, device, channel, sequence, unit, and schema identifiers.
+- Define strictly increasing, duplicate, out-of-order, missing, and late timestamp behavior.
+- Represent gaps explicitly; never interpolate across unknown outages without an explicit policy.
+- Support irregular intervals without assuming uniform sample spacing.
+- Preserve numeric type/precision where conversion to binary64 would lose information.
+- Store per-channel error policy with units; absolute error alone is not comparable across unrelated units.
+- Define NaN, infinities, signed zero, nulls, and sensor-quality flags.
+- Version predicate definitions and canonical serialization; record predicate hash/version with exact masks.
+- Preserve raw source values or provide a lossless escape hatch when policy cannot be satisfied.
+- Specify deterministic segment boundaries, flush semantics, and crash recovery.
+
+Do not implement v2 binary encoding until the schema/invariants have an ADR and independent review.
+
+## Workstream 3 — bounded-memory streaming engine
+
+**Exit criteria:** a long-running edge process handles backpressure, restart, and resource limits without violating numeric or mask guarantees.
+
+- [ ] Design a bounded-memory online approximation algorithm; the current offline subdivision algorithm is not assumed to be streamable.
+- [ ] Prove or exhaustively validate the sampled-point error bound under floating-point arithmetic.
+- [ ] Define chunk/window boundaries and whether guarantees reset at each boundary.
+- [ ] Preserve exact registered masks over the same sample sequence and define buffering/flush rules.
+- [ ] Set maximum buffer bytes, samples, predicates, queue depth, and processing time.
+- [ ] Define backpressure, cancellation, timeout, partial writes, and idempotent retry.
+- [ ] Provide raw-data fallback when validation fails, limits are exceeded, or encoding crashes.
+- [ ] Add restart/recovery and fault-injection tests.
+- [ ] Benchmark throughput and p50/p95/p99 latency under sustained and bursty loads.
+
+## Workstream 4 — integration and observability
+
+**Exit criteria:** one real customer workflow can deploy, monitor, roll back, and verify the component.
+
+- [ ] Choose the first connector only after discovery. Candidate boundaries: MQTT 5, OPC UA gateway, Kafka, Telegraf, or database ingestion APIs. Build one, not all.
+- [ ] Keep the historian/database as system of record during pilots.
+- [ ] Expose OpenTelemetry-compatible metrics/traces for input/output bytes, encode/decode duration, queue depth, CPU, RSS, invalid input, fallback, dropped records, and policy version.
+- [ ] Use bounded-cardinality labels; never label metrics with raw device IDs or unbounded stream names.
+- [ ] Provide health/readiness, structured logs, configuration validation, and deployment examples.
+- [ ] Document upgrades, rollback, format compatibility, and data retention.
+- [ ] Make telemetry export opt-in; do not send customer measurements to a hosted service by default.
+
+## Workstream 5 — security and release engineering
+
+**Exit criteria:** documented threat model, repeatable release process, and external review.
+
+- [ ] Threat model parser, ingestion, configuration, credentials, update path, and any future control plane.
+- [ ] Fuzz parser and streaming state machine continuously with a maintained corpus, not only a short smoke test.
+- [ ] Independent review of parser, arithmetic, binary format, and fallback semantics.
+- [ ] Dependency lock/reproducible-build strategy and automated vulnerability monitoring.
+- [ ] Generate SBOM for release artifacts and publish provenance/attestations.
+- [ ] Sign release artifacts and verify signatures in deployment instructions.
+- [ ] Define supported versions and security response SLAs before production support.
+- [ ] Add corruption, disk-full, process-kill, clock-jump, and network-partition fault tests.
+- [ ] Keep CRC-32 for accidental corruption only; use authenticated transport/storage at system boundaries when authenticity is required.
+- [ ] No safety-critical control/interlock use without a separate safety case and applicable certification.
+
+## Workstream 6 — commercial validation
+
+**Exit criteria:** customers pay for measurable value that repeats across deployments.
+
+1. Interview 15–20 industrial/IoT teams and identify the actual cost centre.
+2. Confirm what their deployed historian/gateway already does for deadband, compression, downsampling, retention, and alarm history.
+3. Obtain written permission for representative data; define ownership, deletion, and confidentiality.
+4. Agree on baselines and success metrics before testing.
+5. Run a paid, fixed-scope pilot on customer data.
+6. Demonstrate net savings after timestamps, masks, metadata, CPU, memory, transport, integration, and operational overhead.
+7. Obtain two paid pilots or equivalent signed purchase intent before building a hosted control plane.
+8. Convert repeatable integration/support into standardized deployment and annual support.
+9. Publish only evidence-backed claims; obtain customer approval for any case study.
+
+## Current execution order
+
+1. Modernize CI and automated security checks.
+2. Correct benchmark documentation and extract the new benchmark artifact.
+3. Establish real-data acquisition and retrieve a bounded USGS sample.
+4. Add fair process-RSS and reproducibility reporting.
+5. Implement and validate a bounded-error Swinging Door reference.
+6. Write the timestamped v2 schema ADR.
+7. Prototype streaming only after algorithm and invariants are agreed.
+8. Run customer discovery and secure a paid design-partner pilot.
+
+**No release or production claim is authorized by this roadmap.** SampleSieve remains an experimental research prototype until the applicable exit criteria are met.
