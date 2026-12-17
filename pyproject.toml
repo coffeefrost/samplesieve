@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "semtrace"
+version = "0.2.0"
+description = "Approximate numeric traces with exact registered predicate masks"
+readme = "README.md"
+requires-python = ">=3.10"
+license = {text = "MIT"}
+authors = [{name = "Coffee Froth"}]
+keywords = ["time-series", "compression", "telemetry", "event-preservation"]
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+[project.scripts]
+semtrace-demo = "semtrace.demo:main"
+[tool.setuptools]
+package-dir = {"" = "src"}
+[tool.setuptools.packages.find]
+where = ["src"]
