@@ -214,3 +214,58 @@ def test_parser_rejects_mask_expansion_budget_before_unpacking_masks():
     blob = body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
     with pytest.raises(ValueError, match="total predicate mask cells"):
         from_bytes(blob)
+
+
+def test_predicate_rejects_integer_threshold_outside_float_range():
+    with pytest.raises(ValueError, match="finite number"):
+        Predicate("huge", "gt", 10 ** 400)
+
+
+def test_parser_rejects_ambiguous_or_noncanonical_predicate_metadata():
+    import struct, zlib
+    from semtrace import from_bytes
+
+    def container(metadata):
+        encoded = metadata.encode("utf-8")
+        body = struct.pack(">4sQIdII", b"STC1", 0, 0, 0.0, len(encoded), 0) + encoded
+        return body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
+
+    invalid_documents = [
+        '[{"name":"x","name":"y","op":"gt","value":1}]',
+        '[{"name":"x","op":"gt","value":1,"extra":0}]',
+        '[{"name":"x","op":"gt","value":true}]',
+        '[{"name":"x","op":"gt","value":' + str(10 ** 400) + '}]',
+    ]
+    for document in invalid_documents:
+        with pytest.raises(ValueError, match="invalid predicate metadata"):
+            from_bytes(container(document))
+
+
+def test_parser_rejects_non_object_predicate_entries():
+    import json, struct, zlib
+    from semtrace import from_bytes
+    metadata = json.dumps([1]).encode("utf-8")
+    body = struct.pack(">4sQIdII", b"STC1", 0, 0, 0.0, len(metadata), 0) + metadata
+    blob = body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
+    with pytest.raises(ValueError, match="invalid predicate metadata"):
+        from_bytes(blob)
+
+
+def test_property_based_round_trip_preserves_masks_and_error_bound():
+    from hypothesis import given, settings, strategies as st
+    from semtrace import from_bytes, to_bytes
+
+    @settings(max_examples=100, deadline=None)
+    @given(
+        st.lists(st.floats(min_value=-1e150, max_value=1e150, allow_nan=False, allow_infinity=False), min_size=0, max_size=60),
+        st.floats(min_value=0, max_value=1e100, allow_nan=False, allow_infinity=False),
+    )
+    def check(values, tolerance):
+        predicate = Predicate("positive", "gt", 0.0)
+        stream = encode(values, [predicate], tolerance)
+        restored = from_bytes(to_bytes(stream))
+        assert query_mask(restored, "positive") == tuple(x > 0 for x in values)
+        assert verify(restored, values)["passed"]
+        assert verify(restored, values)["numeric_max_error"] <= tolerance + 1e-12
+
+    check()
