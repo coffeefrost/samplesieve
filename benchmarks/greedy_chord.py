@@ -1,4 +1,4 @@
-"""Independent O(n^2) greedy-chord reference baseline.
+"""Independent cubic-worst-case greedy-chord reference baseline.
 
 This is deliberately NOT called Swinging Door: it tests each candidate chord
 against every sample in the proposed segment and therefore provides a simple,
