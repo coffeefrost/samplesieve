@@ -274,3 +274,10 @@ def test_property_based_round_trip_preserves_masks_and_error_bound():
 def test_predicate_rejects_non_string_operator_cleanly():
     with pytest.raises(ValueError, match="unsupported predicate operator"):
         Predicate("bad-op", [], 1)
+
+
+def test_encoder_enforces_deterministic_work_budget(monkeypatch):
+    import semtrace.core as core
+    monkeypatch.setattr(core, "_MAX_ENCODE_COMPARISONS", 0)
+    with pytest.raises(ValueError, match="encoding work exceeds maximum"):
+        encode([0.0, 1.0, 0.0], [], 0.0)
