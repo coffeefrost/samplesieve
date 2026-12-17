@@ -59,7 +59,7 @@ See [DESIGN.md](DESIGN.md) for the mathematical invariants, correctness argument
 
 Run `python -m pip install -e ".[benchmark]"` followed by `python benchmarks/bench.py`. The reproducible harness compares raw float64, zlib(raw), Gorilla lossless value encoding, SampleSieve, and zlib(SampleSieve) across deterministic synthetic signal shapes. It reports encoded sizes, encode/decode times, SampleSieve allocation peak, numeric error, and exact registered-mask verification. Gorilla is a lossless baseline; SampleSieve is bounded-error, so their guarantees differ. See [benchmark methodology](benchmarks/README.md) for accounting details and limitations.
 
-One local run (Python 3.13) produced:
+Historical raw/zlib-only measurements from an earlier local run (Python 3.13; retained for context, not directly comparable to the newer CI run) produced:
 
 | Dataset | Anchors | Raw float64 | zlib(raw) | SampleSieve | zlib(SampleSieve) |
 |---|---:|---:|---:|---:|---:|
@@ -67,7 +67,7 @@ One local run (Python 3.13) produced:
 | Smooth + 3 spikes | 118 | 32,768 B | 29,911 B | 2,481 B | 1,306 B |
 | Random noise | 3,885 | 32,768 B | 31,505 B | 62,753 B | 41,070 B |
 
-These are illustrative synthetic measurements, not general performance claims. They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark is included so users can reproduce and challenge the result. No comparison against Gorilla, Chimp, Swing, or other specialized codecs has yet been completed.
+These are illustrative synthetic measurements, not general performance claims. For the current Gorilla comparison, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark is included so users can reproduce and challenge the result. No comparison against Gorilla, Chimp, Swing, or other specialized codecs has yet been completed.
 
 ## Rare-event example
 
