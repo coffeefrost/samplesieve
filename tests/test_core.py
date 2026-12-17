@@ -281,3 +281,20 @@ def test_encoder_enforces_deterministic_work_budget(monkeypatch):
     monkeypatch.setattr(core, "_MAX_ENCODE_COMPARISONS", 0)
     with pytest.raises(ValueError, match="encoding work exceeds maximum"):
         encode([0.0, 1.0, 0.0], [], 0.0)
+
+
+def test_parser_rejects_excessively_nested_json_metadata_cleanly():
+    import struct, zlib
+    from semtrace import from_bytes
+
+    metadata = ("[" * 1500) + "0" + ("]" * 1500)
+    encoded = metadata.encode("utf-8")
+    body = struct.pack(">4sQIdII", b"STC1", 0, 0, 0.0, len(encoded), 0) + encoded
+    blob = body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
+    with pytest.raises(ValueError, match="invalid predicate metadata"):
+        from_bytes(blob)
+
+
+def test_predicate_rejects_boolean_threshold():
+    with pytest.raises(ValueError, match="finite number"):
+        Predicate("boolean-threshold", "gt", True)
