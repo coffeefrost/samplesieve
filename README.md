@@ -83,7 +83,7 @@ See [SECURITY.md](SECURITY.md) for the parser threat model and responsible repor
 
 The most plausible initial market is industrial and IoT telemetry preprocessing: reduce the amount of numeric history sent to or retained by an existing historian while keeping explicitly registered alarm conditions exact at the sampled input points. SampleSieve is not a historian, alerting system, or drop-in replacement for InfluxDB, Apache IoTDB, TimescaleDB, or an industrial PI system.
 
-The commercial hypothesis is an edge-side SDK/agent plus paid deployment, integration, validation, and support—not a paywall around the current reference codec. Before making a savings claim or charging for a production deployment, the project needs timestamp-aware records, bounded-memory streaming, real customer telemetry evaluations, event-fidelity studies, operational observability, and an independently reproducible benchmark. See [COMMERCIALIZATION.md](COMMERCIALIZATION.md) for customer hypotheses, monetization options, validation gates, and risks.
+The commercial hypothesis is an edge-side SDK/agent plus paid deployment, integration, validation, and support—not a paywall around the current reference codec. Before making a savings claim or charging for a production deployment, the project needs timestamp-aware records, bounded-memory streaming, real customer telemetry evaluations, event-fidelity studies, operational observability, and an independently reproducible benchmark. See [COMMERCIALIZATION.md](COMMERCIALIZATION.md) for customer hypotheses, monetization options, validation gates, and risks, and [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) for the engineering standards and evidence-gated execution plan.
 
 ## Prior art and research status
 
