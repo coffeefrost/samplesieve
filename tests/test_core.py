@@ -108,3 +108,18 @@ def test_binary_rejects_bad_magic_and_nonzero_padding():
 def test_predicate_threshold_is_normalized_to_float():
     p = Predicate("p", "gt", "3")
     assert p.value == 3.0 and isinstance(p.value, float) and p.evaluate(4)
+
+
+
+def test_registered_spike_survives_when_numeric_waveform_smooths_it_away():
+    values = [50.0] * 31
+    values[15] = 95.0
+    stream = encode(values, [Predicate("overheat", "ge", 80.0)], tolerance=50.0)
+
+    reconstructed = decode_numeric(stream)
+    assert max(reconstructed) < 80.0
+    assert query_mask(stream, "overheat") == tuple(value >= 80.0 for value in values)
+    report = verify(stream, values)
+    assert report["numeric_bound_ok"]
+    assert report["predicate_masks_exact"]
+    assert report["passed"]
