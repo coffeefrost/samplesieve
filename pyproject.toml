@@ -11,6 +11,11 @@ requires-python = ">=3.10"
 license = "MIT"
 authors = [{name = "Coffee Froth"}]
 keywords = ["time-series", "compression", "telemetry", "event-preservation", "binary-format", "piecewise-linear"]
+
+[project.urls]
+Homepage = "https://github.com/coffeefrost/samplesieve"
+Repository = "https://github.com/coffeefrost/samplesieve"
+Issues = "https://github.com/coffeefrost/samplesieve/issues"
 classifiers = [
   "Development Status :: 3 - Alpha",
   "Programming Language :: Python :: 3",
@@ -23,6 +28,7 @@ classifiers = [
 [project.optional-dependencies]
 dev = ["pytest>=8", "hypothesis>=6.100"]
 [project.scripts]
+samplesieve-demo = "semtrace.demo:main"
 semtrace-demo = "semtrace.demo:main"
 [tool.setuptools]
 package-dir = {"" = "src"}
