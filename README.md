@@ -1,6 +1,6 @@
 # SampleSieve
 
-[![Tests](https://github.com/coffeefrost/new/actions/workflows/tests.yml/badge.svg)](https://github.com/coffeefrost/new/actions/workflows/tests.yml)
+[![Tests](https://github.com/coffeefrost/samplesieve/actions/workflows/tests.yml/badge.svg)](https://github.com/coffeefrost/samplesieve/actions/workflows/tests.yml)
 
 **Approximate the signal. Keep the events exact.**
 
