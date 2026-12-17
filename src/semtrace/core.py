@@ -87,9 +87,13 @@ def _interpolate(n: int, anchors: Sequence[tuple[int, float]]) -> list[float]:
 
 def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolerance: float = 0.0) -> EncodedStream:
     """Encode values with a piecewise-linear error budget and exact predicate masks."""
-    xs = [float(x) for x in values]
-    if len(xs) > _MAX_SAMPLES:
-        raise ValueError(f"sample count exceeds maximum {_MAX_SAMPLES}")
+    # Consume at most MAX_SAMPLES + 1 values so oversized or unbounded
+    # iterables cannot be fully materialized before the resource check.
+    xs: list[float] = []
+    for value in values:
+        if len(xs) >= _MAX_SAMPLES:
+            raise ValueError(f"sample count exceeds maximum {_MAX_SAMPLES}")
+        xs.append(float(value))
     ps = tuple(predicates)
     tolerance = float(tolerance)
     if tolerance < 0 or not math.isfinite(tolerance):
@@ -230,6 +234,8 @@ def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
     magic, length, anchor_count, tolerance, metadata_len, mask_len = _HEADER.unpack_from(raw)
     if magic != _MAGIC:
         raise ValueError("unknown SemTrace format or version")
+    if length > _MAX_SAMPLES:
+        raise ValueError(f"invalid stream length (maximum {_MAX_SAMPLES})")
     expected = _HEADER.size + anchor_count * _ANCHOR.size + metadata_len + mask_len + _CRC.size
     if len(raw) != expected:
         raise ValueError("container length does not match header")
