@@ -32,6 +32,16 @@ _CRC = struct.Struct(">I")
 _OPS = {"gt", "ge", "lt", "le", "eq"}
 
 
+def _is_finite_number(value: object) -> bool:
+    """Return whether value is a finite real number without leaking type/overflow errors."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return False
+    try:
+        return math.isfinite(value)
+    except (OverflowError, TypeError):
+        return False
+
+
 @dataclass(frozen=True)
 class Predicate:
     name: str
@@ -113,18 +123,25 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
     for value in values:
         if len(xs) >= _MAX_SAMPLES:
             raise ValueError(f"sample count exceeds maximum {_MAX_SAMPLES}")
-        xs.append(float(value))
+        try:
+            numeric_value = float(value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("values must all be finite numbers") from exc
+        if not math.isfinite(numeric_value):
+            raise ValueError("values must all be finite")
+        xs.append(numeric_value)
     ps_list: list[Predicate] = []
     for predicate in predicates:
         if len(ps_list) >= _MAX_PREDICATES:
             raise ValueError(f"predicate count exceeds maximum {_MAX_PREDICATES}")
         ps_list.append(predicate)
     ps = tuple(ps_list)
-    tolerance = float(tolerance)
+    try:
+        tolerance = float(tolerance)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("tolerance must be finite and non-negative") from exc
     if tolerance < 0 or not math.isfinite(tolerance):
         raise ValueError("tolerance must be finite and non-negative")
-    if any(not math.isfinite(x) for x in xs):
-        raise ValueError("values must all be finite")
     if any(not isinstance(p, Predicate) for p in ps):
         raise TypeError("predicates must contain Predicate instances")
     _check_mask_budget(len(xs), len(ps))
@@ -211,7 +228,7 @@ def _validate_stream(stream: EncodedStream) -> None:
         raise TypeError("expected EncodedStream")
     if not isinstance(stream.length, int) or isinstance(stream.length, bool) or stream.length < 0 or stream.length > _MAX_SAMPLES:
         raise ValueError(f"invalid stream length (maximum {_MAX_SAMPLES})")
-    if not math.isfinite(stream.max_error_bound) or stream.max_error_bound < 0:
+    if not _is_finite_number(stream.max_error_bound) or stream.max_error_bound < 0:
         raise ValueError("invalid error bound")
     if stream.length == 0:
         if stream.anchors:
@@ -227,8 +244,8 @@ def _validate_stream(stream: EncodedStream) -> None:
             raise ValueError("anchor index out of range")
         if any(a >= b for a, b in zip(indices, indices[1:])):
             raise ValueError("anchor indices must be strictly increasing")
-        if any(not math.isfinite(v) for _, v in stream.anchors):
-            raise ValueError("anchor values must be finite")
+        if any(not _is_finite_number(v) for _, v in stream.anchors):
+            raise ValueError("anchor values must be finite numbers")
     if len(stream.predicates) > _MAX_PREDICATES:
         raise ValueError(f"predicate count exceeds maximum {_MAX_PREDICATES}")
     _check_mask_budget(stream.length, len(stream.predicates))
