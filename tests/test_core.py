@@ -166,3 +166,28 @@ def test_encode_rejects_too_many_predicates():
 def test_predicate_name_has_a_resource_limit():
     with pytest.raises(ValueError, match="name exceeds maximum"):
         Predicate("x" * 1025, "gt", 0)
+
+
+
+def test_total_mask_cell_budget_prevents_expanded_memory_blowup():
+    from semtrace.core import _check_mask_budget, _MAX_TOTAL_MASK_BITS
+    assert _MAX_TOTAL_MASK_BITS == 4_000_000
+    with pytest.raises(ValueError, match="total predicate mask cells"):
+        _check_mask_budget(1_000_000, 5)
+
+
+def test_parser_rejects_too_many_predicates_before_constructing_them():
+    import json, struct, zlib
+    from semtrace import from_bytes
+
+    metadata = json.dumps(
+        [{"name": f"p{i}", "op": "gt", "value": 0} for i in range(257)],
+        separators=(",", ":"),
+    ).encode("utf-8")
+    body = (
+        struct.pack(">4sQIdII", b"STC1", 0, 0, 0.0, len(metadata), 0)
+        + metadata
+    )
+    blob = body + struct.pack(">I", zlib.crc32(body) & 0xffffffff)
+    with pytest.raises(ValueError, match="predicate count"):
+        from_bytes(blob)
