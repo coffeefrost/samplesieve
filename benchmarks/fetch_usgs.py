@@ -89,6 +89,14 @@ def _time_key(feature: dict) -> tuple[str, str]:
     return str(properties.get("time_series_id", "")), str(properties.get("time", ""))
 
 
+def _sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for chunk in iter(lambda: handle.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def download(site: str, parameter: str, start: date, end: date, output: Path) -> dict:
     if not site.startswith("USGS-") or not site[5:].isdigit():
         raise ValueError("site must look like USGS-01646500")
@@ -113,70 +121,69 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
     current_url = BASE + "?" + urlencode(params)
     raw_dir = output / "raw-pages"
     raw_dir.mkdir()
-    features: list[dict] = []
     pages: list[dict] = []
     seen: set[tuple[str, str]] = set()
     duplicates = 0
     missing_values = 0
-
-    for page_number in range(1, MAX_PAGES + 1):
-        body = _fetch(current_url)
-        page_name = f"page-{page_number:04d}.geojson"
-        (raw_dir / page_name).write_bytes(body)
-        digest = hashlib.sha256(body).hexdigest()
-        try:
-            document = json.loads(body)
-        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
-            raise ValueError(f"USGS page {page_number} is not valid JSON") from exc
-        if document.get("type") != "FeatureCollection" or not isinstance(document.get("features"), list):
-            raise ValueError(f"USGS page {page_number} is not a GeoJSON FeatureCollection")
-        page_features = document["features"]
-        if len(features) + len(page_features) > MAX_FEATURES:
-            raise ValueError(f"dataset exceeds maximum {MAX_FEATURES} observations")
-        for feature in page_features:
-            if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
-                raise ValueError(f"USGS page {page_number} contains a malformed feature")
-            properties = feature["properties"]
-            if properties.get("monitoring_location_id") != site:
-                raise ValueError("USGS response contains an unexpected monitoring location")
-            if properties.get("parameter_code") != parameter:
-                raise ValueError("USGS response contains an unexpected parameter code")
-            key = _time_key(feature)
-            if key in seen:
-                duplicates += 1
-            else:
-                seen.add(key)
-            if properties.get("value") is None:
-                missing_values += 1
-        features.extend(page_features)
-        pages.append({
-            "file": f"raw-pages/{page_name}",
-            "sha256": digest,
-            "bytes": len(body),
-            "features": len(page_features),
-            "request_url": _redact_url(current_url),
-        })
-        next_links = [link.get("href") for link in document.get("links", [])
-                      if link.get("rel") == "next" and link.get("href")]
-        if not next_links:
-            break
-        current_url = _safe_next_url(next_links[0], api_key)
-    else:
-        raise ValueError(f"USGS pagination exceeded maximum {MAX_PAGES} pages")
-
+    observation_count = 0
     csv_path = output / "observations.csv"
     columns = [
         "time", "value", "unit_of_measure", "monitoring_location_id",
         "parameter_code", "time_series_id", "approval_status", "qualifier",
     ]
-    with csv_path.open("w", newline="", encoding="utf-8") as handle:
-        writer = csv.DictWriter(handle, fieldnames=columns)
-        writer.writeheader()
-        for feature in features:
-            props = feature["properties"]
-            writer.writerow({key: props.get(key) for key in columns})
 
-    csv_hash = hashlib.sha256(csv_path.read_bytes()).hexdigest()
+    with csv_path.open("w", newline="", encoding="utf-8") as csv_handle:
+        writer = csv.DictWriter(csv_handle, fieldnames=columns)
+        writer.writeheader()
+        for page_number in range(1, MAX_PAGES + 1):
+            body = _fetch(current_url)
+            page_name = f"page-{page_number:04d}.geojson"
+            (raw_dir / page_name).write_bytes(body)
+            digest = hashlib.sha256(body).hexdigest()
+            try:
+                document = json.loads(body)
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError(f"USGS page {page_number} is not valid JSON") from exc
+            if document.get("type") != "FeatureCollection" or not isinstance(document.get("features"), list):
+                raise ValueError(f"USGS page {page_number} is not a GeoJSON FeatureCollection")
+            page_features = document["features"]
+            if observation_count + len(page_features) > MAX_FEATURES:
+                raise ValueError(f"dataset exceeds maximum {MAX_FEATURES} observations")
+            for feature in page_features:
+                if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
+                    raise ValueError(f"USGS page {page_number} contains a malformed feature")
+                properties = feature["properties"]
+                if properties.get("monitoring_location_id") != site:
+                    raise ValueError("USGS response contains an unexpected monitoring location")
+                if properties.get("parameter_code") != parameter:
+                    raise ValueError("USGS response contains an unexpected parameter code")
+                if not properties.get("time_series_id") or not properties.get("time"):
+                    raise ValueError("USGS observation is missing its time-series ID or timestamp")
+                key = _time_key(feature)
+                if key in seen:
+                    duplicates += 1
+                else:
+                    seen.add(key)
+                if properties.get("value") is None:
+                    missing_values += 1
+                writer.writerow({key: properties.get(key) for key in columns})
+                observation_count += 1
+            pages.append({
+                "file": f"raw-pages/{page_name}",
+                "sha256": digest,
+                "bytes": len(body),
+                "features": len(page_features),
+                "request_url": _redact_url(current_url),
+            })
+            next_links = [link.get("href") for link in document.get("links", [])
+                          if link.get("rel") == "next" and link.get("href")]
+            if not next_links:
+                break
+            current_url = _safe_next_url(next_links[0], api_key)
+        else:
+            raise ValueError(f"USGS pagination exceeded maximum {MAX_PAGES} pages")
+
+    csv_hash = _sha256_file(csv_path)
     manifest = {
         "dataset": "USGS Water Data API continuous observations",
         "source_url": "https://api.waterdata.usgs.gov/",
@@ -189,7 +196,7 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
         },
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "pages": pages,
-        "observation_count": len(features),
+        "observation_count": observation_count,
         "missing_value_count": missing_values,
         "duplicate_time_series_timestamp_count": duplicates,
         "derived_csv": {"file": "observations.csv", "sha256": csv_hash},
