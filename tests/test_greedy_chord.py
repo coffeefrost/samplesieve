@@ -67,3 +67,12 @@ def test_decoder_rejects_missing_or_reversed_endpoints():
         decode_greedy_chord(3, ((1, 1.0), (2, 2.0)))
     with pytest.raises(ValueError, match="strictly increasing"):
         decode_greedy_chord(4, ((0, 0.0), (2, 2.0), (1, 1.0), (3, 3.0)))
+
+
+def test_reference_caps_samples_and_rejects_malformed_anchor_values():
+    with pytest.raises(ValueError, match="sample count exceeds"):
+        encode_greedy_chord([0.0] * 513, 0.0)
+    with pytest.raises(ValueError, match="each anchor"):
+        decode_greedy_chord(2, ((0, 0.0, 1.0), (1, 1.0)))
+    with pytest.raises(ValueError, match="finite values"):
+        decode_greedy_chord(2, ((0, True), (1, 1.0)))
