@@ -116,3 +116,12 @@ def test_download_rejects_invalid_identifiers_before_network(site, parameter, tm
             date(2024, 1, 2),
             tmp_path / "not-created",
         )
+
+
+
+def test_redirect_handler_rejects_off_host_redirects():
+    handler = fetch_usgs._OfficialHostRedirectHandler()
+    with pytest.raises(ValueError, match="official HTTPS API host"):
+        handler.redirect_request(
+            None, None, 302, "Found", {}, "https://example.com/collect?api_key=secret"
+        )
