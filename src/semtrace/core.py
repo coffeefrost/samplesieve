@@ -88,6 +88,8 @@ def _interpolate(n: int, anchors: Sequence[tuple[int, float]]) -> list[float]:
 def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolerance: float = 0.0) -> EncodedStream:
     """Encode values with a piecewise-linear error budget and exact predicate masks."""
     xs = [float(x) for x in values]
+    if len(xs) > _MAX_SAMPLES:
+        raise ValueError(f"sample count exceeds maximum {_MAX_SAMPLES}")
     ps = tuple(predicates)
     tolerance = float(tolerance)
     if tolerance < 0 or not math.isfinite(tolerance):
