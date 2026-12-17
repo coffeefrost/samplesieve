@@ -48,7 +48,7 @@ jobs:
             --start "$START_DATE" \
             --end "$END_DATE" \
             --output usgs-sample
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: samplesieve-usgs-sample-${{ github.run_id }}
           path: usgs-sample/
