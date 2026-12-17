@@ -81,7 +81,10 @@ def _interpolate(n: int, anchors: Sequence[tuple[int, float]]) -> list[float]:
     for (i0, v0), (i1, v1) in zip(anchors, anchors[1:]):
         span = i1 - i0
         for i in range(i0, i1 + 1):
-            out[i] = v0 + (v1 - v0) * ((i - i0) / span)
+            fraction = (i - i0) / span
+            # Convex weighted sum avoids overflowing (v1 - v0) when
+            # finite endpoints have large opposite signs.
+            out[i] = v0 * (1.0 - fraction) + v1 * fraction
     return out
 
 
@@ -116,7 +119,8 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
         a, b = xs[left], xs[right]
         worst_i, worst_err = -1, -1.0
         for i in range(left + 1, right):
-            estimate = a + (b - a) * ((i - left) / (right - left))
+            fraction = (i - left) / (right - left)
+            estimate = a * (1.0 - fraction) + b * fraction
             err = abs(xs[i] - estimate)
             if err > worst_err:
                 worst_i, worst_err = i, err
