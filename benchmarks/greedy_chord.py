@@ -10,7 +10,7 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 
-_MAX_SAMPLES = 100_000
+_MAX_SAMPLES = 512
 _MAX_COMPARISONS = 50_000_000
 
 
@@ -92,6 +92,12 @@ def decode_greedy_chord(
         return []
     if not anchors or anchors[0][0] != 0 or anchors[-1][0] != length - 1:
         raise ValueError("anchors must include both endpoints")
+    if any(
+        isinstance(index, bool) or not isinstance(index, int)
+        or index < 0 or index >= length or not math.isfinite(value)
+        for index, value in anchors
+    ):
+        raise ValueError("anchors must contain in-range indices and finite values")
     out = [0.0] * length
     if length == 1:
         if len(anchors) != 1 or anchors[0][0] != 0:
@@ -111,6 +117,11 @@ def verify_greedy_chord(
     values: Iterable[float], anchors: tuple[tuple[int, float], ...], tolerance: float
 ) -> float:
     """Return measured max absolute error, raising if the bound is violated."""
+    if isinstance(tolerance, bool) or not isinstance(tolerance, (int, float)):
+        raise ValueError("tolerance must be a finite non-negative number")
+    tolerance = float(tolerance)
+    if not math.isfinite(tolerance) or tolerance < 0:
+        raise ValueError("tolerance must be a finite non-negative number")
     samples = [float(value) for value in values]
     reconstructed = decode_greedy_chord(len(samples), anchors)
     error = max(
