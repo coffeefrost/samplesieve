@@ -42,7 +42,10 @@ class Predicate:
             raise ValueError(f"predicate name exceeds maximum length {_MAX_PREDICATE_NAME_LENGTH}")
         if self.op not in _OPS:
             raise ValueError(f"unsupported predicate operator: {self.op}")
-        threshold = float(self.value)
+        try:
+            threshold = float(self.value)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise ValueError("predicate threshold must be a finite number") from exc
         if not math.isfinite(threshold):
             raise ValueError("predicate threshold must be finite")
         object.__setattr__(self, "value", threshold)
@@ -257,6 +260,16 @@ def to_bytes(stream: EncodedStream) -> bytes:
     return body + _CRC.pack(zlib.crc32(body) & 0xffffffff)
 
 
+def _unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
+    """Build a JSON object while rejecting ambiguous duplicate keys."""
+    result: dict[str, object] = {}
+    for key, value in pairs:
+        if key in result:
+            raise ValueError(f"duplicate JSON key: {key}")
+        result[key] = value
+    return result
+
+
 def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
     """Parse and validate a SemTrace v1 binary container."""
     if len(data) > _MAX_CONTAINER_BYTES:
@@ -286,8 +299,11 @@ def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
     anchors = tuple(_ANCHOR.unpack_from(raw, offset + i * _ANCHOR.size) for i in range(anchor_count))
     offset += anchor_count * _ANCHOR.size
     try:
-        meta = json.loads(raw[offset:offset + metadata_len].decode("utf-8"))
-    except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+        meta = json.loads(
+            raw[offset:offset + metadata_len].decode("utf-8"),
+            object_pairs_hook=_unique_json_object,
+        )
+    except (UnicodeDecodeError, json.JSONDecodeError, ValueError) as exc:
         raise ValueError("invalid predicate metadata") from exc
     offset += metadata_len
     if not isinstance(meta, list):
@@ -296,8 +312,15 @@ def from_bytes(data: bytes | bytearray | memoryview) -> EncodedStream:
         raise ValueError(f"predicate count exceeds maximum {_MAX_PREDICATES}")
     _check_mask_budget(length, len(meta))
     try:
+        for item in meta:
+            if not isinstance(item, dict) or set(item) != {"name", "op", "value"}:
+                raise ValueError("predicate entries must contain exactly name, op, and value")
+            if not isinstance(item["name"], str) or not isinstance(item["op"], str):
+                raise ValueError("predicate name and operator must be strings")
+            if isinstance(item["value"], bool) or not isinstance(item["value"], (int, float)):
+                raise ValueError("predicate threshold must be a JSON number")
         predicates = tuple(Predicate(item["name"], item["op"], item["value"]) for item in meta)
-    except (KeyError, TypeError, ValueError) as exc:
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
         raise ValueError("invalid predicate metadata") from exc
     if len({p.name for p in predicates}) != len(predicates):
         raise ValueError("predicate names must be unique")
