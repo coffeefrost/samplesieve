@@ -40,6 +40,8 @@ restored = from_bytes(blob)
 - Registered predicate masks preserve the exact sample-by-sample Boolean result from the original values.
 - Serialization is deterministic and validated with a CRC-32 checksum.
 
+See [DESIGN.md](DESIGN.md) for the mathematical invariants, correctness argument, complexity bounds, and research questions.
+
 ## Limitations
 
 - Unregistered predicates cannot be recovered exactly.
