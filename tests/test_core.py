@@ -434,3 +434,23 @@ def test_as_dict_rejects_malformed_encoded_stream():
     )
     with pytest.raises(ValueError, match="anchors must be a sequence"):
         stream.as_dict()
+
+
+@pytest.mark.parametrize("value", [True, False])
+def test_encoder_rejects_boolean_samples(value):
+    with pytest.raises(ValueError, match="values must all be finite numbers"):
+        encode([value], [], 0.0)
+
+
+def test_verify_rejects_boolean_original_samples():
+    from semtrace.core import EncodedStream
+
+    stream = EncodedStream(
+        length=1,
+        anchors=((0, 1.0),),
+        predicates=(),
+        masks=(),
+        max_error_bound=0.0,
+    )
+    with pytest.raises(ValueError, match="original values must all be finite numbers"):
+        verify(stream, [True])
