@@ -67,7 +67,19 @@ def _within_three_years(start: date, end: date) -> bool:
 
 def _safe_next_url(url: str, api_key: str | None) -> str:
     parsed = urlparse(url)
-    if parsed.scheme != "https" or parsed.hostname != API_HOST:
+    try:
+        port = parsed.port
+    except ValueError as exc:
+        raise ValueError(
+            "USGS pagination link must remain on the official HTTPS API host"
+        ) from exc
+    if (
+        parsed.scheme != "https"
+        or parsed.hostname != API_HOST
+        or port not in (None, 443)
+        or parsed.username is not None
+        or parsed.password is not None
+    ):
         raise ValueError("USGS pagination link must remain on the official HTTPS API host")
     query = dict(parse_qsl(parsed.query, keep_blank_values=True))
     if api_key and "api_key" not in query:
