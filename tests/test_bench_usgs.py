@@ -188,6 +188,13 @@ def test_timestamp_to_epoch_microseconds_normalizes_offsets_exactly():
     assert utc == same_instant == 1_704_067_200_000_000
 
 
+def test_timestamp_to_epoch_microseconds_rejects_submicrosecond_precision():
+    from benchmarks.bench_usgs import timestamp_to_epoch_microseconds
+
+    with pytest.raises(ValueError, match="finer than one microsecond"):
+        timestamp_to_epoch_microseconds("2024-01-01T00:00:00.1234567Z")
+
+
 def test_timestamped_anchor_frame_has_fixed_record_layout():
     import struct
     from benchmarks.bench_usgs import timestamped_anchor_frame
