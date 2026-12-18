@@ -99,6 +99,22 @@ def test_download_preserves_raw_pages_and_records_provenance(tmp_path, monkeypat
     assert "api_key" not in json.dumps(saved)
 
 
+
+@pytest.mark.parametrize("series_id", [None, "", "   "])
+def test_download_rejects_missing_or_blank_time_series_id(series_id, tmp_path, monkeypatch):
+    feature = _feature()
+    feature["properties"]["time_series_id"] = series_id
+    monkeypatch.setattr(fetch_usgs, "_fetch", lambda _url: _page([feature]))
+
+    with pytest.raises(ValueError, match="non-empty time_series_id"):
+        fetch_usgs.download(
+            "USGS-01646500",
+            "00060",
+            date(2024, 1, 1),
+            date(2024, 1, 2),
+            tmp_path / "invalid-series",
+        )
+
 def test_download_rejects_existing_output_directory(tmp_path):
     output = tmp_path / "exists"
     output.mkdir()
