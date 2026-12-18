@@ -1,9 +1,6 @@
 name: USGS real-data acquisition
 
 on:
-  push:
-    branches:
-      - "benchmark/compare-previous-snapshot-on-usgs"
   workflow_dispatch:
     inputs:
       site:
