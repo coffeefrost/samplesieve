@@ -56,6 +56,13 @@ def timestamp_to_epoch_microseconds(value: str) -> int:
     """Convert a timezone-aware ISO timestamp to exact integer UTC microseconds."""
     from datetime import datetime, timezone
 
+    import re
+
+    if not isinstance(value, str):
+        raise ValueError("timestamp must be timezone-aware ISO-8601 text")
+    fractional = re.search(r"[Tt ]\\d{2}:\\d{2}:\\d{2}[.,](\\d+)", value)
+    if fractional and len(fractional.group(1)) > 6:
+        raise ValueError("timestamp precision finer than one microsecond is unsupported")
     try:
         parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
     except (AttributeError, TypeError, ValueError) as exc:
@@ -188,6 +195,10 @@ def load_series(csv_path: Path, manifest_path: Path):
         raise ValueError("CSV does not match the raw USGS observation projection")
 
     times = [row["time"] for row in rows]
+    # The comparison frame stores integer microseconds. Reject finer source
+    # precision instead of silently truncating distinct instants in datetime.
+    for timestamp in times:
+        timestamp_to_epoch_microseconds(timestamp)
     from datetime import datetime, timezone
     try:
         parsed = [
