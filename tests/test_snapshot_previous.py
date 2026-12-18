@@ -133,7 +133,7 @@ def test_rejects_oversized_iterable():
 def test_error_verifier_rejects_non_original_or_missing_archive_points():
     points = ((0, 0.0), (1, 1.0), (2, 2.0))
     with pytest.raises(ValueError, match="original input point"):
-        max_abs_error(points, ((0, 0.0), (2, 2.0 + 1e-9)))
+        max_abs_error(points, ((0, 0.0), (1.5, 1.5), (2, 2.0)))
     with pytest.raises(ValueError, match="first and last"):
         max_abs_error(points, ((1, 1.0), (2, 2.0)))
 
