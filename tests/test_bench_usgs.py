@@ -180,6 +180,17 @@ def test_load_series_rejects_timezone_naive_manifest_coverage(tmp_path):
         load_series(csv_path, manifest_path)
 
 
+def test_load_series_rejects_submicrosecond_timestamps(tmp_path):
+    rows = _rows(times=(
+        "2024-01-01T00:00:00.1234567Z",
+        "2024-01-01T00:15:00.1234567Z",
+    ))
+    csv_path, manifest_path, _ = _write_dataset(tmp_path, rows)
+
+    with pytest.raises(ValueError, match="finer than one microsecond"):
+        load_series(csv_path, manifest_path)
+
+
 def test_timestamp_to_epoch_microseconds_normalizes_offsets_exactly():
     from benchmarks.bench_usgs import timestamp_to_epoch_microseconds
 
