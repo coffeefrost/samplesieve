@@ -67,7 +67,7 @@ Historical raw/zlib-only measurements from an earlier local run (Python 3.13; re
 | Smooth + 3 spikes | 118 | 32,768 B | 29,911 B | 2,481 B | 1,306 B |
 | Random noise | 3,885 | 32,768 B | 31,505 B | 62,753 B | 41,070 B |
 
-These are illustrative synthetic measurements, not general performance claims. For the current comparison and raw CI artifact, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark now includes pinned Chimp/Chimp128 baselines; the latest CI artifact is linked from the results page. A separately implemented bounded-error Swing/Swinging Door baseline remains outstanding. The USGS continuous-data acquisition utility is documented in [benchmarks/REAL_DATA.md](benchmarks/REAL_DATA.md), but no real-data result is claimed yet.
+These are illustrative synthetic measurements, not general performance claims. For the current comparison and raw CI artifact, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark now includes pinned Chimp/Chimp128 baselines; the latest CI artifact is linked from the results page. A separately implemented bounded-error Swing/Swinging Door baseline remains outstanding. The first USGS real-data comparison is now documented in [benchmarks/REAL_DATA_RESULTS.md](benchmarks/REAL_DATA_RESULTS.md), with acquisition and provenance requirements in [benchmarks/REAL_DATA.md](benchmarks/REAL_DATA.md).
 
 ## Rare-event example
 
@@ -111,7 +111,8 @@ See [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) for the detailed, current engin
 - [ ] Independently implemented bounded-error Swinging Door baseline and real-database native compression/deadband comparisons
 - [x] Property-based round-trip tests and malformed-metadata regression cases
 - [ ] Dedicated fuzzing campaign and independent format review
-- [ ] Retrieve and validate real USGS telemetry, then run an independently reproducible benchmark
+- [x] Acquire and benchmark a first real USGS continuous-data sample with raw-page and CSV checksums
+- [ ] Expand real-data evaluation across multiple sites, seasons, missing-data patterns, and database-native baselines
 - [ ] Package namespace migration from the legacy `semtrace` import
 
 ## Contributing

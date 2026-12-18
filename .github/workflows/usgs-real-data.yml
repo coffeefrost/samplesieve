@@ -1,10 +1,6 @@
 name: USGS real-data acquisition
 
 on:
-  # Temporary one-shot branch trigger: the connected GitHub interface does not expose workflow_dispatch.
-  push:
-    branches:
-      - automation/usgs-real-data-once
   workflow_dispatch:
     inputs:
       site:
@@ -41,10 +37,10 @@ jobs:
           python-version: '3.14'
       - name: Fetch bounded public telemetry sample
         env:
-          SITE: ${{ inputs.site || 'USGS-01646500' }}
-          PARAMETER: ${{ inputs.parameter || '00060' }}
-          START_DATE: ${{ inputs.start || '2024-01-01' }}
-          END_DATE: ${{ inputs.end || '2024-01-07' }}
+          SITE: ${{ inputs.site }}
+          PARAMETER: ${{ inputs.parameter }}
+          START_DATE: ${{ inputs.start }}
+          END_DATE: ${{ inputs.end }}
         run: |
           python benchmarks/fetch_usgs.py \
             --site "$SITE" \
@@ -52,6 +48,16 @@ jobs:
             --start "$START_DATE" \
             --end "$END_DATE" \
             --output usgs-sample
+      - name: Install benchmark dependencies
+        run: python -m pip install -e '.[benchmark]'
+      - name: Benchmark captured USGS series
+        run: |
+          python benchmarks/bench_usgs.py \
+            --input usgs-sample/observations.csv \
+            --manifest usgs-sample/manifest.json \
+            --output usgs-sample/benchmark.csv \
+            --json-output usgs-sample/benchmark.json \
+            --repeats 5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: samplesieve-usgs-sample-${{ github.run_id }}
