@@ -11,6 +11,7 @@ import csv
 import hashlib
 import json
 import math
+import platform
 import statistics
 import struct
 import time
@@ -202,6 +203,8 @@ def main():
             "manifest_csv_sha256_matches": sha256(args.input) == manifest["derived_csv"]["sha256"],
         },
         "protocol": {
+            "python_version": platform.python_version(),
+            "platform": platform.platform(),
             "python_codec_versions": {
                 "gorillacompression": version("gorillacompression"),
                 "floatbungler": version("floatbungler"),
@@ -213,6 +216,7 @@ def main():
                 {"name": predicate.name, "op": predicate.op, "threshold": predicate.value}
                 for predicate in predicates
             ],
+            "predicate_true_counts": {name: sum(mask) for name, mask in predicate_masks.items()},
             "tolerance_sweep": list(tolerances),
             "note": "SampleSieve is bounded-error with exact registered masks; Gorilla, Chimp and Chimp128 are tested as lossless codecs. Guarantees differ.",
         },
