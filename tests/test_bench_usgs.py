@@ -23,7 +23,22 @@ _COLUMNS = [
 def _write_dataset(tmp_path, rows, *, page_file="raw-pages/page-0001.geojson"):
     raw_dir = tmp_path / "raw-pages"
     raw_dir.mkdir(exist_ok=True)
-    page_bytes = b'{"type":"FeatureCollection","features":[]}'
+    features = []
+    for row in rows:
+        properties = {
+            column: (
+                None if row[column] == ""
+                else float(row[column]) if column == "value"
+                else row[column]
+            )
+            for column in _COLUMNS
+        }
+        features.append({"type": "Feature", "properties": properties, "geometry": None})
+    page_bytes = json.dumps({
+        "type": "FeatureCollection",
+        "features": features,
+        "links": [],
+    }, separators=(",", ":")).encode("utf-8")
     page_path = raw_dir / "page-0001.geojson"
     page_path.write_bytes(page_bytes)
 
@@ -139,4 +154,27 @@ def test_load_series_requires_one_non_empty_unit(tmp_path):
     csv_path, manifest_path, _ = _write_dataset(tmp_path, rows)
 
     with pytest.raises(ValueError, match="one non-empty consistent unit"):
+        load_series(csv_path, manifest_path)
+
+
+def test_load_series_rejects_csv_not_matching_checksum_verified_raw_pages(tmp_path):
+    rows = _rows()
+    csv_path, manifest_path, _ = _write_dataset(tmp_path, rows)
+    rows[0]["value"] = "999.0"
+    with csv_path.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=_COLUMNS)
+        writer.writeheader()
+        writer.writerows(rows)
+
+    with pytest.raises(ValueError, match="CSV does not match the raw USGS observation projection"):
+        load_series(csv_path, manifest_path)
+
+
+def test_load_series_rejects_timezone_naive_manifest_coverage(tmp_path):
+    rows = _rows()
+    csv_path, manifest_path, manifest = _write_dataset(tmp_path, rows)
+    manifest["timestamp_coverage_utc"]["first"] = "2024-01-01T00:00:00"
+    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
+
+    with pytest.raises(ValueError, match="timezones"):
         load_series(csv_path, manifest_path)
