@@ -53,6 +53,17 @@ def load_series(csv_path: Path, manifest_path: Path):
         raise ValueError(f"CSV row count {len(rows)} does not match manifest {expected}")
     if manifest["missing_value_count"] != 0:
         raise ValueError("this benchmark requires an explicit missing-value policy")
+    expected_site = manifest["query"]["monitoring_location_id"]
+    expected_parameter = manifest["query"]["parameter_code"]
+    for row in rows:
+        if row["monitoring_location_id"] != expected_site or row["parameter_code"] != expected_parameter:
+            raise ValueError("CSV station/parameter identity does not match the manifest")
+    for page in manifest["pages"]:
+        raw_path = manifest_path.parent / page["file"]
+        if not raw_path.is_file() or sha256(raw_path) != page["sha256"]:
+            raise ValueError(f"raw USGS page checksum mismatch: {page['file']}")
+        if raw_path.stat().st_size != page["bytes"]:
+            raise ValueError(f"raw USGS page byte count mismatch: {page['file']}")
     times = [row["time"] for row in rows]
     if times != sorted(times) or len(set(times)) != len(times):
         raise ValueError("timestamps must be unique and ordered")
