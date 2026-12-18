@@ -27,7 +27,8 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 - PR #5: expanded synthetic benchmark report; open, diverged from main and merge-conflicted. Its single changed file is `benchmarks/RESULTS.md`; compare shows one commit ahead and two behind main. Reconcile content against current main before any merge; do not overwrite newer material.
 - PR #6: bounded greedy-chord reference baseline; previously verified test workflow and CodeQL passed. Keep clearly labelled as a reference baseline, not canonical SDT.
 - PR #7: Swinging Door design/verification specification only; test matrix (18 jobs) and CodeQL passed on the last verified run.
-- PR #8: Dependabot update of `actions/setup-python` 7.0.0 to 7.1.0. CodeQL passed. The test run had two cancelled macOS jobs; retrying macOS 3.12 queued successfully, while the macOS 3.15 retry was blocked while the workflow run was active. Recheck the latest run and rerun if still cancelled.
+- PR #8: Dependabot update of `actions/setup-python` 7.0.0 to 7.1.0. **Latest test workflow passed**, including all 18 jobs after retrying cancelled macOS 3.12 and 3.15 jobs; CodeQL also passed.
+- PR #9: hardening for USGS pagination URL authority. Rejects non-standard ports, URL user-info, and malformed ports; regression tests added. Draft PR is open and its full CI matrix is running on the push event. Do not consider it verified until the run completes successfully.
 - No PR merge or package release is authorized by this checkpoint.
 
 ## Next work, in order
