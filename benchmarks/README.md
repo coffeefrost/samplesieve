@@ -19,15 +19,19 @@ The benchmark performs two warmups and reports median encode/decode wall-clock t
 
 The included deterministic synthetic signals cover smooth, smooth-with-spikes, periodic, random-noise, and rare-spike cases. They are useful for regression and for exposing expected failure modes: noisy inputs can expand, while lossless Gorilla may retain more precision than SampleSieve needs.
 
-## Real-world data candidates
+## Real-data evidence and next datasets
 
-A suitable next dataset is USGS continuous streamflow and gage-height observations from the modern [USGS Water Data OGC API](https://api.waterdata.usgs.gov/docs/ogcapi/). The API exposes a continuous observations collection and paginated item endpoint. USGS states the data are U.S. Government work in the public domain and requests attribution. See [benchmarks/REAL_DATA.md](REAL_DATA.md) for the acquisition manifest and guardrails. Do not build new tooling on legacy WaterServices: USGS schedules its shutdown for 2027-02-22.
+The first reproducible public-data benchmark has been completed against USGS continuous discharge observations. The bounded sample contains 577 approved observations from one station, one parameter, and one week. The acquisition hashes, benchmark protocol, byte counts, timings, measured errors, and limitations are recorded in [REAL_DATA_RESULTS.md](REAL_DATA_RESULTS.md).
+
+This is a hydrology sample, not industrial customer telemetry. It does not establish a general compression advantage: SampleSieve only beat zlib(raw) by 12 bytes (2.9%) at the loosest tested tolerance and was larger at the tighter tolerances. SampleSieve also encoded more slowly than the tested lossless libraries in that run. Next datasets should broaden station, season, cadence, signal dynamics, and missing/irregular sampling, and should include a relevant database-native compression or deadband baseline.
+
+USGS publishes continuous measurements through the modern [USGS Water Data OGC API](https://api.waterdata.usgs.gov/docs/ogcapi/). Do not build new tooling on legacy WaterServices: USGS schedules its shutdown for 2027-02-22. See [REAL_DATA.md](REAL_DATA.md) for acquisition guardrails.
 
 ## Fetching a reproducible USGS sample
 
 The standard-library downloader preserves each raw GeoJSON page, follows the API's pagination links, writes a field-projection CSV, and records SHA-256 hashes and query provenance. It validates the station/parameter identifiers and enforces the USGS three-year continuous-query limit. Optional API credentials are read from the USGS_API_KEY environment variable and are redacted from the manifest.
 
-Example (the station/parameter pair is documented by USGS as a current continuous discharge series; this specific date-range query still needs to be executed and validated):
+The query below is the first completed example and is documented in [REAL_DATA_RESULTS.md](REAL_DATA_RESULTS.md). Re-running it should reproduce the same derived CSV hash; raw response hashes can differ because the API includes a volatile response timestamp:
 
 ```bash
 python benchmarks/fetch_usgs.py \
@@ -38,11 +42,11 @@ python benchmarks/fetch_usgs.py \
   --output benchmarks/data/usgs-01646500-00060-2024-01
 ```
 
-The downloader is an acquisition utility, not a benchmark result. Do not add downloaded data or claim real-data performance until the retrieval, manifest, preprocessing, and checksum have been reviewed. See [REAL_DATA.md](REAL_DATA.md).
+The downloader is an acquisition utility. The benchmark loader verifies raw-page hashes and byte counts, checks that the CSV is exactly the documented field projection of those source pages, restricts the current v1 experiment to one time series, validates UTC timestamp coverage, and checks the derived CSV hash before benchmarking. Do not commit downloaded data or generalize the single-site result into an industrial performance claim. See [REAL_DATA.md](REAL_DATA.md) and [REAL_DATA_RESULTS.md](REAL_DATA_RESULTS.md).
 
 ## Scope still open
 
-Chimp and Chimp128 are now included as pinned, implementation-specific lossless baselines. Their package maintainers explicitly state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. A separately implemented bounded-error Swing/Swinging Door baseline and a retrieved, validated real-world telemetry dataset remain outstanding. Those comparisons require matching precision budgets, documented sampling assumptions, and data provenance. Do not use the synthetic table as a product performance claim.
+Chimp and Chimp128 are included as pinned, implementation-specific lossless baselines. Their package maintainers state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. The first real-world data point is available, but broader multi-site and industrial evaluation remains outstanding. The greedy-chord reference exists only in an open draft PR and is not canonical Swinging Door Trending; no canonical SDT implementation or compatibility claim has been approved. Comparisons still require matching precision budgets, documented sampling assumptions, complete framing costs, and trustworthy data provenance. Do not use either synthetic or single-site results as a product performance claim.
 
 ## Chimp and Chimp128 implementation note
 

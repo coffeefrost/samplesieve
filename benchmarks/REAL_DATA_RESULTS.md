@@ -48,6 +48,10 @@ These are experiment thresholds, not claims that USGS or a hydrologist defines t
 
 SampleSieve tolerance was swept over 10, 25, 50, and 100 ft^3/s. Its guarantee is a maximum absolute error at the original sampled indices, not between samples. The masks are exact only for the predicates registered before encoding.
 
+## What the byte counts include and exclude
+
+These are value-codec measurements, not complete timestamped telemetry-record measurements. The current SampleSieve v1 container stores numeric sample anchors, predicate metadata, and registered predicate masks; it does **not** store observation timestamps, station or time-series identifiers, units, approval/qualifier fields, database indexes, transport envelopes, or storage-engine metadata. The raw float64, zlib(raw), Gorilla, Chimp, and Chimp128 comparisons likewise encode the numeric value sequence only (with the explicitly noted Gorilla framing estimate). Consequently, these byte counts cannot be interpreted as end-to-end database, historian, network, or per-observation storage costs. A fair timestamped comparison requires a defined record schema and identical timestamp/metadata treatment for every codec.
+
 ## Storage results
 
 All sizes are bytes. The raw float64 input is 4,616 bytes; zlib(raw) is 408 bytes. Lossless codec payloads are constant across the SampleSieve tolerance sweep.

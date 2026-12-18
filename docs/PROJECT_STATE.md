@@ -3,6 +3,7 @@
 **Project:** SampleSieve  
 **Repository:** https://github.com/coffeefrost/samplesieve  
 **Checkpoint reviewed:** 2026-12-18  
+**Main commit at checkpoint:** `8bfb3a84818b0c3c3745be6512abbbdcdf268090`  
 **Product maturity:** experimental Python reference codec; not production-ready.
 
 This file is the continuity record for future engineering sessions. Update it whenever a material decision, verified result, or project status changes. The repository and its tests are the source of truth; never infer completion from this checkpoint alone.
@@ -16,28 +17,35 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 ## Verified engineering state
 
 - Core v1 codec, encode/decode/verify, binary serialization, structural validation, CRC-32 corruption detection, resource limits, exact registered masks, CLI demo, and regression/property tests exist.
+- **PR #11 correctness fix:** `to_bytes()` now serializes bit-packed masks in predicate-metadata order, so a valid `EncodedStream` with reordered in-memory mask tuples cannot silently reassign predicate identities after binary round-trip. Regression test added. Merged as `2c8940e2f3f863ecfd1c0a468ab15121186e40b0`.
 - Synthetic benchmark report: [benchmarks/RESULTS.md](../benchmarks/RESULTS.md). It compares SampleSieve with raw/zlib, Gorilla, Chimp, and Chimp128 on five synthetic signals. SampleSieve is compact on smooth/periodic signals, expands high-entropy noise, and is slower to encode than the lossless comparison libraries in the reported short runs. These are synthetic results, not industrial validation.
-- USGS downloader and acquisition workflow exist: [benchmarks/REAL_DATA.md](../benchmarks/REAL_DATA.md), [fetch_usgs.py](../benchmarks/fetch_usgs.py), and [USGS workflow](../.github/workflows/usgs-real-data.yml). First real sample acquired and benchmarked: USGS-01646500, parameter 00060, 577 approved 15-minute discharge observations over 2024-01-01 through 2024-01-07. [Real-data report](../benchmarks/REAL_DATA_RESULTS.md) records hashes, exact masks, tolerances, sizes, timings, and limitations. [bench_usgs.py](../benchmarks/bench_usgs.py) validates raw-page and CSV hashes before comparison. This is one public hydrology sample, not industrial validation.
-- Swinging Door research is documented in PR #7; no canonical Swinging Door implementation or performance claim has been approved.
+- First real-data benchmark: USGS-01646500, parameter 00060, 577 approved 15-minute discharge observations over 2024-01-01 through 2024-01-07. [Real-data report](../benchmarks/REAL_DATA_RESULTS.md) records source hashes, exact masks, tolerances, sizes, timings, and limitations. At 100 ft³/s tolerance, zlib(SampleSieve) was 396 bytes vs 408 bytes for zlib(raw), a 12-byte/2.9% reduction; at tighter tolerances it was larger. SampleSieve encoded more slowly than the tested lossless libraries. This is one public hydrology sample, not industrial validation or a robust storage advantage.
+- Byte-count caveat: current v1 does not store timestamps, units, station/time-series IDs, qualifiers, approval metadata, transport envelopes, or database overhead. Existing byte comparisons are value-codec payloads/container measurements, not complete telemetry records.
+- [USGS benchmark loader](../benchmarks/bench_usgs.py) now verifies raw-page hashes and sizes, safe in-dataset page paths, exact CSV-to-raw-GeoJSON field projection, one non-empty time-series ID, non-empty consistent units, timezone-aware UTC timestamp order/coverage, approved observations, no missing values, and the derived CSV hash before measurement.
+- GitHub Actions security: workflows now pin action SHAs, disable persisted checkout credentials, run CodeQL and dependency auditing, and run a weekly/push/PR `zizmor` audit. Dependabot routine version updates use a seven-day cooldown; security updates are not delayed.
+- Swinging Door research is documented in open draft PR #7; no canonical Swinging Door implementation or performance claim has been approved. PR #6's greedy-chord helper remains an open draft reference implementation, not canonical SDT.
 - Timestamped multichannel v2 remains a proposed ADR, not an implemented or approved wire format: [ADR 0001](adr/0001-timestamped-multichannel-v2.md).
 - Commercialization and pilot materials are proposals, not customer validation: [COMMERCIALIZATION.md](../COMMERCIALIZATION.md), [PILOT_OFFER.md](../PILOT_OFFER.md).
 
-## Pull request checkpoint
+## Pull request and validation checkpoint
 
-- PR #5: superseded synthetic benchmark documentation branch; closed without merging on 2026-12-18 because its `benchmarks/RESULTS.md` content was outdated relative to the current main report.
-- PR #6: bounded greedy-chord reference baseline; previously verified test workflow and CodeQL passed. Keep clearly labelled as a reference baseline, not canonical SDT.
-- PR #7: Swinging Door design/verification specification only; test matrix (18 jobs) and CodeQL passed on the last verified run.
-- PR #8: Dependabot update of `actions/setup-python` 7.0.0 to 7.1.0. **Latest test workflow passed**, including all 18 jobs after retrying cancelled macOS 3.12 and 3.15 jobs; CodeQL also passed.
-- PR #9: USGS pagination authority hardening; rejects non-standard ports, URL user-info, and malformed ports. Push test workflow run 50238988771 passed all 18 jobs, and pull-request test + CodeQL runs 50238996553 and 50238996593 passed on head `94409884fec5f124c47eaaae5ecbeda7e161abd0`. Squash-merged as `c94177adb020d85804cb7d7284d1bf7a19d56df9`.
-- PR #10: first real USGS benchmark harness/report and restoration of manual-only workflow triggering; squash-merged as `29198b9f0d61760f1fe90812834899ab63fede5c`. Exact head `8769b3cb428d960cb89eed5cf0d3b836a9ac25b4` passed all 18 test/fuzz/benchmark/security jobs on push run 50240383732 and CodeQL on PR run 50240390482. USGS acquisition + strict provenance benchmark run 50240335941 succeeded.
+- PR #5: superseded synthetic benchmark documentation branch; closed without merging on 2026-12-18.
+- PR #6: bounded greedy-chord reference baseline; open draft, not canonical SDT, based on an older main commit. Keep isolated until its decoder, resource limits, and malformed-input handling are hardened and revalidated.
+- PR #7: Swinging Door design/verification specification only; open draft, based on an older main commit. No implementation.
+- PR #8: Dependabot update of `actions/setup-python` to v7.1.0; squash-merged as `37985e8e93a98d050f65a4641b850375ba056cf0`. All 18 tests passed on main run 50241154096; CodeQL passed on main run 50241154057.
+- PR #9: USGS pagination authority hardening; rejects non-standard ports, URL user-info, and malformed ports. Squash-merged as `c94177adb020d85804cb7d7284d1bf7a19d56df9`.
+- PR #10: first real USGS benchmark harness/report and restoration of manual-only workflow triggering; squash-merged as `29198b9f0d61760f1fe90812834899ab63fede5c`.
+- PR #11: canonical predicate-mask serialization-order fix; squash-merged as `2c8940e2f3f863ecfd1c0a468ab15121186e40b0`. Exact head passed all 18 tests (run 50241297185) and CodeQL (run 50241297199).
+- PR #12: pinned `zizmor` workflow security audit, disabled persisted checkout credentials, and set seven-day routine Dependabot cooldown; squash-merged as `d07316ed6c47a4aa314f93834a57940dc702b30c`. Exact head passed Workflow security (run 50241831067), all 18 tests (run 50241831011), and CodeQL (run 50241831211).
+- PR #13: hardened USGS benchmark data lineage, single-series input, raw-page path containment, and UTC timestamp validation; squash-merged as `8bfb3a84818b0c3c3745be6512abbbdcdf268090`. Exact head passed all 18 tests/fuzz/benchmark/dependency-audit jobs (run 50242528462), Workflow security (run 50242534317), and CodeQL (run 50242534473).
 - No package release or deployment has been made.
 
 ## Next work, in order
 
-1. Expand real-data evaluation across multiple sites/seasons and compare against database-native compression/deadband; the first sample showed only a 2.9% zlib-size advantage at the loosest tested tolerance and larger outputs at tighter tolerances.
-2. Audit the core codec against adversarial numeric inputs and independent format/conformance vectors.
-3. Derive and test an explicitly named Swinging Door variant before implementing it; verify the sampled-point error guarantee mathematically and experimentally.
-4. Reconcile PR #5 safely; do not merge stale/conflicting docs.
+1. Expand real-data evaluation across multiple sites/seasons, missing and irregular sampling, and different signal regimes; compare against database-native compression/deadband.
+2. Benchmark on larger series and pinned dedicated hardware, including complete timestamp/metadata framing and query workloads.
+3. Continue adversarial numeric and binary-format tests, and independently validate serialization vectors.
+4. Harden PR #6's independent greedy-chord reference before considering it for merge; keep SDT separate until a specific published variant and output semantics are established.
 5. Build buyer evidence through interviews and a narrow paid evaluation only after technical performance is demonstrated.
 
 ## Operating rules
@@ -45,5 +53,6 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 - Be ambitious but evidence-led. No invented customers, demand, performance, accuracy, ROI, certification, patents, or production readiness.
 - Run tests and inspect diffs for every code change; report exact failures rather than masking them.
 - Preserve compatibility unless a documented migration decision is made.
-- Do not merge PRs, publish releases, deploy, or make external commitments without explicit user approval.
+- The user has authorized routine repository engineering and merging PRs when the exact reviewed head passes all required checks. Do not publish package releases, deploy, or make external commitments without explicit approval.
+- Main branch protection is currently not enabled. Configure a GitHub ruleset manually to require pull requests, required status checks (`tests`, `CodeQL`, and `Workflow security`), resolved conversations, and no force pushes/deletion.
 - Keep SampleSieve separate from the user's WPI-173 project.

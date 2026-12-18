@@ -4,10 +4,13 @@
 
 - Restored the complete standard MIT license text; GitHub now correctly identifies the repository as MIT-licensed.
 
-- Added a reproducible USGS Water Data OGC API downloader with pagination, raw GeoJSON preservation, SHA-256 provenance manifest, bounded-memory CSV export, redirect-host validation, unit tests, and a manual GitHub Actions acquisition workflow. No real-data benchmark result is claimed until the workflow is run and reviewed.
+- Added a reproducible USGS Water Data OGC API downloader with pagination, raw GeoJSON preservation, SHA-256 provenance manifest, bounded-memory CSV export, redirect-host validation, unit tests, and a manual GitHub Actions acquisition workflow. Acquired and reported the first 577-observation USGS real-data benchmark; results remain limited to one public hydrology series.
 - Added isolated-process peak RSS measurements for Gorilla, Chimp, Chimp128, and SampleSieve, repeated per codec and reported as median/maximum alongside SampleSieve tracemalloc.
 - Expanded CI to Python 3.11–3.15 on Ubuntu, macOS, and Windows; added CodeQL security-extended analysis, weekly Dependabot updates, and pip-audit.
 - Pinned GitHub Actions dependencies to immutable commit SHAs and upgraded artifact uploads to the current Node 24-compatible action.
+- Added pinned zizmor workflow auditing, disabled persisted checkout credentials in test/CodeQL/USGS workflows, and applied a seven-day cooldown to routine Dependabot version updates (security updates remain immediate).
+- Fixed binary serialization to write predicate masks in metadata order, preserving named-mask identity for valid streams with reordered in-memory mask tuples.
+- Hardened USGS benchmark validation: enforce one non-empty time series, safe raw-page paths, timezone-aware UTC coverage, and exact CSV projection from checksum-verified raw GeoJSON pages.
 - Raised the minimum supported Python version to 3.11 because Python 3.10 reached end of life in October 2026.
 - Rejected boolean sample values in encoding and verification; added regression tests.
 - Added an evidence-gated technical roadmap and commercialization plan focused on industrial/IoT edge telemetry, paid pilots, integrations, and enterprise support.
@@ -24,7 +27,7 @@
 - Added an optional pinned Gorilla benchmark, synthetic signal-shape coverage, two warmups and five-trial median timings, allocation measurement, and CI benchmark artifacts.
 - Added an optional Atheris parser fuzz target and a 10,000-iteration CI smoke run; a sustained fuzz campaign and independent security audit remain open.
 - Hardened parser input sizing by checking memoryview byte length before copying and added regression tests for oversized views and invalid input types.
-- Recorded the first CI synthetic comparison with explicit limitations; real-world data and additional codec baselines remain open.
+- Recorded synthetic and first single-site USGS real-data comparisons with explicit limitations; multi-site/industrial validation and additional independent codec baselines remain open.
 - Tightened numeric error-bound verification and benchmark checks to use the exact requested tolerance.
 - Normalized numeric conversion failures to clear validation errors and hardened validation of manually constructed streams against malformed fields, invalid bounds, anchor values, and predicate names that cannot be encoded as UTF-8.
 
