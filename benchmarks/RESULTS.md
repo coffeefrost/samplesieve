@@ -68,9 +68,9 @@ This remains a synthetic harness, not a real-world performance claim. Outstandin
 
 1. Independent review/conformance vectors for the lossless reference implementations and SampleSieve v1 format.
 2. A separately implemented bounded-error Swinging Door baseline with a clearly specified sampled-point guarantee.
-3. Execute and review the USGS real-data acquisition workflow; no real dataset has yet been captured or benchmarked.
+3. Expand the first USGS real-data benchmark across multiple sites/seasons and compare against database-native compression and deadband.
 4. Report trial dispersion, CPU model, OS/kernel, compiler/dependency versions, and complete framing/transport overhead.
 5. Compare against native database deadband and compression on a real target deployment.
 6. Independent reproduction and customer-data evaluation.
 
-See [benchmark methodology](README.md), [real-data acquisition notes](REAL_DATA.md), and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
+See [benchmark methodology](README.md), [first real-data results](REAL_DATA_RESULTS.md), [real-data acquisition notes](REAL_DATA.md), and [research issue #1](https://github.com/coffeefrost/samplesieve/issues/1).
