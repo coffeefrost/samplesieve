@@ -96,7 +96,10 @@ def timestamped_anchor_frame(
             raise ValueError("frame timestamps must be integer UTC microseconds")
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError("frame values must be numeric")
-        numeric_value = float(value)
+        try:
+            numeric_value = float(value)
+        except (OverflowError, ValueError) as exc:
+            raise ValueError("frame values must be finite float64 numbers") from exc
         if not math.isfinite(numeric_value):
             raise ValueError("frame values must be finite")
         try:

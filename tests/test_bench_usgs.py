@@ -223,3 +223,5 @@ def test_timestamped_anchor_frame_rejects_invalid_records():
         timestamped_anchor_frame(((1.5, 2.0),))
     with pytest.raises(ValueError, match="finite"):
         timestamped_anchor_frame(((1, float("nan")),))
+    with pytest.raises(ValueError, match="finite float64"):
+        timestamped_anchor_frame(((1, 10**10000),))
