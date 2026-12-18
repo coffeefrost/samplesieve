@@ -99,7 +99,6 @@ def test_download_preserves_raw_pages_and_records_provenance(tmp_path, monkeypat
     assert "api_key" not in json.dumps(saved)
 
 
-
 @pytest.mark.parametrize("series_id", [None, "", "   "])
 def test_download_rejects_missing_or_blank_time_series_id(series_id, tmp_path, monkeypatch):
     feature = _feature()
@@ -114,6 +113,7 @@ def test_download_rejects_missing_or_blank_time_series_id(series_id, tmp_path, m
             date(2024, 1, 2),
             tmp_path / "invalid-series",
         )
+
 
 def test_download_rejects_existing_output_directory(tmp_path):
     output = tmp_path / "exists"
