@@ -61,9 +61,16 @@ def test_rejects_invalid_inputs_and_overflow(values, tolerance):
         encode_greedy_chord(values, tolerance)
 
 
-def test_work_budget_is_enforced_and_cannot_be_raised():
+def test_work_budget_is_enforced_at_the_derived_quadratic_ceiling():
+    values = [float(index) for index in range(_MAX_SAMPLES)]
+    anchors = encode_greedy_chord(
+        values, 1.0, max_comparisons=_MAX_COMPARISONS
+    )
+    assert anchors == ((0, values[0]), (_MAX_SAMPLES - 1, values[-1]))
     with pytest.raises(ValueError, match="reference work exceeds"):
-        encode_greedy_chord([0.0, 1.0, 0.0, 1.0], 0.0, max_comparisons=0)
+        encode_greedy_chord(
+            values, 1.0, max_comparisons=_MAX_COMPARISONS - 1
+        )
     with pytest.raises(ValueError, match="max_comparisons"):
         encode_greedy_chord([0.0, 1.0], 0.0, max_comparisons=_MAX_COMPARISONS + 1)
 
