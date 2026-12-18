@@ -11,7 +11,7 @@ Bristol's later conference paper, *Swinging Door Trending: Adaptive Trend Record
 
 **Chosen reference variant for future work:** **bristol-1987-preferred-synthetic-centreline**.
 
-This name identifies the patent's preferred endpoint calculation. It must not be shortened to "canonical SDT" or treated as an assertion of exact compatibility with the 1990 ISA paper, OSIsoft PI, AVEVA, or another historian.
+This name identifies the patent's preferred endpoint calculation. A later 2019 paper by Arias Correa et al. reproduces a fixed-deviation SDT algorithm with the same broad pivot/slope/crossover construction and explicit (CD/2) endpoint formulas. That paper is a secondary technical description—not proof that every later SDT implementation is identical to Bristol's 1987 patent or 1990 ISA paper. Do not shorten the variant name to "canonical SDT" or assert compatibility with the 1990 paper, OSIsoft PI, AVEVA, or another historian.
 
 ## Geometry and state
 
@@ -55,7 +55,9 @@ s_L(i)<S_U^{max}.
 
 The inequalities above reproduce the patent's stated strict comparisons. Equality/near-equality behavior, floating-point comparison policy, and numerical tolerances must still be explicitly selected and tested; do not silently change strict comparisons to non-strict comparisons.
 
-If no crossing occurs, retain the new point as the last in-bounds input point and continue. If a crossing occurs, the current observation is the first out-of-bounds point for this corridor and must be reconsidered as input to the next corridor after the endpoint is emitted.
+If no crossing occurs, retain the new point as the last in-bounds input point and continue.
+
+If a crossing occurs, let (H) be the current out-of-bounds input point and (G) the immediately preceding input point. Emit the synthetic endpoint for the old corridor, then start the new corridor from that synthetic endpoint. **Do not drop or duplicate (H):** the 2019 Algorithm 1's NEW_WINDOW initializes the new upper/lower slopes from the still-current (H) and the new pivots; on the next input call, (H) becomes the prior point (p) and the next observation becomes (d). The paper's prose describes this as using the current point again at step 3. An implementation should preserve this exact state transition, rather than blindly appending (H) twice or forgetting it.
 
 ## Endpoint policy: two distinct variants
 
@@ -74,11 +76,41 @@ For the preferred variant selected here:
 
 The output timestamp and value may therefore be fractional and need not coincide with any original observation. The reconstructed output must retain sufficient precision to preserve the declared error property.
 
+The 2019 Algorithm 1 gives the explicit upper-crossing construction
+\[
+s_o=\frac{y_H-y_G}{t_H-t_G},\qquad
+t_O=\frac{u_y-y_G+s_o t_G-s_{L,\min}u_x}{s_o-s_{L,\min}},
+\]
+\[
+c=\left(t_O,\ u_y+s_{L,\min}(t_O-u_x)-CD/2\right).
+\]
+For a lower crossing, it gives
+\[
+t_O=\frac{l_y-y_G+s_o t_G-s_{U,\max}l_x}{s_o-s_{U,\max}},
+\]
+\[
+c=\left(t_O,\ l_y+s_{U,\max}(t_O-l_x)+CD/2\right).
+\]
+Here \(u\) and \(l\) are the upper and lower pivots. These are the paper's equations transcribed into \(t/y\) notation; verify them against rational-geometry test vectors before accepting an implementation.
+
 ### Previous-inbounds-sample endpoint
 
 The patent separately allows the previous in-bounds input sample to be chosen as the endpoint. This is a different, original-sample-anchor variant. It avoids synthetic points but does not have the same endpoint geometry or potentially the same compression behavior.
 
 Do not use this policy in a benchmark labelled **bristol-1987-preferred-synthetic-centreline**. Give it its own name and tests if implemented.
+
+## State-machine details and reference-paper metrics
+
+Arias Correa et al. (2019), Algorithm 1, makes the state transition concrete. It initializes the first point as both \(c\) and \(d\), initializes the extreme slopes to \(-\infty\) and \(+\infty\), and broadcasts the first corridor point. On a crossing, it broadcasts the synthetic \(c\), invokes NEW_WINDOW, resets the pivots at \(c\pm CD\), and initializes the two extreme slopes from the still-current \(d\). This is consistent with the patent's instruction to create new doors from the new corridor endpoint to the out-of-bounds point. The 2019 prose says the current point is used again in step 3; the pseudocode's state makes clear that it remains the prior point for the next observation, not a second independent copy of the same sample. The implementation must preserve that sequence.
+
+That paper's performance metrics must not be confused with strict error guarantees or storage measurements:
+
+- Its \(CE=\sum_i |T_i-T'_i|/\sum_i |T_i|\) is a normalized aggregate absolute reconstruction error. It is not a maximum absolute error bound.
+- Its \(CR=1-\text{CompressedSamples}/\text{UncompressedSamples}\) measures sample-count reduction. It is not encoded bytes, storage cost, network bytes, or end-to-end compression ratio.
+- Its combined \(CC\) is a harmonic-mean score built from \(CE\) and \(CR\). It is a paper-specific score, not a substitute for separately reporting maximum absolute error, mean/normalized error, sample reduction, and actual serialized byte counts.
+- The paper reports \(O(1)\) algorithmic complexity and a 162-microsecond worst-case implementation time on a 160 MHz WeMos D1 device. Treat these as the authors' reported results for their implementation and hardware, not a transferable performance guarantee. Rebenchmark our implementation on specified hardware.
+
+The paper's SSDT self-configuration stage is a separate adaptive-\(CD\) proposal. Keep it out of this fixed-\(CD\) baseline.
 
 ## Scope and exclusions for a fair baseline
 
@@ -124,7 +156,7 @@ An implementation must define end-of-stream flush behavior explicitly. The paten
 - E. H. Bristol, [U.S. Patent 4,669,097, *Data Compression for Display and Storage*](https://patents.google.com/patent/US4669097A/en), filed 1985-10-21, published 1987-05-26. Relevant material: description of the preferred corridor/slope process; claims 1 and 12 (boundary and segment-end logic); claims 4–9 and 15–19 (alternative endpoint representations and intersection construction); claims 20–24 (separate adaptive-rate and pattern extensions).
 - E. H. Bristol, [*Swinging Door Trending: Adaptive Trend Recording?*](https://cir.nii.ac.jp/crid/1574231875546173824), ISA National Conference Proceedings (1990). Bibliographic record and cited page range vary across secondary sources; the conference paper itself remains to be directly consulted before claiming strict equivalence.
 - J. Bott, [*Swinging Door Trending* (2025)](https://bott-j.github.io/2025/01/27/swinging-door-trending-part-1.html), a modern explanatory implementation and discussion of a synthetic endpoint and filter behavior.
-- J. D. Arias Correa et al., [*Swinging Door Trending Compression Algorithm for IoT Environments* (2019)](https://www.researchgate.net/publication/337361831_Swinging_Door_Trending_Compression_Algorithm_for_IoT_Environments), a later description with slope-envelope and intersection-derived output-point mechanics.
+- J. D. Arias Correa, A. S. R. Pinto, C. Montez, and E. Leão, [*Swinging Door Trending Compression Algorithm for IoT Environments* (2019), DOI 10.5753/sbesc_estendido.2019.8650](https://doi.org/10.5753/sbesc_estendido.2019.8650), especially Section II.B, Algorithm 1, and the performance-metric definitions on pp. 143–144. [Accessible paper PDF](https://pdfs.semanticscholar.org/fe00/bc1bbea2147c338898a8fa6c31a84afce467.pdf). The paper explicitly gives the synthetic endpoint equations and state transition; it separately proposes SSDT adaptive-CD training.
 
 ## Decision gate
 
