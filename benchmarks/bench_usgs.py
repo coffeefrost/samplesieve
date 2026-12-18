@@ -96,6 +96,40 @@ def load_series(csv_path: Path, manifest_path: Path):
         if raw_path.stat().st_size != page.get("bytes"):
             raise ValueError(f"raw USGS page byte count mismatch: {page['file']}")
 
+    # Verify the CSV is the exact documented field projection of the
+    # checksum-verified raw source pages; matching independent hashes alone
+    # would not prove that the derived CSV actually came from these pages.
+    projected_rows = []
+    csv_columns = [
+        "time", "value", "unit_of_measure", "monitoring_location_id",
+        "parameter_code", "time_series_id", "approval_status", "qualifier",
+    ]
+    for page in pages:
+        raw_path = (source_root / page["file"]).resolve()
+        try:
+            document = json.loads(raw_path.read_text(encoding="utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+            raise ValueError(f"raw USGS page is not valid JSON: {page['file']}") from exc
+        if (
+            not isinstance(document, dict)
+            or document.get("type") != "FeatureCollection"
+            or not isinstance(document.get("features"), list)
+        ):
+            raise ValueError(f"raw USGS page is not a GeoJSON FeatureCollection: {page['file']}")
+        for feature in document["features"]:
+            if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
+                raise ValueError(f"raw USGS page contains a malformed feature: {page['file']}")
+            properties = feature["properties"]
+            projected_rows.append({
+                column: "" if properties.get(column) is None else str(properties[column])
+                for column in csv_columns
+            })
+    if len(projected_rows) != len(rows) or any(
+        any(row.get(column, "") != projected[column] for column in csv_columns)
+        for row, projected in zip(rows, projected_rows)
+    ):
+        raise ValueError("CSV does not match the raw USGS observation projection")
+
     times = [row["time"] for row in rows]
     from datetime import datetime, timezone
     try:
@@ -109,10 +143,19 @@ def load_series(csv_path: Path, manifest_path: Path):
         coverage = manifest["timestamp_coverage_utc"]
         expected_first = datetime.fromisoformat(
             coverage["first"].replace("Z", "+00:00")
-        ).astimezone(timezone.utc)
+        )
         expected_last = datetime.fromisoformat(
             coverage["last"].replace("Z", "+00:00")
-        ).astimezone(timezone.utc)
+        )
+        if (
+            expected_first.tzinfo is None
+            or expected_last.tzinfo is None
+            or expected_first.utcoffset() is None
+            or expected_last.utcoffset() is None
+        ):
+            raise ValueError("manifest timestamp coverage must include timezones")
+        expected_first = expected_first.astimezone(timezone.utc)
+        expected_last = expected_last.astimezone(timezone.utc)
     except (AttributeError, KeyError, TypeError) as exc:
         raise ValueError("manifest or CSV timestamp coverage is malformed") from exc
     except ValueError as exc:
