@@ -28,9 +28,8 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 - PR #6: bounded greedy-chord reference baseline; previously verified test workflow and CodeQL passed. Keep clearly labelled as a reference baseline, not canonical SDT.
 - PR #7: Swinging Door design/verification specification only; test matrix (18 jobs) and CodeQL passed on the last verified run.
 - PR #8: Dependabot update of `actions/setup-python` 7.0.0 to 7.1.0. **Latest test workflow passed**, including all 18 jobs after retrying cancelled macOS 3.12 and 3.15 jobs; CodeQL also passed.
-- PR #9: hardening for USGS pagination URL authority. Rejects non-standard ports, URL user-info, and malformed ports; regression tests added. Push test workflow run 50238988771 passed all 18 jobs, and pull-request test + CodeQL runs 50238996553 and 50238996593 passed on head `94409884fec5f124c47eaaae5ecbeda7e161abd0`. Squash-merged after validation as `c94177adb020d85804cb7d7284d1bf7a19d56df9`.
-- PR #9: USGS pagination authority hardening; squash-merged after all 18 tests and CodeQL passed as `c94177adb020d85804cb7d7284d1bf7a19d56df9`.
-- PR #10: first real USGS benchmark harness/report and restoration of manual-only workflow triggering; squash-merged as `29198b9f0d61760f1fe90812834899ab63fede5c`. Exact head `8769b3cb428d960cb89eed5cf0d3b836a9ac25b4` passed all 18 test/fuzz/benchmark/security jobs on the push run and CodeQL on the PR run. USGS acquisition + strict provenance benchmark run 50240335941 succeeded.
+- PR #9: USGS pagination authority hardening; rejects non-standard ports, URL user-info, and malformed ports. Push test workflow run 50238988771 passed all 18 jobs, and pull-request test + CodeQL runs 50238996553 and 50238996593 passed on head `94409884fec5f124c47eaaae5ecbeda7e161abd0`. Squash-merged as `c94177adb020d85804cb7d7284d1bf7a19d56df9`.
+- PR #10: first real USGS benchmark harness/report and restoration of manual-only workflow triggering; squash-merged as `29198b9f0d61760f1fe90812834899ab63fede5c`. Exact head `8769b3cb428d960cb89eed5cf0d3b836a9ac25b4` passed all 18 test/fuzz/benchmark/security jobs on push run 50240383732 and CodeQL on PR run 50240390482. USGS acquisition + strict provenance benchmark run 50240335941 succeeded.
 - No package release or deployment has been made.
 
 ## Next work, in order
