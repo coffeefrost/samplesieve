@@ -28,17 +28,16 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 - PR #6: bounded greedy-chord reference baseline; previously verified test workflow and CodeQL passed. Keep clearly labelled as a reference baseline, not canonical SDT.
 - PR #7: Swinging Door design/verification specification only; test matrix (18 jobs) and CodeQL passed on the last verified run.
 - PR #8: Dependabot update of `actions/setup-python` 7.0.0 to 7.1.0. **Latest test workflow passed**, including all 18 jobs after retrying cancelled macOS 3.12 and 3.15 jobs; CodeQL also passed.
-- PR #9: hardening for USGS pagination URL authority. Rejects non-standard ports, URL user-info, and malformed ports; regression tests added. Draft PR is open and its full CI matrix is running on the push event. Do not consider it verified until the run completes successfully.
+- PR #9: hardening for USGS pagination URL authority. Rejects non-standard ports, URL user-info, and malformed ports; regression tests added. Draft PR is open; push test workflow run 50238988771 passed all 18 jobs (including cross-platform/Python matrix), and pull-request CodeQL run 50238996593 passed on head `94409884fec5f124c47eaaae5ecbeda7e161abd0`. Patch reviewed; not merged.
 - No PR merge or package release is authorized by this checkpoint.
 
 ## Next work, in order
 
-1. Finish PR #8 CI and verify all jobs, including both macOS versions.
-2. Acquire and validate the first real USGS dataset; preserve raw pages, manifest, hashes, and reproducible benchmark outputs.
-3. Audit the core codec against adversarial numeric inputs and independent format/conformance vectors.
-4. Derive and test an explicitly named Swinging Door variant before implementing it; verify the sampled-point error guarantee mathematically and experimentally.
-5. Reconcile PR #5 safely; do not merge stale/conflicting docs.
-6. Build buyer evidence through interviews and a narrow paid evaluation only after technical performance is demonstrated.
+1. Acquire and validate the first real USGS dataset; preserve raw pages, manifest, hashes, and reproducible benchmark outputs.
+2. Audit the core codec against adversarial numeric inputs and independent format/conformance vectors.
+3. Derive and test an explicitly named Swinging Door variant before implementing it; verify the sampled-point error guarantee mathematically and experimentally.
+4. Reconcile PR #5 safely; do not merge stale/conflicting docs.
+5. Build buyer evidence through interviews and a narrow paid evaluation only after technical performance is demonstrated.
 
 ## Operating rules
 
