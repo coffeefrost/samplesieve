@@ -54,4 +54,4 @@ The optional benchmark dependency pins `floatbungler==0.1.2`, a Rust-backed Pyth
 
 ## Swinging Door research
 
-A source-grounded research specification is maintained in [SDT_DESIGN.md](SDT_DESIGN.md). It distinguishes Bristol's 1987 patent crossover endpoint, last-in-bounds endpoint, and other transitions from the shared-endpoint and half-error-offset modes summarized in a 1995 review. It also explains why 2019 paper metrics are not byte ratios or maximum-error proofs. This is a design/verification note only: no SDT implementation or compatibility claim exists, and Bristol's 1990 ISA paper has not yet been retrieved directly.
+A source-grounded research specification is maintained in [SDT_DESIGN.md](SDT_DESIGN.md). It distinguishes Bristol's 1987 patent endpoint variants, the 1995 review's shared/offset transition modes, and the deployed FactoryTalk/PI Snapshot previous-value archival rule. It explains why the 2019 paper's metrics are not byte ratios or maximum-error proofs. This is a design/verification note only: no SDT implementation or historian compatibility claim exists, and Bristol's 1990 ISA paper has not yet been retrieved directly.
