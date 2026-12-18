@@ -178,3 +178,30 @@ def test_load_series_rejects_timezone_naive_manifest_coverage(tmp_path):
 
     with pytest.raises(ValueError, match="timezones"):
         load_series(csv_path, manifest_path)
+
+
+def test_timestamp_to_epoch_microseconds_normalizes_offsets_exactly():
+    from benchmarks.bench_usgs import timestamp_to_epoch_microseconds
+
+    utc = timestamp_to_epoch_microseconds("2024-01-01T00:00:00Z")
+    same_instant = timestamp_to_epoch_microseconds("2024-01-01T01:00:00+01:00")
+    assert utc == same_instant == 1_704_067_200_000_000
+
+
+def test_timestamped_anchor_frame_has_fixed_record_layout():
+    import struct
+    from benchmarks.bench_usgs import timestamped_anchor_frame
+
+    frame = timestamped_anchor_frame(((1_704_067_200_000_000, 12.5),))
+    assert len(frame) == 28
+    assert struct.unpack_from(">4sQ", frame, 0) == (b"TSF1", 1)
+    assert struct.unpack_from(">qd", frame, 12) == (1_704_067_200_000_000, 12.5)
+
+
+def test_timestamped_anchor_frame_rejects_invalid_records():
+    from benchmarks.bench_usgs import timestamped_anchor_frame
+
+    with pytest.raises(ValueError, match="integer UTC microseconds"):
+        timestamped_anchor_frame(((1.5, 2.0),))
+    with pytest.raises(ValueError, match="finite"):
+        timestamped_anchor_frame(((1, float("nan")),))
