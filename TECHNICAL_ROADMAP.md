@@ -1,6 +1,6 @@
 # Technical roadmap and engineering standards
 
-**Last reviewed:** 2026-12-16  
+**Last reviewed:** 2026-12-18  
 **Maturity:** experimental Python reference codec; not production software.  
 **Purpose:** keep technical decisions traceable and prevent planned capabilities from being mistaken for validated features.
 
@@ -57,8 +57,8 @@ References:
 - [ ] Include timestamps, masks, metadata, indexes, checksums, framing, and transport overhead.
 - [ ] Compare with native deadband and compression options in a real target database.
 - [x] Add a standard-library USGS OGC API downloader, pagination, raw-page preservation, SHA-256 manifest, bounded-memory CSV export, redirect-host validation, unit tests, and manual GitHub Actions acquisition workflow.
-- [ ] Execute and review a real USGS retrieval; the downloader and workflow exist, but no real dataset has yet been captured or benchmarked.
-- [ ] Use real telemetry with exact query, source, retrieval date, checksum, preprocessing, qualifiers, missing-value policy, and attribution.
+- [x] Execute and review the first real USGS retrieval: 577 approved 15-minute observations from USGS-01646500 / parameter 00060, with source-page and derived-CSV hashes recorded. PR #20 adds a same-series comparison against a bounded previous-Snapshot research reference. This is one short hydrology series only; multi-site, seasonal, irregular/missing-data, and industrial evaluation remain open.
+- [x] Use real public telemetry with exact query, source, retrieval date, checksum, preprocessing, qualifiers, missing-value policy, and attribution for the first USGS sample. [ ] Expand to multiple sites/seasons and missing/irregular sampling regimes.
 - [ ] Publish negative results and regressions as well as wins.
 
 ### Real-data candidate
