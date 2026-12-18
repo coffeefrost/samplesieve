@@ -68,6 +68,11 @@ def load_series(csv_path: Path, manifest_path: Path):
     times = [row["time"] for row in rows]
     if times != sorted(times) or len(set(times)) != len(times):
         raise ValueError("timestamps must be unique and ordered")
+    if (
+        times[0] != manifest["timestamp_coverage_utc"]["first"]
+        or times[-1] != manifest["timestamp_coverage_utc"]["last"]
+    ):
+        raise ValueError("CSV timestamp coverage does not match the manifest")
     intervals = []
     from datetime import datetime
     parsed = [datetime.fromisoformat(value.replace("Z", "+00:00")) for value in times]
@@ -96,6 +101,9 @@ def main():
         parser.error("--repeats must be at least 1")
 
     manifest, values, timestamps, intervals, unit = load_series(args.input, args.manifest)
+    csv_digest = sha256(args.input)
+    if csv_digest != manifest["derived_csv"]["sha256"]:
+        raise ValueError("derived CSV checksum does not match the manifest")
     raw = struct.pack(f">{len(values)}d", *values)
     thresholds = (8000.0, 9000.0)
     predicates = tuple(
@@ -199,8 +207,8 @@ def main():
             "approval_status": manifest["approval_status_counts"],
             "qualifiers": manifest["qualifier_counts"],
             "raw_page_sha256": manifest["pages"][0]["sha256"],
-            "csv_sha256": sha256(args.input),
-            "manifest_csv_sha256_matches": sha256(args.input) == manifest["derived_csv"]["sha256"],
+            "csv_sha256": csv_digest,
+            "manifest_csv_sha256_matches": True,
         },
         "protocol": {
             "python_version": platform.python_version(),
