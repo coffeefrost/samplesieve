@@ -34,12 +34,15 @@ def test_crossing_archives_previous_snapshot_not_triggering_snapshot():
     assert max_abs_error(points, archived) <= 1.0
 
 
-def test_strict_boundary_equality_is_not_a_crossing():
+def test_boundary_equality_is_not_an_online_crossing_but_flush_checks_penultimate():
     points = ((0, 0.0), (1, 1.0), (2, 4.0))
     archived = compress_previous_snapshot(points, 1.0)
 
-    assert archived == (points[0], points[-1])
-    assert max_abs_error(points, archived) == pytest.approx(1.0)
+    # The online door remains open at exact equality. The independent
+    # reference's final flush nevertheless archives the penultimate Snapshot
+    # against its freshly initialized final door.
+    assert archived == points
+    assert max_abs_error(points, archived) == 0.0
 
 
 def test_point_just_outside_boundary_closes_door():
