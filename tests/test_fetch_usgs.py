@@ -99,10 +99,16 @@ def test_download_preserves_raw_pages_and_records_provenance(tmp_path, monkeypat
     assert "api_key" not in json.dumps(saved)
 
 
-@pytest.mark.parametrize("series_id", [None, "", "   "])
-def test_download_rejects_missing_or_blank_time_series_id(series_id, tmp_path, monkeypatch):
+@pytest.mark.parametrize(
+    "series_id,omit_key",
+    [(None, False), ("", False), ("   ", False), (123, False), (None, True)],
+)
+def test_download_rejects_invalid_time_series_id(series_id, omit_key, tmp_path, monkeypatch):
     feature = _feature()
-    feature["properties"]["time_series_id"] = series_id
+    if omit_key:
+        feature["properties"].pop("time_series_id")
+    else:
+        feature["properties"]["time_series_id"] = series_id
     monkeypatch.setattr(fetch_usgs, "_fetch", lambda _url: _page([feature]))
 
     with pytest.raises(ValueError, match="non-empty time_series_id"):
