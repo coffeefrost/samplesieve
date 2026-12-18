@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable, Sequence
+from fractions import Fraction
 
 MAX_POINTS = 100_000
 
@@ -214,30 +215,47 @@ def max_abs_error(
     if len(anchors) < 2:
         raise ValueError("multi-point input requires at least two archived points")
 
-    max_error = 0.0
+    # Use exact rationals for the verifier: timestamps and values are first
+    # interpreted as their exact input integers / binary64 values. This avoids
+    # false nonzero error for exactly collinear values at zero tolerance and
+    # prevents the checker from understating an error through float rounding.
+    max_error = Fraction(0, 1)
     anchor_index = 0
     for time, actual in samples:
         while anchor_index + 1 < len(anchors) and time > anchors[anchor_index + 1][0]:
             anchor_index += 1
         if anchor_index + 1 >= len(anchors):
-            estimate = anchors[-1][1]
+            estimate = Fraction.from_float(anchors[-1][1])
         else:
             left = anchors[anchor_index]
             right = anchors[anchor_index + 1]
             if time == left[0]:
-                estimate = left[1]
+                estimate = Fraction.from_float(left[1])
             elif time == right[0]:
-                estimate = right[1]
+                estimate = Fraction.from_float(right[1])
             else:
-                elapsed = _delta(time, left[0])
-                span = _delta(right[0], left[0])
-                fraction = elapsed / span
-                estimate = math.fsum((
-                    left[1] * (1.0 - fraction),
-                    right[1] * fraction,
-                ))
-        error = abs(actual - estimate)
-        if not math.isfinite(error):
-            raise ValueError("reconstruction error is outside the supported range")
-        max_error = max(max_error, error)
-    return max_error
+                time_fraction = (
+                    (Fraction(time) - Fraction(left[0]))
+                    / (Fraction(right[0]) - Fraction(left[0]))
+                )
+                estimate = (
+                    Fraction.from_float(left[1]) * (1 - time_fraction)
+                    + Fraction.from_float(right[1]) * time_fraction
+                )
+        error = abs(Fraction.from_float(actual) - estimate)
+        if error > max_error:
+            max_error = error
+
+    if max_error == 0:
+        return 0.0
+    try:
+        rounded = float(max_error)
+    except OverflowError:
+        return math.inf
+    if not math.isfinite(rounded):
+        return math.inf
+    # Round the reported float upward so a value just above the limit cannot
+    # be rounded down and appear to satisfy a strict error bound.
+    if Fraction.from_float(rounded) < max_error:
+        rounded = math.nextafter(rounded, math.inf)
+    return rounded
