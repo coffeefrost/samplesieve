@@ -46,7 +46,19 @@ def sha256(path: Path) -> str:
 
 def load_series(csv_path: Path, manifest_path: Path):
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    rows = list(csv.DictReader(csv_path.open(encoding="utf-8", newline="")))
+    required_columns = {
+        "time", "value", "unit_of_measure", "monitoring_location_id",
+        "parameter_code", "time_series_id", "approval_status", "qualifier",
+    }
+    with csv_path.open(encoding="utf-8", newline="") as csv_handle:
+        reader = csv.DictReader(csv_handle)
+        if (
+            not reader.fieldnames
+            or len(reader.fieldnames) != len(set(reader.fieldnames))
+            or not required_columns.issubset(reader.fieldnames)
+        ):
+            raise ValueError("USGS CSV is missing required or has duplicate columns")
+        rows = list(reader)
     if not rows:
         raise ValueError("USGS CSV contains no observations")
     expected = manifest["observation_count"]
@@ -59,33 +71,77 @@ def load_series(csv_path: Path, manifest_path: Path):
     for row in rows:
         if row["monitoring_location_id"] != expected_site or row["parameter_code"] != expected_parameter:
             raise ValueError("CSV station/parameter identity does not match the manifest")
-    for page in manifest["pages"]:
-        raw_path = manifest_path.parent / page["file"]
-        if not raw_path.is_file() or sha256(raw_path) != page["sha256"]:
-            raise ValueError(f"raw USGS page checksum mismatch: {page['file']}")
-        if raw_path.stat().st_size != page["bytes"]:
-            raise ValueError(f"raw USGS page byte count mismatch: {page['file']}")
-    times = [row["time"] for row in rows]
-    if times != sorted(times) or len(set(times)) != len(times):
-        raise ValueError("timestamps must be unique and ordered")
+
+    # SampleSieve v1 encodes one numeric sequence, not multiple interleaved
+    # USGS time series. Refuse to merge series even when their timestamps do
+    # not collide; doing so would create false neighbors in the sample index.
+    series_ids = {row["time_series_id"] for row in rows}
     if (
-        times[0] != manifest["timestamp_coverage_utc"]["first"]
-        or times[-1] != manifest["timestamp_coverage_utc"]["last"]
+        len(series_ids) != 1
+        or not isinstance(next(iter(series_ids)), str)
+        or not next(iter(series_ids)).strip()
     ):
-        raise ValueError("CSV timestamp coverage does not match the manifest")
-    intervals = []
-    from datetime import datetime
-    parsed = [datetime.fromisoformat(value.replace("Z", "+00:00")) for value in times]
-    for left, right in zip(parsed, parsed[1:]):
-        intervals.append((right - left).total_seconds())
-    values = [float(row["value"]) for row in rows]
+        raise ValueError("benchmark requires exactly one non-empty USGS time series")
+
+    pages = manifest.get("pages")
+    if not isinstance(pages, list) or not pages:
+        raise ValueError("manifest must contain at least one raw USGS page")
+    source_root = manifest_path.parent.resolve()
+    for page in pages:
+        if not isinstance(page, dict) or not isinstance(page.get("file"), str):
+            raise ValueError("manifest contains a malformed raw page entry")
+        raw_path = (source_root / page["file"]).resolve()
+        if raw_path == source_root or not raw_path.is_relative_to(source_root):
+            raise ValueError("raw USGS page path must remain inside the dataset directory")
+        if not raw_path.is_file() or sha256(raw_path) != page.get("sha256"):
+            raise ValueError(f"raw USGS page checksum mismatch: {page['file']}")
+        if raw_path.stat().st_size != page.get("bytes"):
+            raise ValueError(f"raw USGS page byte count mismatch: {page['file']}")
+
+    times = [row["time"] for row in rows]
+    from datetime import datetime, timezone
+    try:
+        parsed = [
+            datetime.fromisoformat(value.replace("Z", "+00:00"))
+            for value in times
+        ]
+        if any(value.tzinfo is None for value in parsed):
+            raise ValueError("USGS timestamps must include a timezone")
+        parsed = [value.astimezone(timezone.utc) for value in parsed]
+        coverage = manifest["timestamp_coverage_utc"]
+        expected_first = datetime.fromisoformat(
+            coverage["first"].replace("Z", "+00:00")
+        ).astimezone(timezone.utc)
+        expected_last = datetime.fromisoformat(
+            coverage["last"].replace("Z", "+00:00")
+        ).astimezone(timezone.utc)
+    except (AttributeError, KeyError, TypeError) as exc:
+        raise ValueError("manifest or CSV timestamp coverage is malformed") from exc
+    except ValueError as exc:
+        raise ValueError("manifest or CSV contains an invalid timestamp") from exc
+    if (
+        parsed != sorted(parsed)
+        or len(set(parsed)) != len(parsed)
+        or parsed[0] != expected_first
+        or parsed[-1] != expected_last
+    ):
+        raise ValueError("timestamps must be unique, ordered, and match manifest coverage")
+    intervals = [
+        (right - left).total_seconds()
+        for left, right in zip(parsed, parsed[1:])
+    ]
+
+    try:
+        values = [float(row["value"]) for row in rows]
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("USGS values must be finite numbers") from exc
     if any(not math.isfinite(value) for value in values):
         raise ValueError("USGS values must be finite")
     if any(row["approval_status"] != "Approved" for row in rows):
         raise ValueError("unexpected non-approved observation in benchmark input")
     units = {row["unit_of_measure"] for row in rows}
-    if len(units) != 1:
-        raise ValueError("benchmark requires one consistent unit")
+    if len(units) != 1 or not isinstance(next(iter(units)), str) or not next(iter(units)).strip():
+        raise ValueError("benchmark requires one non-empty consistent unit")
     return manifest, values, times, intervals, next(iter(units))
 
 
