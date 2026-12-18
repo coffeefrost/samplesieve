@@ -481,3 +481,21 @@ def test_verify_rejects_textual_original_samples():
     stream = encode([1.0, 2.0], [], 0.0)
     with pytest.raises(ValueError, match="original values must all be finite numbers"):
         verify(stream, ["1.0", 2.0])
+
+def test_binary_round_trip_keeps_mask_identity_when_in_memory_order_differs():
+    from dataclasses import replace
+    from semtrace import from_bytes, to_bytes
+
+    values = [0.0, 2.0, 4.0, 1.0]
+    predicates = [
+        Predicate("positive", "gt", 0.0),
+        Predicate("high", "ge", 3.0),
+    ]
+    stream = encode(values, predicates, tolerance=10.0)
+    reordered = replace(stream, masks=tuple(reversed(stream.masks)))
+
+    restored = from_bytes(to_bytes(reordered))
+
+    assert query_mask(restored, "positive") == tuple(x > 0.0 for x in values)
+    assert query_mask(restored, "high") == tuple(x >= 3.0 for x in values)
+    assert verify(restored, values)["passed"]

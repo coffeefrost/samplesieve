@@ -341,7 +341,8 @@ def to_bytes(stream: EncodedStream) -> bytes:
     ).encode("utf-8")
     if len(metadata) > _MAX_METADATA_BYTES:
         raise ValueError(f"predicate metadata exceeds maximum {_MAX_METADATA_BYTES} bytes")
-    packed = b"".join(_pack_mask(mask) for _, mask in stream.masks)
+    masks_by_name = {name: mask for name, mask in stream.masks}
+    packed = b"".join(_pack_mask(masks_by_name[predicate.name]) for predicate in stream.predicates)
     header = _HEADER.pack(_MAGIC, stream.length, len(stream.anchors), stream.max_error_bound, len(metadata), len(packed))
     anchors = b"".join(_ANCHOR.pack(i, value) for i, value in stream.anchors)
     body = header + anchors + metadata + packed
