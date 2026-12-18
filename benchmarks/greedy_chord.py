@@ -1,4 +1,4 @@
-"""Independent cubic-worst-case greedy-chord reference baseline.
+"""Independent quadratic-worst-case greedy-chord reference baseline.
 
 This is deliberately NOT called Swinging Door: it tests each candidate chord
 against every sample in the proposed segment and therefore provides a simple,
@@ -11,7 +11,9 @@ import math
 from collections.abc import Iterable
 
 _MAX_SAMPLES = 512
-_MAX_COMPARISONS = 50_000_000
+# A single maximally extended segment inspects 1 + 2 + ... + 510 interior
+# samples; splitting the trace cannot increase this triangular upper bound.
+_MAX_COMPARISONS = (_MAX_SAMPLES - 1) * (_MAX_SAMPLES - 2) // 2
 
 
 def _finite_float(value: object, name: str) -> float:
