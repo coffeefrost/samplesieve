@@ -1,19 +1,24 @@
 # Swinging Door Trending: source-grounded variant specification
 
 **Status:** research specification; no production implementation or strict historical-equivalence claim is approved.  
-**Purpose:** identify the published variant precisely and define the mathematics and tests required before implementing a benchmark baseline.
+**Purpose:** distinguish the primary-source algorithm from later endpoint variants and define the numerical and streaming contract before adding a benchmark implementation.
 
-## Source identification
+## Source reconciliation and naming
 
-The earliest detailed primary technical source located in this review is Edgar H. Bristol's U.S. Patent 4,669,097, *Data Compression for Display and Storage*. It was filed on 1985-10-21 and published on 1987-05-26. The patent describes the "Swinging Door Method", including the offset pivots, progressive upper/lower boundary slopes, crossing condition, endpoint construction, and reset procedure.
+The earliest detailed primary technical source located is Edgar H. Bristol's U.S. Patent 4,669,097, *Data Compression for Display and Storage*, filed 1985-10-21 and published 1987-05-26. It describes the Swinging Door Method: offset pivots, monotone upper/lower slope limits, a segment-end condition when the doors can no longer converge without crossing, construction of an endpoint, and reset around that endpoint.
 
-Bristol's later conference paper, *Swinging Door Trending: Adaptive Trend Recording?*, appeared in the 1990 ISA National Conference Proceedings. It is frequently cited by later SDT literature, but the 1990 paper itself has not yet been directly examined in this repository review. The 1987 patent is therefore a primary source for the variant below, not proof that every later product or paper implements identical behavior.
+Bristol's later conference paper, *Swinging Door Trending: Adaptive Trend Recording?*, appeared in the 1990 ISA National Conference Proceedings, pp. 749–753 (some catalogs cite pp. 749–754). Its bibliographic record is available, but the original paper at the cited author URL could not be retrieved during this review. Therefore the 1987 patent is the primary source used here; the 1990 paper is not yet independently cross-checked.
 
-**Chosen reference variant for future work:** **bristol-1987-preferred-synthetic-centreline**.
+Two useful later technical descriptions are available:
 
-This name identifies the patent's preferred endpoint calculation. A later 2019 paper by Arias Correa et al. reproduces a fixed-deviation SDT algorithm with the same broad pivot/slope/crossover construction and explicit (CD/2) endpoint formulas. That paper is a secondary technical description—not proof that every later SDT implementation is identical to Bristol's 1987 patent or 1990 ISA paper. Do not shorten the variant name to "canonical SDT" or assert compatibility with the 1990 paper, OSIsoft PI, AVEVA, or another historian.
+- Mah, Tamhane, Tung, and Patel (1995), *Process Trending with Piecewise Linear Smoothing*, describes the SDT attributed to Bristol (1990). It says the doors open monotonically until they reach the parallel condition. It also distinguishes an unshifted/shared-endpoint mode from a separate next-interval start offset by half the maximum allowed error. This is a secondary description, not a complete source-code specification of Bristol's 1990 implementation.
+- Arias Correa et al. (2019), *Swinging Door Trending Compression Algorithm for IoT Environments*, reproduces a fixed-deviation SDT pseudocode with upper/lower slope limits, explicit synthetic crossover formulas, and a new-window transition that retains the triggering input point. It cites both Bristol's 1990 paper and the 1987 patent.
 
-## Geometry and state
+**Chosen reference variant for future work:** **bristol-1987-preferred-crossover-half-E**.
+
+This name denotes the patent's preferred synthetic crossover endpoint, with the value shifted half the error amount toward the interior of the corridor. It deliberately avoids the potentially misleading word "centreline": the formula is specified exactly, and the geometric error proof remains an open requirement. Do not shorten the variant name to "canonical SDT" or assert compatibility with the 1990 ISA paper, OSIsoft PI, AVEVA, or another historian.
+
+## Fixed-deviation geometry and state
 
 Input points are ordered pairs:
 
@@ -45,7 +50,7 @@ S_U^{max}=\max_{j\le i}s_U(j),
 S_L^{min}=\min_{j\le i}s_L(j).
 \]
 
-The upper door only opens in the increasing-slope direction; the lower door only opens in the decreasing-slope direction. The patent's segment-end condition is reached when either current boundary crosses the opposite retained extreme:
+The upper door only opens in the increasing-slope direction; the lower door only opens in the decreasing-slope direction. The patent's out-of-bounds condition is:
 
 \[
 s_U(i)>S_L^{min}
@@ -53,68 +58,91 @@ s_U(i)>S_L^{min}
 s_L(i)<S_U^{max}.
 \]
 
-The inequalities above reproduce the patent's stated strict comparisons. Equality/near-equality behavior, floating-point comparison policy, and numerical tolerances must still be explicitly selected and tested; do not silently change strict comparisons to non-strict comparisons.
+These are strict comparisons in the patent claims. Later descriptions sometimes phrase closure as reaching the parallel condition. Do not silently change the comparison to >, ≥, or an epsilon-adjusted comparison without fixing and documenting the chosen reference semantics. Exact-equality vectors must be in the test suite.
 
-If no crossing occurs, retain the new point as the last in-bounds input point and continue.
+If no crossing occurs, retain the current point as the last in-bounds point and continue.
 
-If a crossing occurs, let (H) be the current out-of-bounds input point and (G) the immediately preceding input point. Emit the synthetic endpoint for the old corridor, then start the new corridor from that synthetic endpoint. **Do not drop or duplicate (H):** the 2019 Algorithm 1's NEW_WINDOW initializes the new upper/lower slopes from the still-current (H) and the new pivots; on the next input call, (H) becomes the prior point (p) and the next observation becomes (d). The paper's prose describes this as using the current point again at step 3. An implementation should preserve this exact state transition, rather than blindly appending (H) twice or forgetting it.
+If a crossing occurs, let \(G\) be the last in-bounds point and \(H\) the current out-of-bounds point. The endpoint and next-window policies below are separate variants. The input \(H\) must neither be dropped nor submitted twice to the public API: in the 2019 pseudocode, NEW_WINDOW initializes the new window's slopes using the still-current \(H\) after moving the corridor start to the newly emitted endpoint. The next API call then advances from \(H\) to the next observation.
 
-## Endpoint policy: two distinct variants
+## Endpoint policies: do not conflate these variants
 
-The patent does not require every implementation to emit an original sample as the segment endpoint. Its claims describe more than one endpoint policy. They must be benchmarked and named separately.
+The sources describe several endpoint/continuation choices. They do not have interchangeable reconstruction, continuity, or compression behavior.
 
-### Preferred synthetic-centreline endpoint
+### A. Patent preferred synthetic crossover endpoint
 
-For the preferred variant selected here:
+This is the chosen bristol-1987-preferred-crossover-half-E variant.
 
-1. Let \(G\) be the last in-bounds point and \(H\) the first out-of-bounds point.
-2. Identify which door was crossed.
-3. Construct a boundary through the pivot of the crossed door, parallel to the opposing, unviolated door.
-4. Intersect the segment \(GH\) with this constructed boundary to obtain the crossing point \(O=(t_O,y_O)\).
-5. Place the synthetic corridor endpoint at \(t_O\), and offset its value \(E/2\) away from the violated boundary and toward the corridor centreline. For an upper-boundary crossing this is the downward offset; for a lower-boundary crossing it is the upward offset.
-6. Emit the corridor's first point and this synthetic endpoint. Use the synthetic endpoint as the next corridor's first point, reset the retained extreme slopes, create new pivots at value offsets \(+E\) and \(-E\), and process \(H\) again in the new corridor.
+1. Identify the crossed door.
+2. Construct a boundary through the pivot of the crossed door, parallel to the opposing, unviolated door.
+3. Intersect the segment \(GH\) with that constructed boundary to obtain \(O=(t_O,y_O)\).
+4. Set the synthetic endpoint's time to \(t_O\). Shift its value half the fixed error amount from the crossed boundary toward the corridor interior.
+5. Emit the old corridor start and the synthetic endpoint. Use the synthetic endpoint as the next corridor start, reset the extreme slopes, create new pivots at +E and -E, and seed the new window using \(H\).
 
-The output timestamp and value may therefore be fractional and need not coincide with any original observation. The reconstructed output must retain sufficient precision to preserve the declared error property.
+For an upper-boundary crossing, the patent/2019 formula is:
 
-The 2019 Algorithm 1 gives the explicit upper-crossing construction
 \[
-s_o=\frac{y_H-y_G}{t_H-t_G},\qquad
-t_O=\frac{u_y-y_G+s_o t_G-s_{L,\min}u_x}{s_o-s_{L,\min}},
+s_o=\frac{y_H-y_G}{t_H-t_G},
+\qquad
+t_O=\frac{u_y-y_G+s_o t_G-S_L^{min}u_x}{s_o-S_L^{min}},
 \]
+
 \[
-c=\left(t_O,\ u_y+s_{L,\min}(t_O-u_x)-CD/2\right).
+c=\left(t_O,\ u_y+S_L^{min}(t_O-u_x)-\frac{E}{2}\right).
 \]
-For a lower crossing, it gives
+
+For a lower-boundary crossing:
+
 \[
-t_O=\frac{l_y-y_G+s_o t_G-s_{U,\max}l_x}{s_o-s_{U,\max}},
+t_O=\frac{l_y-y_G+s_o t_G-S_U^{max}l_x}{s_o-S_U^{max}},
 \]
+
 \[
-c=\left(t_O,\ l_y+s_{U,\max}(t_O-l_x)+CD/2\right).
+c=\left(t_O,\ l_y+S_U^{max}(t_O-l_x)+\frac{E}{2}\right).
 \]
-Here \(u\) and \(l\) are the upper and lower pivots. These are the paper's equations transcribed into \(t/y\) notation; verify them against rational-geometry test vectors before accepting an implementation.
 
-### Previous-inbounds-sample endpoint
+Here \(u\) and \(l\) are the upper and lower pivots. These equations are transcribed from Bristol's preferred construction and the later 2019 pseudocode into \(t/y\) notation. They require independent rational-geometry test vectors, especially where \(s_o\) approaches the constructed-boundary slope. Their presence in a paper is not itself a proof that a particular floating-point implementation maintains a pointwise bound.
 
-The patent separately allows the previous in-bounds input sample to be chosen as the endpoint. This is a different, original-sample-anchor variant. It avoids synthetic points but does not have the same endpoint geometry or potentially the same compression behavior.
+The endpoint time/value may be fractional and need not coincide with any original observation.
 
-Do not use this policy in a benchmark labelled **bristol-1987-preferred-synthetic-centreline**. Give it its own name and tests if implemented.
+### B. Last-in-bounds shared endpoint
 
-## State-machine details and reference-paper metrics
+The 1987 patent also describes using \(G\), the last in-bounds original observation, as the corridor endpoint. It is then used as the next corridor's starting point. This avoids synthetic intersection calculation and preserves an original sample, but the patent notes that the trend direction can vary from the parallel-door direction.
 
-Arias Correa et al. (2019), Algorithm 1, makes the state transition concrete. It initializes the first point as both \(c\) and \(d\), initializes the extreme slopes to \(-\infty\) and \(+\infty\), and broadcasts the first corridor point. On a crossing, it broadcasts the synthetic \(c\), invokes NEW_WINDOW, resets the pivots at \(c\pm CD\), and initializes the two extreme slopes from the still-current \(d\). This is consistent with the patent's instruction to create new doors from the new corridor endpoint to the out-of-bounds point. The 2019 prose says the current point is used again in step 3; the pseudocode's state makes clear that it remains the prior point for the next observation, not a second independent copy of the same sample. The implementation must preserve that sequence.
+This is a separate original-sample-anchor variant. It is not the preferred synthetic crossover variant.
 
-That paper's performance metrics must not be confused with strict error guarantees or storage measurements:
+### C. Crossing point or intermediate endpoint
 
-- Its \(CE=\sum_i |T_i-T'_i|/\sum_i |T_i|\) is a normalized aggregate absolute reconstruction error. It is not a maximum absolute error bound.
-- Its \(CR=1-\text{CompressedSamples}/\text{UncompressedSamples}\) measures sample-count reduction. It is not encoded bytes, storage cost, network bytes, or end-to-end compression ratio.
-- Its combined \(CC\) is a harmonic-mean score built from \(CE\) and \(CR\). It is a paper-specific score, not a substitute for separately reporting maximum absolute error, mean/normalized error, sample reduction, and actual serialized byte counts.
-- The paper reports \(O(1)\) algorithmic complexity and a 162-microsecond worst-case implementation time on a 160 MHz WeMos D1 device. Treat these as the authors' reported results for their implementation and hardware, not a transferable performance guarantee. Rebenchmark our implementation on specified hardware.
+The patent discusses the crossing point itself as a possible transition point and also mentions intermediate points between the crossing point and the inward-shifted preferred point. It suggests that intermediate choices can produce longer trends at the same nominal error amount. These are further endpoint variants; do not silently fold them into variant A.
 
-The paper's SSDT self-configuration stage is a separate adaptive-\(CD\) proposal. Keep it out of this fixed-\(CD\) baseline.
+### D. Half-error-offset next-interval start in the 1995 review
+
+Mah et al. (1995), in its summary of SDT, describes the final in-interval point \(d\) as the point just before the doors become parallel. It says the next interval may start at \(d\) to avoid a vertical discontinuity, or the next interval's initial point may be offset from \(d\) by half the maximum allowed error.
+
+This is not the same description as the patent's crossover-intersection formula. The review does not fully specify the sign/direction, exact construction, or tie-breaking of that offset. Treat it as a separately named historical variant requiring consultation of Bristol's 1990 paper before implementation.
+
+## What the 2019 paper's metrics do—and do not—mean
+
+Arias Correa et al. (2019) defines:
+
+\[
+CE=\frac{\sum_i |T_i-T'_i|}{\sum_i |T_i|}
+\]
+
+and
+
+\[
+CR=1-\frac{\text{CompressedSamples}}{\text{UncompressedSamples}}.
+\]
+
+- \(CE\) is a normalized aggregate absolute reconstruction error. It is not a maximum absolute error bound. It is also undefined when the denominator is zero unless an explicit convention is added.
+- \(CR\) is a reduction in sample count. It is not a byte compression ratio, storage-cost reduction, network-byte reduction, or end-to-end compression result.
+- The paper's \(CC\) metric is the harmonic mean of \(CR\) and \(1-CE\). It is a paper-specific summary score, not a substitute for reporting maximum absolute error, aggregate error, sample reduction, and encoded bytes separately.
+- The paper reports 192,610 temperature/humidity observations per each of two laboratory IoT devices at five-second collection intervals, and a 162-microsecond worst-case runtime on a 160 MHz WeMos D1 implementation. These are the authors' reported experiment details, not transferable performance claims for this codebase.
+- The 2019 article's SSDT self-configuration stage chooses/adjusts the deviation \(CD\) using separate MEAN, EMA, ZMEAN, and RANGE approaches. Those adaptive-CD mechanisms are not part of the fixed-E baseline and must remain a separate experiment.
 
 ## Scope and exclusions for a fair baseline
 
-The fixed-\(E\) corridor method is the comparison target. The patent also describes extensions such as variable error to regulate compression rate, pattern/step recognition, and other output modes. Those are not part of this baseline.
+The comparison target is fixed-E geometry with one endpoint policy selected in advance. The patent also describes extensions such as variable error to regulate compression rate, pattern/step recognition, and other output modes. They are not part of this baseline.
 
 Keep these features disabled or report them as separate variants:
 
@@ -126,7 +154,7 @@ Keep these features disabled or report them as separate variants:
 - preservation or separate encoding of extrema;
 - post-processing or re-compression.
 
-An implementation must define end-of-stream flush behavior explicitly. The patent's corridor mechanics do not by themselves settle every software API detail, including whether the final pending observation is emitted verbatim, represented by a synthetic endpoint, or returned through a flush result.
+An implementation must define end-of-stream flush behavior explicitly. The cited descriptions do not fully settle the API behavior for the final pending observation, including whether it is emitted verbatim, represented by a synthetic endpoint, or returned through a flush result.
 
 ## Numerical and API contract required before implementation
 
@@ -134,7 +162,7 @@ An implementation must define end-of-stream flush behavior explicitly. The paten
 - **Values and tolerance:** finite numeric values; reject booleans, text, NaN, infinity, and overflow; \(E\ge0\).
 - **Units:** timestamp scale and value/tolerance units must be declared by the caller; no hidden unit conversion.
 - **Endpoint precision:** define representation for synthetic timestamps and values, serialization width, and deterministic rounding.
-- **Error guarantee:** after reconstructing the emitted piecewise-linear output, compute the maximum absolute error at every original input timestamp. The candidate contract is \(|y_i-\hat y(t_i)|\le E\); it must be proven for the chosen endpoint/reset policy and tested, not inferred merely from a valid slope envelope.
+- **Error guarantee:** after reconstructing the emitted piecewise-linear output, compute maximum absolute error at every original input timestamp. The candidate contract is \(|y_i-\hat y(t_i)|\le E\); prove it for the selected endpoint/reset policy and test it, rather than infer it merely from a valid slope envelope.
 - **Streaming state:** identify all per-channel retained values, slope extrema, last in-bounds point, pending out-of-bounds point, and flush state. State and buffer bounds must be explicit.
 - **Numerical failure:** specify behavior for zero tolerance, equal/near-parallel lines, division by very small time deltas, extreme value magnitudes, and output-coordinate overflow.
 - **No hidden heuristics:** every optional behavior is an explicit configuration and benchmark dimension.
@@ -144,27 +172,28 @@ An implementation must define end-of-stream flush behavior explicitly. The paten
 1. Hand-derived geometry vectors: constant, exact linear, monotone ramp, positive and negative steps, isolated positive/negative spikes, alternating extrema, and upper/lower door crossings.
 2. Exact crossing vectors: out-of-bounds point just beyond each boundary, crossing exactly at the boundary, equality of upper/lower slope limits, and a crossing where the intersection time is fractional.
 3. Irregular timestamps, large epoch-like timestamps with small exact deltas, and large timestamp gaps.
-4. Verify after full reconstruction that every original point satisfies the stated maximum absolute error; test the final flush separately.
-5. Deterministic randomized/property tests, with a slow rational-arithmetic oracle for small fixtures to check the optimized slope/intersection calculations.
-6. Metamorphic tests: translate all timestamps, translate all values, and scale values and \(E\) by the same positive factor. A negative value scale must swap upper/lower door roles and be tested separately.
+4. Verify after full reconstruction that every original point satisfies the stated maximum absolute error; test final flush separately.
+5. Deterministic randomized/property tests, with a slow rational-arithmetic oracle for small fixtures to check optimized slope/intersection calculations.
+6. Metamorphic tests: translate all timestamps, translate all values, and scale values and E by the same positive factor. A negative value scale must swap upper/lower door roles and be tested separately.
 7. Adversarial numeric tests: zero/subnormal tolerance, large opposite-sign values, near-parallel boundaries, cancellation, float overflow, timestamp subtraction precision, and synthetic endpoint rounding.
-8. State-machine tests: out-of-bounds point is reused by the next corridor; each input is consumed exactly once; flush is idempotent and emits pending data exactly once.
-9. Compare output count, max error, CPU, memory, and complete serialized bytes against SampleSieve, the separate greedy-chord reference, and lossless baselines. Include timestamps, units, framing, and metadata consistently.
+8. State-machine tests: the out-of-bounds point seeds the next window exactly once; each input is consumed once; flush is idempotent and emits pending data exactly once.
+9. Compare output count, maximum error, aggregate error, CPU, memory, and complete serialized bytes against SampleSieve, the separate greedy-chord reference, and lossless baselines. Include timestamps, units, framing, and metadata consistently.
 
 ## Research sources
 
-- E. H. Bristol, [U.S. Patent 4,669,097, *Data Compression for Display and Storage*](https://patents.google.com/patent/US4669097A/en), filed 1985-10-21, published 1987-05-26. Relevant material: description of the preferred corridor/slope process; claims 1 and 12 (boundary and segment-end logic); claims 4–9 and 15–19 (alternative endpoint representations and intersection construction); claims 20–24 (separate adaptive-rate and pattern extensions).
-- E. H. Bristol, [*Swinging Door Trending: Adaptive Trend Recording?*](https://cir.nii.ac.jp/crid/1574231875546173824), ISA National Conference Proceedings (1990). Bibliographic record and cited page range vary across secondary sources; the conference paper itself remains to be directly consulted before claiming strict equivalence.
-- J. Bott, [*Swinging Door Trending* (2025)](https://bott-j.github.io/2025/01/27/swinging-door-trending-part-1.html), a modern explanatory implementation and discussion of a synthetic endpoint and filter behavior.
-- J. D. Arias Correa, A. S. R. Pinto, C. Montez, and E. Leão, [*Swinging Door Trending Compression Algorithm for IoT Environments* (2019), DOI 10.5753/sbesc_estendido.2019.8650](https://doi.org/10.5753/sbesc_estendido.2019.8650), especially Section II.B, Algorithm 1, and the performance-metric definitions on pp. 143–144. [Accessible paper PDF](https://pdfs.semanticscholar.org/fe00/bc1bbea2147c338898a8fa6c31a84afce467.pdf). The paper explicitly gives the synthetic endpoint equations and state transition; it separately proposes SSDT adaptive-CD training.
+- E. H. Bristol, [U.S. Patent 4,669,097, *Data Compression for Display and Storage*](https://patents.google.com/patent/US4669097A/en), filed 1985-10-21, published 1987-05-26. Relevant material: preferred corridor/slope process; claims 1 and 12 (boundary and segment-end logic); claims 4–9 and 15–19 (endpoint representations and intersection construction); claims 20–24 (separate adaptive-rate and pattern extensions).
+- E. H. Bristol, [*Swinging Door Trending: Adaptive Trend Recording?*](https://cir.nii.ac.jp/crid/1574231875546173824), ISA National Conference Proceedings (1990), pp. 749–753 in multiple bibliographic references. The bibliographic record is available; the original proceedings paper has not yet been retrieved directly.
+- R. S. H. Mah, A. C. Tamhane, S. H. Tung, and A. N. Patel, [*Process Trending with Piecewise Linear Smoothing*](https://doi.org/10.1016/0098-1354(94)E0042-L), *Computers & Chemical Engineering*, 19(2), 1995. Its "Swinging Door algorithm (Bristol, 1990)" section summarizes the parallel-door condition and distinguishes shared-endpoint and half-error-offset next-interval modes; it is a secondary review, not a substitute for the original paper.
+- J. D. Arias Correa, A. S. R. Pinto, C. Montez, and E. Leão, [*Swinging Door Trending Compression Algorithm for IoT Environments*](https://doi.org/10.5753/sbesc_estendido.2019.8650), 2019, especially Section II.B, Algorithm 1, and the performance-metric definitions. [Accessible paper PDF](https://pdfs.semanticscholar.org/fe00/bc1bbea2147c338898a8fa6c31a84afce467.pdf). The paper gives explicit synthetic endpoint equations and state transition, then separately proposes SSDT adaptive-CD tuning.
+- J. Bott, [*Swinging Door Trending* (2025)](https://bott-j.github.io/2025/01/27/swinging-door-trending-part-1.html), a modern explanatory implementation and discussion of a synthetic endpoint and filtering behavior.
 
 ## Decision gate
 
 Do not implement this as a production codec or claim canonical/historian compatibility until:
 
-- the 1987 preferred variant and the later 1990 conference paper have been cross-checked;
-- all strict comparison and endpoint choices are fixed in tests;
-- a complete reconstruction/error proof is established for the chosen synthetic endpoint and reset policy;
+- Bristol's 1990 ISA conference paper is obtained and cross-checked against the 1987 patent and the 1995 review;
+- the selected endpoint and next-window policy are fixed in tests;
+- a complete reconstruction/error proof is established for the chosen endpoint/reset policy;
 - the rational oracle and optimized implementation agree on exhaustive small cases;
 - randomized, metamorphic, numerical-adversarial, streaming, and flush tests pass; and
 - comparisons include equivalent timestamp, metadata, and serialization costs.
