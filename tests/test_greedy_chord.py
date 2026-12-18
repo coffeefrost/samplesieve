@@ -52,8 +52,8 @@ def test_randomized_signals_obey_bound():
         ([1.0], float("inf")),
         ([1.0], -0.1),
         ([1.0], True),
-        ([10**10000], 0.1),
-        ([1.0], 10**10000),
+        ([10**309], 0.1),
+        ([1.0], 10**309),
     ],
 )
 def test_rejects_invalid_inputs_and_overflow(values, tolerance):
@@ -80,7 +80,7 @@ def test_decoder_rejects_missing_or_reversed_endpoints():
     [
         (2, (None, (1, 1.0))),
         (2, (("bad", 0.0), (1, 1.0))),
-        (2, ((0, 0.0), (1, 10**10000))),
+        (2, ((0, 0.0), (1, 10**309))),
         (2, "not anchors"),
         (1, ((0, 0.0), (0, 1.0))),
         (3, ((0, 0.0),)),
@@ -100,9 +100,9 @@ def test_decoder_and_verifier_enforce_sample_cap():
 
 def test_verifier_rejects_non_finite_or_overflowing_anchor_values():
     with pytest.raises(ValueError, match="anchor values"):
-        decode_greedy_chord(2, ((0, 0.0), (1, 10**10000)))
+        decode_greedy_chord(2, ((0, 0.0), (1, 10**309)))
     with pytest.raises(ValueError, match="values"):
-        verify_greedy_chord([10**10000], ((0, 0.0),), 0.0)
+        verify_greedy_chord([10**309], ((0, 0.0),), 0.0)
 
 
 def test_reference_caps_samples_and_rejects_malformed_anchor_values():
