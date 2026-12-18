@@ -67,5 +67,5 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 - Run tests and inspect diffs for every code change; report exact failures rather than masking them.
 - Preserve compatibility unless a documented migration decision is made.
 - The user has authorized routine repository engineering and merging PRs when the exact reviewed head passes all required checks. Do not publish package releases, deploy, or make external commitments without explicit approval.
-- Main branch protection is currently not enabled. Configure a GitHub ruleset manually to require pull requests, required status checks (`tests`, `CodeQL`, and `Workflow security`), resolved conversations, and no force pushes/deletion.
+- The repository rulesets API returned an empty list on 2026-12-18. The classic branch-protection endpoint was not accessible to this GitHub integration, so classic protection could not be independently verified. The repository owner should confirm or configure required checks (`tests`, `CodeQL`, and `Workflow security`), require pull requests and resolved conversations, and disallow force pushes/deletion.
 - Keep SampleSieve separate from the user's WPI-173 project.
