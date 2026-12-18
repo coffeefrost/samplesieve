@@ -1,6 +1,10 @@
 name: USGS real-data acquisition
 
 on:
+  # Temporary one-shot branch trigger: the connected GitHub interface does not expose workflow_dispatch.
+  push:
+    branches:
+      - automation/usgs-real-data-once
   workflow_dispatch:
     inputs:
       site:
@@ -37,10 +41,10 @@ jobs:
           python-version: '3.14'
       - name: Fetch bounded public telemetry sample
         env:
-          SITE: ${{ inputs.site }}
-          PARAMETER: ${{ inputs.parameter }}
-          START_DATE: ${{ inputs.start }}
-          END_DATE: ${{ inputs.end }}
+          SITE: ${{ inputs.site || 'USGS-01646500' }}
+          PARAMETER: ${{ inputs.parameter || '00060' }}
+          START_DATE: ${{ inputs.start || '2024-01-01' }}
+          END_DATE: ${{ inputs.end || '2024-01-07' }}
         run: |
           python benchmarks/fetch_usgs.py \
             --site "$SITE" \
