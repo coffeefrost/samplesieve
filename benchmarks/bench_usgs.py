@@ -1,0 +1,229 @@
+"""Benchmark SampleSieve against lossless codecs on a captured USGS series.
+
+The tolerance sweep is a sensitivity analysis, not a claim that any one
+hydrologic error budget is universally appropriate. Registered masks are exact
+for the explicitly declared discharge thresholds.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+import statistics
+import struct
+import time
+import zlib
+from pathlib import Path
+from importlib.metadata import version
+
+from gorillacompression import ValuesDecoder, ValuesEncoder
+from floatbungler import chimp, chimp128
+from semtrace import Predicate, decode_numeric, encode, query_mask, to_bytes, verify
+
+
+def timed(call, repeats: int, warmups: int = 2):
+    for _ in range(warmups):
+        call()
+    samples = []
+    result = None
+    for _ in range(repeats):
+        started = time.perf_counter()
+        result = call()
+        samples.append((time.perf_counter() - started) * 1000)
+    return result, statistics.median(samples)
+
+
+def sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def load_series(csv_path: Path, manifest_path: Path):
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    rows = list(csv.DictReader(csv_path.open(encoding="utf-8", newline="")))
+    if not rows:
+        raise ValueError("USGS CSV contains no observations")
+    expected = manifest["observation_count"]
+    if len(rows) != expected:
+        raise ValueError(f"CSV row count {len(rows)} does not match manifest {expected}")
+    if manifest["missing_value_count"] != 0:
+        raise ValueError("this benchmark requires an explicit missing-value policy")
+    times = [row["time"] for row in rows]
+    if times != sorted(times) or len(set(times)) != len(times):
+        raise ValueError("timestamps must be unique and ordered")
+    intervals = []
+    from datetime import datetime
+    parsed = [datetime.fromisoformat(value.replace("Z", "+00:00")) for value in times]
+    for left, right in zip(parsed, parsed[1:]):
+        intervals.append((right - left).total_seconds())
+    values = [float(row["value"]) for row in rows]
+    if any(not math.isfinite(value) for value in values):
+        raise ValueError("USGS values must be finite")
+    if any(row["approval_status"] != "Approved" for row in rows):
+        raise ValueError("unexpected non-approved observation in benchmark input")
+    units = {row["unit_of_measure"] for row in rows}
+    if len(units) != 1:
+        raise ValueError("benchmark requires one consistent unit")
+    return manifest, values, times, intervals, next(iter(units))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--manifest", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--json-output", type=Path, required=True)
+    parser.add_argument("--repeats", type=int, default=5)
+    args = parser.parse_args()
+    if args.repeats < 1:
+        parser.error("--repeats must be at least 1")
+
+    manifest, values, timestamps, intervals, unit = load_series(args.input, args.manifest)
+    raw = struct.pack(f">{len(values)}d", *values)
+    thresholds = (8000.0, 9000.0)
+    predicates = tuple(
+        Predicate(f"discharge_ge_{int(threshold)}", "ge", threshold)
+        for threshold in thresholds
+    )
+    predicate_masks = {
+        predicate.name: tuple(predicate.evaluate(value) for value in values)
+        for predicate in predicates
+    }
+    tolerances = (10.0, 25.0, 50.0, 100.0)
+
+    gorilla_payload, gorilla_encode_ms = timed(
+        lambda: ValuesEncoder.encode_all(values), args.repeats
+    )
+    gorilla_decoded, gorilla_decode_ms = timed(
+        lambda: ValuesDecoder.decode_all(gorilla_payload), args.repeats
+    )
+    if gorilla_decoded != values:
+        raise AssertionError("Gorilla exact round-trip failed")
+
+    chimp_payload, chimp_encode_ms = timed(lambda: chimp.encode(values), args.repeats)
+    chimp_decoded, chimp_decode_ms = timed(
+        lambda: chimp.decode(chimp_payload, len(values)), args.repeats
+    )
+    if chimp_decoded != values:
+        raise AssertionError("Chimp exact round-trip failed")
+
+    chimp128_payload, chimp128_encode_ms = timed(
+        lambda: chimp128.encode(values), args.repeats
+    )
+    chimp128_decoded, chimp128_decode_ms = timed(
+        lambda: chimp128.decode(chimp128_payload, len(values)), args.repeats
+    )
+    if chimp128_decoded != values:
+        raise AssertionError("Chimp128 exact round-trip failed")
+
+    rows = []
+    for tolerance in tolerances:
+        stream, encode_ms = timed(
+            lambda: encode(values, predicates, tolerance), args.repeats
+        )
+        blob = to_bytes(stream)
+        reconstructed, decode_ms = timed(lambda: decode_numeric(stream), args.repeats)
+        report = verify(stream, values)
+        masks_exact = all(
+            query_mask(stream, name) == expected
+            for name, expected in predicate_masks.items()
+        )
+        if not report["passed"] or not masks_exact:
+            raise AssertionError(f"SampleSieve correctness failure at tolerance {tolerance}")
+        max_error = max(
+            (abs(actual - approx) for actual, approx in zip(values, reconstructed)),
+            default=0.0,
+        )
+        if max_error > tolerance:
+            raise AssertionError("measured numeric error exceeds requested tolerance")
+
+        rows.append({
+            "tolerance": tolerance,
+            "anchors": len(stream.anchors),
+            "raw_float64_bytes": len(raw),
+            "zlib_raw_bytes": len(zlib.compress(raw)),
+            "gorilla_payload_bytes": len(gorilla_payload["encoded"]),
+            "gorilla_framed_estimate_bytes": len(gorilla_payload["encoded"]) + 9,
+            "chimp_payload_bytes": len(chimp_payload),
+            "chimp128_payload_bytes": len(chimp128_payload),
+            "samplesieve_container_bytes": len(blob),
+            "zlib_samplesieve_container_bytes": len(zlib.compress(blob)),
+            "samplesieve_encode_median_ms": encode_ms,
+            "samplesieve_decode_median_ms": decode_ms,
+            "numeric_max_absolute_error": max_error,
+            "registered_masks_exact": masks_exact,
+            "verification_passed": report["passed"],
+        })
+
+    comparison = {
+        "dataset": {
+            "source": "U.S. Geological Survey (USGS), Water Data APIs",
+            "source_url": manifest["source_url"],
+            "site": manifest["query"]["monitoring_location_id"],
+            "parameter_code": manifest["query"]["parameter_code"],
+            "unit": unit,
+            "datetime": manifest["query"]["datetime"],
+            "observations": len(values),
+            "first_timestamp": timestamps[0],
+            "last_timestamp": timestamps[-1],
+            "sampling_interval_seconds": {
+                "min": min(intervals) if intervals else None,
+                "median": statistics.median(intervals) if intervals else None,
+                "max": max(intervals) if intervals else None,
+            },
+            "value_min": min(values),
+            "value_max": max(values),
+            "value_mean": statistics.mean(values),
+            "value_median": statistics.median(values),
+            "distinct_values": len(set(values)),
+            "approval_status": manifest["approval_status_counts"],
+            "qualifiers": manifest["qualifier_counts"],
+            "raw_page_sha256": manifest["pages"][0]["sha256"],
+            "csv_sha256": sha256(args.input),
+            "manifest_csv_sha256_matches": sha256(args.input) == manifest["derived_csv"]["sha256"],
+        },
+        "protocol": {
+            "python_codec_versions": {
+                "gorillacompression": version("gorillacompression"),
+                "floatbungler": version("floatbungler"),
+            },
+            "warmups": 2,
+            "timed_repeats": args.repeats,
+            "lossless_codecs_exact_round_trip": True,
+            "registered_predicates": [
+                {"name": predicate.name, "op": predicate.op, "threshold": predicate.value}
+                for predicate in predicates
+            ],
+            "tolerance_sweep": list(tolerances),
+            "note": "SampleSieve is bounded-error with exact registered masks; Gorilla, Chimp and Chimp128 are tested as lossless codecs. Guarantees differ.",
+        },
+        "lossless_codec_timing_ms": {
+            "gorilla_encode_median": gorilla_encode_ms,
+            "gorilla_decode_median": gorilla_decode_ms,
+            "chimp_encode_median": chimp_encode_ms,
+            "chimp_decode_median": chimp_decode_ms,
+            "chimp128_encode_median": chimp128_encode_ms,
+            "chimp128_decode_median": chimp128_decode_ms,
+        },
+        "sample_sieve_tolerance_results": rows,
+    }
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    with args.output.open("w", encoding="utf-8", newline="") as handle:
+        writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    args.json_output.write_text(json.dumps(comparison, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "observations": len(values),
+        "csv_sha256": comparison["dataset"]["csv_sha256"],
+        "results": rows,
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
