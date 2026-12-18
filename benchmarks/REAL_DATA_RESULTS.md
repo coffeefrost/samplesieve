@@ -83,6 +83,66 @@ Milliseconds; medians from five trials on the listed GitHub-hosted runner.
 
 SampleSieve encoded more slowly than all three tested lossless libraries. Its decode was faster than Gorilla in this run but slower than Chimp and Chimp128. The input is small, timings are runner-dependent, and these measurements do not include database ingestion, network transfer, query workloads, or production framing. No memory advantage was measured.
 
+## Previous-Snapshot historian-reference comparison
+
+**Comparison run:** [GitHub Actions #50248985816](https://github.com/coffeefrost/samplesieve/actions/runs/50248985816)  
+**Artifact:** `samplesieve-usgs-sample-50248985816`, artifact ID `17205103290` (30-day retention)  
+**Derived CSV SHA-256:** `0e7fc69bf3cfcabd7f3a4fe1f8a9df00e3a0ac130a2ab4b5f1f586d6d216831d` (identical to the first acquisition)  
+**Raw GeoJSON page SHA-256:** `a5541c4667868b6bb5301dec231f0c5167c144c238896012aec5cc4dcfdc8b15` (volatile API response timestamp means raw hashes can differ)  
+**Runtime:** Python 3.14.10, Linux `7.0.0-1020-azure-x86_64-with-glibc2.43`  
+**Timing protocol:** two warmups, five timed repetitions, medians.
+
+This run re-acquired the same 577 approved observations (15-minute uniform cadence) and verified that the derived CSV SHA-256 matches the original dataset. The comparison uses the same timestamps and values for both algorithms and the same fixed absolute CompDev/tolerance values: 10, 25, 50, and 100 ft³/s.
+
+The comparison was deliberately restricted to this dataset's **uniform cadence**. SampleSieve v1 reconstructs over sample indices, while the previous-Snapshot reference reconstructs over timestamps. With uniform cadence those x-coordinates are an affine transform of one another; the script skips the side-by-side comparison for irregular cadence rather than silently comparing different interpolation domains.
+
+### Common timestamped comparison frame
+
+To compare timestamped archives without pretending that either algorithm's native container is the same as a historian archive format, both outputs were packed into one explicit synthetic frame:
+
+- 12-byte header: `TSF1` magic plus unsigned 64-bit anchor count.
+- 16 bytes per anchor: signed 64-bit UTC microseconds plus float64 value.
+- The exact same frame schema and field widths are used for both methods.
+- zlib is applied to each complete common frame.
+- These are comparable timestamp/value payload estimates, **not** PI/FactoryTalk native archive sizes, complete database records, or transport/storage-engine costs. They exclude tag names, status/quality, archive indexes, compression configuration, exception filters, and vendor-specific metadata.
+
+### Results
+
+The maximum absolute errors below are independently checked at every original observation timestamp. The previous-Snapshot verifier uses exact rational arithmetic over the original integer timestamps and binary64 values, then rounds its reported float upward. SampleSieve's timestamped comparison uses the same verifier. The existing SampleSieve v1 container and registered-mask results remain in the earlier tables above; this side-by-side value/time frame uses SampleSieve's numeric-only encoder and deliberately omits predicate masks so both methods encode the same information.
+
+| CompDev / tolerance (ft³/s) | SampleSieve anchors | Previous-Snapshot anchors | SampleSieve max error | Previous-Snapshot max error |
+|---:|---:|---:|---:|---:|
+| 10 | 291 | 291 | 6.667 | 6.667 |
+| 25 | 283 | 291 | 23.333 | 6.667 |
+| 50 | 228 | 226 | 50.000 | 50.000 |
+| 100 | 63 | 60 | 100.000 | 100.000 |
+
+| Tolerance (ft³/s) | Common frame bytes: SampleSieve | Common frame bytes: Previous-Snapshot | zlib frame bytes: SampleSieve | zlib frame bytes: Previous-Snapshot |
+|---:|---:|---:|---:|---:|
+| 10 | 4,668 | 4,668 | 1,718 | 1,718 |
+| 25 | 4,540 | 4,668 | 1,675 | 1,718 |
+| 50 | 3,660 | 3,628 | 1,412 | 1,420 |
+| 100 | 1,020 | 972 | 509 | 493 |
+
+| Tolerance (ft³/s) | SampleSieve numeric-only encode median (ms) | Previous-Snapshot encode median (ms) |
+|---:|---:|---:|
+| 10 | 0.941 | 0.472 |
+| 25 | 0.966 | 0.476 |
+| 50 | 0.948 | 0.479 |
+| 100 | 0.711 | 0.485 |
+
+The previous-Snapshot encode timings exclude the separate exact-rational error-verification pass. SampleSieve's timing here is numeric-only and excludes the registered predicate-mask generation; the normal SampleSieve results with its two registered masks remain reported separately above. This is a microbenchmark on a small GitHub-hosted runner, not a production throughput claim.
+
+### Interpretation
+
+- At 10 ft³/s, both algorithms retained 291 anchors and produced the same common-frame and zlib sizes.
+- At 25 ft³/s, the previous-Snapshot method retained eight more anchors (291 versus 283) but its measured maximum error was lower (6.667 versus 23.333). SampleSieve's zlib common frame was 43 bytes smaller (1,675 versus 1,718).
+- At 50 ft³/s, the previous-Snapshot method retained two fewer anchors, but its zlib common frame was eight bytes larger (1,420 versus 1,412).
+- At 100 ft³/s, the previous-Snapshot method retained three fewer anchors and its zlib common frame was 16 bytes smaller (493 versus 509).
+- The previous-Snapshot Python reference was faster to encode in this one small run, with medians around 0.47–0.49 ms versus 0.71–0.97 ms for SampleSieve numeric-only encoding. The reference is intentionally much simpler and does not generate registered masks.
+
+**No method dominates all tested tolerances.** On this one short public hydrology series, the differences are small and tolerance-dependent. The result does not establish commercial superiority, generalized storage savings, PI/FactoryTalk equivalence, or production performance. The previous-Snapshot reference intentionally models only the fixed-deviation geometry and EOF rule described in its source note; it omits CompMin, CompMax, Step, exception reporting, status/out-of-order bypasses, and proprietary server pipeline behavior. It is a separate research comparator, not a vendor clone.
+
 ## Conclusions and limits
 
 1. The acquisition path works against the current USGS OGC API and preserves raw pages, request metadata, approval/qualifier information, and checksums.
