@@ -50,7 +50,7 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 1. Expand real-data evaluation across multiple sites/seasons, missing and irregular sampling, and different signal regimes; compare against database-native compression/deadband.
 2. Benchmark on larger series and pinned dedicated hardware, including complete timestamp/metadata framing and query workloads.
 3. Continue adversarial numeric and binary-format tests, and independently validate serialization vectors.
-4. Consult Bristol's 1990 ISA conference paper directly, cross-check it against the 1987 patent, and prove the chosen SDT endpoint/reset reconstruction bound before implementation. Keep the fixed-tolerance synthetic-centreline and previous-sample variants separate.
+4. Obtain Bristol's 1990 ISA proceedings paper if possible; cross-check the 1987 patent, the 1995 Mah et al. review, and the 2019 pseudocode. Prove the selected crossover/half-E endpoint and reset reconstruction bound before implementation. Keep the patent's last-inbounds endpoint and the 1995 shared/offset next-interval modes separate.
 5. Build buyer evidence through interviews and a narrow paid evaluation only after technical performance is demonstrated.
 
 ## Operating rules
