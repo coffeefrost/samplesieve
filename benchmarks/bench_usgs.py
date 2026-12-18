@@ -21,6 +21,16 @@ from importlib.metadata import version
 
 from semtrace import Predicate, decode_numeric, encode, query_mask, to_bytes, verify
 
+# The executable reference is deliberately a separate historian-style
+# comparison, not part of the production SampleSieve codec.
+if __package__:
+    from benchmarks.snapshot_previous import (
+        compress_previous_snapshot,
+        max_abs_error,
+    )
+else:  # Direct invocation: python benchmarks/bench_usgs.py
+    from snapshot_previous import compress_previous_snapshot, max_abs_error
+
 
 def timed(call, repeats: int, warmups: int = 2):
     for _ in range(warmups):
@@ -40,6 +50,53 @@ def sha256(path: Path) -> str:
         for chunk in iter(lambda: stream.read(1024 * 1024), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
+def timestamp_to_epoch_microseconds(value: str) -> int:
+    """Convert a timezone-aware ISO timestamp to exact integer UTC microseconds."""
+    from datetime import datetime, timezone
+
+    try:
+        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except (AttributeError, TypeError, ValueError) as exc:
+        raise ValueError("timestamp must be timezone-aware ISO-8601 text") from exc
+    if parsed.tzinfo is None or parsed.utcoffset() is None:
+        raise ValueError("timestamp must include a timezone")
+    utc = parsed.astimezone(timezone.utc)
+    epoch = datetime(1970, 1, 1, tzinfo=timezone.utc)
+    delta = utc - epoch
+    return (
+        delta.days * 86_400_000_000
+        + delta.seconds * 1_000_000
+        + delta.microseconds
+    )
+
+
+def timestamped_anchor_frame(
+    anchors: tuple[tuple[int, float], ...],
+) -> bytes:
+    """Pack both methods into one synthetic timestamp/value comparison frame.
+
+    The frame is 12 bytes of header (magic + uint64 count), then one 16-byte
+    record per anchor (signed int64 UTC microseconds + float64 value). This is
+    a common comparison envelope, not either algorithm's native wire format.
+    """
+    if len(anchors) > 100_000:
+        raise ValueError("anchor count exceeds comparison-frame limit")
+    payload = bytearray(struct.pack(">4sQ", b"TSF1", len(anchors)))
+    for timestamp_us, value in anchors:
+        if isinstance(timestamp_us, bool) or not isinstance(timestamp_us, int):
+            raise ValueError("frame timestamps must be integer UTC microseconds")
+        if isinstance(value, bool) or not isinstance(value, (int, float)):
+            raise ValueError("frame values must be numeric")
+        numeric_value = float(value)
+        if not math.isfinite(numeric_value):
+            raise ValueError("frame values must be finite")
+        try:
+            payload.extend(struct.pack(">qd", timestamp_us, numeric_value))
+        except struct.error as exc:
+            raise ValueError("anchor is outside the comparison-frame range") from exc
+    return bytes(payload)
 
 
 def load_series(csv_path: Path, manifest_path: Path):
@@ -217,6 +274,14 @@ def main():
     }
     tolerances = (10.0, 25.0, 50.0, 100.0)
 
+    # The SampleSieve v1 geometry uses sample index as its x-coordinate. A
+    # direct comparison with timestamp-aware previous-Snapshot geometry is
+    # equivalent only on a uniform cadence; skip that side-by-side section
+    # rather than silently comparing different interpolation domains.
+    timestamp_us = [timestamp_to_epoch_microseconds(value) for value in timestamps]
+    timestamp_points = tuple(zip(timestamp_us, values))
+    uniform_cadence = not intervals or all(value == intervals[0] for value in intervals)
+
     gorilla_payload, gorilla_encode_ms = timed(
         lambda: ValuesEncoder.encode_all(values), args.repeats
     )
@@ -263,6 +328,58 @@ def main():
         if max_error > tolerance:
             raise AssertionError("measured numeric error exceeds requested tolerance")
 
+
+        previous_snapshot_anchor_count = None
+        previous_snapshot_max_error = None
+        previous_snapshot_encode_ms = None
+        samplesieve_numeric_encode_ms = None
+        common_frame_sieve_bytes = None
+        common_frame_previous_bytes = None
+        zlib_common_frame_sieve_bytes = None
+        zlib_common_frame_previous_bytes = None
+        previous_snapshot_comparison_status = "skipped_nonuniform_cadence"
+
+        if uniform_cadence:
+            numeric_stream, samplesieve_numeric_encode_ms = timed(
+                lambda: encode(values, (), tolerance), args.repeats
+            )
+            samplesieve_timestamp_anchors = tuple(
+                (timestamp_us[index], value)
+                for index, value in numeric_stream.anchors
+            )
+            previous_snapshot_anchors, previous_snapshot_encode_ms = timed(
+                lambda: compress_previous_snapshot(timestamp_points, tolerance),
+                args.repeats,
+            )
+
+            samplesieve_numeric_error = max_abs_error(
+                timestamp_points, samplesieve_timestamp_anchors
+            )
+            previous_snapshot_max_error = max_abs_error(
+                timestamp_points, previous_snapshot_anchors
+            )
+            if samplesieve_numeric_error > tolerance:
+                raise AssertionError(
+                    f"SampleSieve timestamped comparison error exceeds {tolerance}"
+                )
+            if previous_snapshot_max_error > tolerance:
+                raise AssertionError(
+                    f"previous-Snapshot reference error exceeds {tolerance}"
+                )
+
+            samplesieve_frame = timestamped_anchor_frame(
+                samplesieve_timestamp_anchors
+            )
+            previous_snapshot_frame = timestamped_anchor_frame(
+                previous_snapshot_anchors
+            )
+            common_frame_sieve_bytes = len(samplesieve_frame)
+            common_frame_previous_bytes = len(previous_snapshot_frame)
+            zlib_common_frame_sieve_bytes = len(zlib.compress(samplesieve_frame))
+            zlib_common_frame_previous_bytes = len(zlib.compress(previous_snapshot_frame))
+            previous_snapshot_anchor_count = len(previous_snapshot_anchors)
+            previous_snapshot_comparison_status = "completed_uniform_cadence"
+
         rows.append({
             "tolerance": tolerance,
             "anchors": len(stream.anchors),
@@ -282,6 +399,18 @@ def main():
             "numeric_max_absolute_error": max_error,
             "registered_masks_exact": masks_exact,
             "verification_passed": report["passed"],
+            "previous_snapshot_comparison_status": previous_snapshot_comparison_status,
+            "samplesieve_numeric_only_encode_median_ms": samplesieve_numeric_encode_ms,
+            "samplesieve_timestamped_max_absolute_error": (
+                samplesieve_numeric_error if uniform_cadence else None
+            ),
+            "previous_snapshot_archive_anchors": previous_snapshot_anchor_count,
+            "previous_snapshot_max_absolute_error": previous_snapshot_max_error,
+            "previous_snapshot_encode_median_ms": previous_snapshot_encode_ms,
+            "common_timestamped_anchor_frame_bytes_samplesieve": common_frame_sieve_bytes,
+            "common_timestamped_anchor_frame_bytes_previous_snapshot": common_frame_previous_bytes,
+            "zlib_common_timestamped_anchor_frame_bytes_samplesieve": zlib_common_frame_sieve_bytes,
+            "zlib_common_timestamped_anchor_frame_bytes_previous_snapshot": zlib_common_frame_previous_bytes,
         })
 
     comparison = {
@@ -327,6 +456,14 @@ def main():
             ],
             "predicate_true_counts": {name: sum(mask) for name, mask in predicate_masks.items()},
             "tolerance_sweep": list(tolerances),
+            "timestamped_archive_comparison": {
+                "status": "completed_uniform_cadence" if uniform_cadence else "skipped_nonuniform_cadence",
+                "method": "SampleSieve numeric-only encoder versus fixed-CompDev previous-Snapshot reference",
+                "comparison_frame": "12-byte TSF1 header plus 16-byte records: signed int64 UTC microseconds and float64 value",
+                "compression": "zlib applied to the identical comparison frame for each method",
+                "excludes": "native database format, tags, quality/status, archive indexes, transport and storage-engine overhead",
+                "reference_scope": "documentation-derived geometry only; no CompMin/CompMax, Step, bypass/status, or exception-filter semantics",
+            },
             "note": "SampleSieve is bounded-error with exact registered masks; Gorilla, Chimp and Chimp128 are tested as lossless codecs. Guarantees differ.",
         },
         "lossless_codec_timing_ms": {
