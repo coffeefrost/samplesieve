@@ -142,3 +142,11 @@ def test_verifier_rejects_invalid_archive_order():
     points = ((0, 0.0), (1, 1.0), (2, 2.0), (3, 3.0))
     with pytest.raises(ValueError):
         max_abs_error(points, ((0, 0.0), (2, 2.0), (1, 1.0), (3, 3.0)))
+
+def test_mixed_integer_and_float_epoch_timestamps_preserve_exact_delta():
+    start = 2**53
+    points = ((float(start), 0.0), (start + 1, 1.0), (start + 2, 2.0))
+    archived = compress_previous_snapshot(points, 0.0)
+
+    assert archived == (points[0], points[-1])
+    assert max_abs_error(points, archived) == 0.0
