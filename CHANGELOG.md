@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a bounded, independently written previous-Snapshot archive reference for the PI/FactoryTalk-style fixed-deviation mode, with exact-rational maximum-error verification, timestamp-precision handling, and cross-platform regression/property tests. Research oracle only; no proprietary clone or production codec claim.
+
 - Expanded SDT research to distinguish Bristol's 1987 patent endpoint variants, later 1995/2019 descriptions, and Rockwell FactoryTalk/PI's deployed Snapshot previous-value archival behavior with CompDev/CompMin/CompMax and Step/bypass semantics. Research only; no new SDT implementation or compatibility claim.
 
 - Restored the complete standard MIT license text; GitHub now correctly identifies the repository as MIT-licensed.
