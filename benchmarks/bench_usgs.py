@@ -137,9 +137,6 @@ def load_series(csv_path: Path, manifest_path: Path):
             datetime.fromisoformat(value.replace("Z", "+00:00"))
             for value in times
         ]
-        if any(value.tzinfo is None for value in parsed):
-            raise ValueError("USGS timestamps must include a timezone")
-        parsed = [value.astimezone(timezone.utc) for value in parsed]
         coverage = manifest["timestamp_coverage_utc"]
         expected_first = datetime.fromisoformat(
             coverage["first"].replace("Z", "+00:00")
@@ -147,19 +144,23 @@ def load_series(csv_path: Path, manifest_path: Path):
         expected_last = datetime.fromisoformat(
             coverage["last"].replace("Z", "+00:00")
         )
-        if (
-            expected_first.tzinfo is None
-            or expected_last.tzinfo is None
-            or expected_first.utcoffset() is None
-            or expected_last.utcoffset() is None
-        ):
-            raise ValueError("manifest timestamp coverage must include timezones")
-        expected_first = expected_first.astimezone(timezone.utc)
-        expected_last = expected_last.astimezone(timezone.utc)
     except (AttributeError, KeyError, TypeError) as exc:
         raise ValueError("manifest or CSV timestamp coverage is malformed") from exc
     except ValueError as exc:
         raise ValueError("manifest or CSV contains an invalid timestamp") from exc
+
+    if any(value.tzinfo is None or value.utcoffset() is None for value in parsed):
+        raise ValueError("USGS timestamps must include a timezone")
+    if (
+        expected_first.tzinfo is None
+        or expected_last.tzinfo is None
+        or expected_first.utcoffset() is None
+        or expected_last.utcoffset() is None
+    ):
+        raise ValueError("manifest timestamp coverage must include timezones")
+    parsed = [value.astimezone(timezone.utc) for value in parsed]
+    expected_first = expected_first.astimezone(timezone.utc)
+    expected_last = expected_last.astimezone(timezone.utc)
     if (
         parsed != sorted(parsed)
         or len(set(parsed)) != len(parsed)
