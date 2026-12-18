@@ -40,9 +40,16 @@ def _delta(later: int | float, earlier: int | float) -> float:
     # Subtract integer epoch timestamps before converting to float. Converting
     # each absolute timestamp first could erase small deltas near large epochs.
     try:
-        raw_delta = later - earlier
+        if isinstance(later, int) and isinstance(earlier, int):
+            # Preserve exact integer epoch deltas before any float conversion.
+            raw_delta = later - earlier
+        else:
+            # Fraction treats a float as its exact binary64 rational value,
+            # avoiding int/float coercion that can erase a one-tick difference
+            # when the integer timestamp is larger than 2**53.
+            raw_delta = Fraction(later) - Fraction(earlier)
         delta = float(raw_delta)
-    except (OverflowError, TypeError, ValueError) as exc:
+    except (OverflowError, TypeError, ValueError, ZeroDivisionError) as exc:
         raise ValueError("timestamp difference is outside the supported range") from exc
     if not math.isfinite(delta) or delta <= 0.0:
         raise ValueError("timestamps must be strictly increasing with finite deltas")
