@@ -17,11 +17,11 @@ Do not use legacy waterservices.usgs.gov for new tooling. USGS states that legac
 
 ## Candidate station and parameter
 
-USGS station **USGS-01646500** (Potomac River near Washington, DC, Little Falls Pumping Station) lists continuous discharge parameter **00060** in the USGS station record, with observations reported through 2026-12-16. This confirms the station/parameter are real candidates; it does not confirm that the modern OGC API query has been executed. A bounded January 2024 query is the first reproducibility test. See the [USGS station record](https://waterdata.usgs.gov/usa/nwis/uv?site_no=01646500).
+USGS station **USGS-01646500** (Potomac River near Washington, DC, Little Falls Pumping Station) provides continuous discharge parameter **00060**. The modern OGC API query has now been executed successfully for a bounded January 2024 interval. See the [USGS station record](https://waterdata.usgs.gov/usa/nwis/uv?site_no=01646500) and the [first real-data benchmark report](REAL_DATA_RESULTS.md).
 
 ## Dataset selection protocol
 
-No real dataset is bundled or claimed as evaluated yet. Before committing a sample:
+The first real sample has been acquired and benchmarked; its results and provenance are recorded in [REAL_DATA_RESULTS.md](REAL_DATA_RESULTS.md). Before adding further samples:
 
 1. Select one monitoring location and one numeric parameter with adequate coverage.
 2. Confirm the continuous collection queryables and actual response schema.
@@ -33,6 +33,7 @@ No real dataset is bundled or claimed as evaluated yet. Before committing a samp
 8. Compute SHA-256 for every raw artifact and include it in the manifest.
 9. Include attribution and source URL in derived CSV and reports.
 10. Re-run the query and compare hashes or publish a documented content-difference report before updating results.
+11. Validate the raw page checksums and derived CSV checksum against the manifest before any benchmark run.
 
 ## Required manifest
 
