@@ -1,0 +1,48 @@
+# Project state checkpoint
+
+**Project:** SampleSieve  
+**Repository:** https://github.com/coffeefrost/samplesieve  
+**Checkpoint reviewed:** 2026-12-18  
+**Product maturity:** experimental Python reference codec; not production-ready.
+
+This file is the continuity record for future engineering sessions. Update it whenever a material decision, verified result, or project status changes. The repository and its tests are the source of truth; never infer completion from this checkpoint alone.
+
+## Product boundary
+
+SampleSieve approximates numeric time-series samples with a bounded absolute error at the original sampled indices and preserves exact Boolean masks for predicates registered before encoding. It does not discover unregistered events, guarantee behavior between samples, or currently provide a production streaming service, timestamped multichannel format, historian replacement, alarm system, or safety controller.
+
+Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not rename casually.
+
+## Verified engineering state
+
+- Core v1 codec, encode/decode/verify, binary serialization, structural validation, CRC-32 corruption detection, resource limits, exact registered masks, CLI demo, and regression/property tests exist.
+- Synthetic benchmark report: [benchmarks/RESULTS.md](../benchmarks/RESULTS.md). It compares SampleSieve with raw/zlib, Gorilla, Chimp, and Chimp128 on five synthetic signals. SampleSieve is compact on smooth/periodic signals, expands high-entropy noise, and is slower to encode than the lossless comparison libraries in the reported short runs. These are synthetic results, not industrial validation.
+- USGS downloader and acquisition workflow exist: [benchmarks/REAL_DATA.md](../benchmarks/REAL_DATA.md), [fetch_usgs.py](../benchmarks/fetch_usgs.py), and [USGS workflow](../.github/workflows/usgs-real-data.yml). No real USGS dataset has yet been acquired and benchmarked. The workflow is manually triggered from GitHub Actions; do not claim a real-data result until the artifact is retrieved, checksummed, inspected, and benchmarked.
+- Swinging Door research is documented in PR #7; no canonical Swinging Door implementation or performance claim has been approved.
+- Timestamped multichannel v2 remains a proposed ADR, not an implemented or approved wire format: [ADR 0001](adr/0001-timestamped-multichannel-v2.md).
+- Commercialization and pilot materials are proposals, not customer validation: [COMMERCIALIZATION.md](../COMMERCIALIZATION.md), [PILOT_OFFER.md](../PILOT_OFFER.md).
+
+## Pull request checkpoint
+
+- PR #5: expanded synthetic benchmark report; open, diverged from main and merge-conflicted. Its single changed file is `benchmarks/RESULTS.md`; compare shows one commit ahead and two behind main. Reconcile content against current main before any merge; do not overwrite newer material.
+- PR #6: bounded greedy-chord reference baseline; previously verified test workflow and CodeQL passed. Keep clearly labelled as a reference baseline, not canonical SDT.
+- PR #7: Swinging Door design/verification specification only; test matrix (18 jobs) and CodeQL passed on the last verified run.
+- PR #8: Dependabot update of `actions/setup-python` 7.0.0 to 7.1.0. CodeQL passed. The test run had two cancelled macOS jobs; retrying macOS 3.12 queued successfully, while the macOS 3.15 retry was blocked while the workflow run was active. Recheck the latest run and rerun if still cancelled.
+- No PR merge or package release is authorized by this checkpoint.
+
+## Next work, in order
+
+1. Finish PR #8 CI and verify all jobs, including both macOS versions.
+2. Acquire and validate the first real USGS dataset; preserve raw pages, manifest, hashes, and reproducible benchmark outputs.
+3. Audit the core codec against adversarial numeric inputs and independent format/conformance vectors.
+4. Derive and test an explicitly named Swinging Door variant before implementing it; verify the sampled-point error guarantee mathematically and experimentally.
+5. Reconcile PR #5 safely; do not merge stale/conflicting docs.
+6. Build buyer evidence through interviews and a narrow paid evaluation only after technical performance is demonstrated.
+
+## Operating rules
+
+- Be ambitious but evidence-led. No invented customers, demand, performance, accuracy, ROI, certification, patents, or production readiness.
+- Run tests and inspect diffs for every code change; report exact failures rather than masking them.
+- Preserve compatibility unless a documented migration decision is made.
+- Do not merge PRs, publish releases, deploy, or make external commitments without explicit user approval.
+- Keep SampleSieve separate from the user's WPI-173 project.
