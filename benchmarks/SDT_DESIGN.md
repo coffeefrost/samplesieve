@@ -120,6 +120,53 @@ Mah et al. (1995), in its summary of SDT, describes the final in-interval point 
 
 This is not the same description as the patent's crossover-intersection formula. The review does not fully specify the sign/direction, exact construction, or tie-breaking of that offset. Treat it as a separately named historical variant requiring consultation of Bristol's 1990 paper before implementation.
 
+## Deployed historian variant: FactoryTalk / PI Snapshot previous-value archival
+
+This is a distinct operational variant and a necessary competitive baseline. It must not be assumed to emit the synthetic crossover points in variant A.
+
+Rockwell's current FactoryTalk Historian Machine Edition help (series C, version 7-102) describes the Snapshot subsystem as follows:
+
+1. A new Snapshot arrives.
+2. The *previous* Snapshot is evaluated against the compression specification.
+3. If that previous value is significant, it is sent to the event queue for archive; otherwise it is discarded.
+4. The test considers all values since the last archived value against a deviation blanket extending between that last archived value and the newly arrived value.
+5. The blanket is a parallelogram with total width twice the compression deviation; **CompDev** is its half-width in engineering units, while **CompDevPercent** expresses it as a percentage of span.
+
+The Rockwell Historian Site Edition 12.01 help likewise documents the Snapshot/archive separation, linear interpolation when Step is off, the previous-Snapshot decision, and the compression attributes. Older official PI/FactoryTalk manuals describe the same previous-value archive rule. This is vendor-documented behavior—not a claim that every PI/AVEVA release, configuration, or internal implementation is byte-for-byte identical.
+
+**Proposed reference name:** **factorytalk-pi-snapshot-previous-value**.
+
+Observable semantics that a reproducible reference should model:
+
+- **Input / output:** timestamped input events are received in order; on arrival of a new event, the prior Snapshot is the candidate event sent to the archive. The decision therefore has one-event lookahead/latency. It emits original observations as archive events, not patent-style synthetic crossover coordinates.
+- **Deviation:** use fixed **CompDev = E** for a numeric tag, with the full deviation blanket width equal to \(2E\). The vendor glossary for FactoryTalk Historian ME describes the guarantee as every original sample lying within the configured compression deviation of the straight line between selected archive events (maximum reconstruction error no greater than **CompDev**). Preserve that claim as a documented vendor guarantee; independently test our reference implementation.
+- **CompDevPercent:** treat this as a configuration conversion from point **Span** to engineering-unit deviation, not as a different geometric algorithm. Freeze the resolved engineering-unit E during a fixed-E benchmark.
+- **CompMin / CompMax:** these are additional time eligibility/maximum-interval controls on archive events. They are not part of the pure geometric SDT core. For a geometry-only comparison, set **CompMin=0** and disable or make **CompMax** nonbinding. Benchmark time-filter behavior separately. Crucially, **CompMax** does not manufacture a new observation; the server waits for an externally supplied event and then applies the archive rule.
+- **Bypass behavior:** the FactoryTalk ME help states compression is bypassed when compression is off, the incoming timestamp is older than the current Snapshot (out-of-order), or the point status changes. A faithful emulation must include or explicitly exclude these cases.
+- **Step behavior:** the Historian SE guide states **Step=Off** uses the full swinging-door algorithm with linear interpolation. **Step=On** switches to a simpler change-versus-CompDev test rather than the full swinging-door calculation. Benchmark these as distinct data models; do not use Step=On as an SDT result.
+- **Pipeline boundary:** exception reporting occurs before Snapshot/compression in some deployments. A codec benchmark over raw input samples must state whether it receives all source samples or only events admitted by exception filtering. Do not conflate ExcDev/ExcMin/ExcMax with CompDev/CompMin/CompMax.
+
+This variant shares the high-level idea of a deviation envelope and archived-event interpolation, and its half-width parameter may be directly comparable to an absolute deviation tolerance when the vendor's stated settings apply. However, its previous-Snapshot archival state machine and bypass/timing rules differ from the patent's preferred synthetic crossover endpoint. Keep it as a separate baseline with separate tests.
+
+Minimum independent tests for this variant:
+
+1. A monotone straight line: only the endpoints should be archived.
+2. A point just inside, exactly on, and just outside the deviation blanket.
+3. A sequence in which the first out-of-envelope new Snapshot causes the *previous* Snapshot to be archived.
+4. Verify that the out-of-envelope triggering Snapshot remains the current Snapshot and is not silently dropped.
+5. Status change, compression disabled, and out-of-order timestamp bypasses.
+6. CompMin suppresses eligible archive events only according to documented settings; CompMax accepts a new event at its time boundary but never invents a timestamp or event.
+7. Step=On uses the documented non-SDT threshold behavior and is measured separately.
+8. On every fixed-E data set, reconstruct the archived events with the configured interpolation model and check the maximum error at every original source timestamp against E.
+
+**Sources:**
+
+- Rockwell Automation, [FactoryTalk Historian Machine Edition 7-102, Compression filtering](https://www.rockwellautomation.com/en-pr/docs/factorytalk-historian-machine-edition/7-102/fthme-help-series-c-chrome-ditamap/collect-and-store-data/filter-data/compression-filtering.html), current online help. Describes the previous-Snapshot rule, bypass cases, 2E blanket width, CompDev half-width, CompMin/CompMax, and CompMax's event-filter role.
+- Rockwell Automation, [FactoryTalk Historian Site Edition 12-01, Archive tag attributes](https://www.rockwellautomation.com/en-us/docs/factorytalk-historian-site-edition/12-01-00/fthistorianconfig-ditamap/about-factorytalk-historian-se/discover-new-historian-points/use-fth-discovery-rule-editor/manage-the-tag-attribute-file/create-a-tag-attribute-file/tag-attribute-file-archive.html), current online help. Describes Step=Off linear interpolation/full SDT and Step=On's simpler threshold behavior, plus compression and exception attribute separation.
+- Rockwell Automation, FactoryTalk Historian Machine Edition 5-203 glossary, [official link](https://www.rockwellautomation.com/en-nz/docs/factorytalk-historian-machine-edition/5-203/fthme-help-series-b-ie-ditamap/glossary/glossary-terms.html), vendor statement of the original-sample maximum deviation guarantee.
+- Rockwell Automation, PI Server Reference Guide, [official support document](https://support.rockwellautomation.com/cc/okcsFattachCustom/get/43033_14), pp. 47–48 and 93–94, older product reference with explicit CompDev/CompMin/CompMax and archive behavior.
+- Rockwell Automation, [FactoryTalk Historian Machine Edition 2.1 User's Guide](https://literature.rockwellautomation.com/idc/groups/literature/documents/um/1756-um611_-en-e.pdf), pp. 106–107, earlier diagram of the deviation blanket and the archived previous value.
+
 ## What the 2019 paper's metrics do—and do not—mean
 
 Arias Correa et al. (2019) defines:
