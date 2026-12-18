@@ -44,6 +44,12 @@ def test_pagination_url_must_remain_on_official_https_host():
         fetch_usgs._safe_next_url("https://example.com/steal", None)
     with pytest.raises(ValueError, match="official HTTPS API host"):
         fetch_usgs._safe_next_url("http://api.waterdata.usgs.gov/page", None)
+    with pytest.raises(ValueError, match="official HTTPS API host"):
+        fetch_usgs._safe_next_url("https://api.waterdata.usgs.gov:444/page", "secret")
+    with pytest.raises(ValueError, match="official HTTPS API host"):
+        fetch_usgs._safe_next_url("https://user@api.waterdata.usgs.gov/page", "secret")
+    with pytest.raises(ValueError, match="official HTTPS API host"):
+        fetch_usgs._safe_next_url("https://api.waterdata.usgs.gov:notaport/page", None)
 
 
 def test_pagination_preserves_query_and_adds_optional_api_key():
