@@ -3,7 +3,7 @@
 **Project:** SampleSieve  
 **Repository:** https://github.com/coffeefrost/samplesieve  
 **Checkpoint reviewed:** 2026-12-18  
-**Main commit at checkpoint:** `8bfb3a84818b0c3c3745be6512abbbdcdf268090`  
+**Main commit at checkpoint:** `89cf3e5e34683714f0caf43e39e9893841709ffc`  
 **Product maturity:** experimental Python reference codec; not production-ready.
 
 This file is the continuity record for future engineering sessions. Update it whenever a material decision, verified result, or project status changes. The repository and its tests are the source of truth; never infer completion from this checkpoint alone.
@@ -23,21 +23,23 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 - Byte-count caveat: current v1 does not store timestamps, units, station/time-series IDs, qualifiers, approval metadata, transport envelopes, or database overhead. Existing byte comparisons are value-codec payloads/container measurements, not complete telemetry records.
 - [USGS benchmark loader](../benchmarks/bench_usgs.py) now verifies raw-page hashes and sizes, safe in-dataset page paths, exact CSV-to-raw-GeoJSON field projection, one non-empty time-series ID, non-empty consistent units, timezone-aware UTC timestamp order/coverage, approved observations, no missing values, and the derived CSV hash before measurement.
 - GitHub Actions security: workflows now pin action SHAs, disable persisted checkout credentials, run CodeQL and dependency auditing, and run a weekly/push/PR `zizmor` audit. Dependabot routine version updates use a seven-day cooldown; security updates are not delayed.
-- Swinging Door research is documented in open draft PR #7; no canonical Swinging Door implementation or performance claim has been approved. PR #6's greedy-chord helper remains an open draft reference implementation, not canonical SDT.
+- The hardened greedy-chord reference is now merged in PR #15. It is a bounded, conservative, quadratic-work comparison oracle for small fixtures—not a streaming algorithm and not canonical Swinging Door Trending. PR #6 was closed as superseded. Swinging Door design research remains in open draft PR #7; no canonical SDT implementation or compatibility/performance claim has been approved.
 - Timestamped multichannel v2 remains a proposed ADR, not an implemented or approved wire format: [ADR 0001](adr/0001-timestamped-multichannel-v2.md).
 - Commercialization and pilot materials are proposals, not customer validation: [COMMERCIALIZATION.md](../COMMERCIALIZATION.md), [PILOT_OFFER.md](../PILOT_OFFER.md).
 
 ## Pull request and validation checkpoint
 
 - PR #5: superseded synthetic benchmark documentation branch; closed without merging on 2026-12-18.
-- PR #6: bounded greedy-chord reference baseline; open draft, not canonical SDT, based on an older main commit. Keep isolated until its decoder, resource limits, and malformed-input handling are hardened and revalidated.
-- PR #7: Swinging Door design/verification specification only; open draft, based on an older main commit. No implementation.
+- PR #6: closed without merging on 2026-12-18 as superseded by PR #15; no code from the old draft was merged.
+- PR #7: Swinging Door design/verification specification only; remains open as research, based on an older main commit. No implementation or historical-equivalence claim.
 - PR #8: Dependabot update of `actions/setup-python` to v7.1.0; squash-merged as `37985e8e93a98d050f65a4641b850375ba056cf0`. All 18 tests passed on main run 50241154096; CodeQL passed on main run 50241154057.
 - PR #9: USGS pagination authority hardening; rejects non-standard ports, URL user-info, and malformed ports. Squash-merged as `c94177adb020d85804cb7d7284d1bf7a19d56df9`.
 - PR #10: first real USGS benchmark harness/report and restoration of manual-only workflow triggering; squash-merged as `29198b9f0d61760f1fe90812834899ab63fede5c`.
 - PR #11: canonical predicate-mask serialization-order fix; squash-merged as `2c8940e2f3f863ecfd1c0a468ab15121186e40b0`. Exact head passed all 18 tests (run 50241297185) and CodeQL (run 50241297199).
 - PR #12: pinned `zizmor` workflow security audit, disabled persisted checkout credentials, and set seven-day routine Dependabot cooldown; squash-merged as `d07316ed6c47a4aa314f93834a57940dc702b30c`. Exact head passed Workflow security (run 50241831067), all 18 tests (run 50241831011), and CodeQL (run 50241831211).
 - PR #13: hardened USGS benchmark data lineage, single-series input, raw-page path containment, and UTC timestamp validation; squash-merged as `8bfb3a84818b0c3c3745be6512abbbdcdf268090`. Exact head passed all 18 tests/fuzz/benchmark/dependency-audit jobs (run 50242528462), Workflow security (run 50242534317), and CodeQL (run 50242534473).
+- PR #14: refreshed real-data benchmark documentation, explicit value-only byte-count scope, changelog, and project checkpoint; squash-merged as `c0ec4ce270421f1f9062ec41af7ba49c3a09f27c`. Its exact head passed all 18 tests (run 50242853198), CodeQL (run 50242853162), and Workflow security (run 50242853120).
+- PR #15: hardened the greedy-chord reference decoder/verifier, validated malformed anchors and float-conversion overflow, enforced the 512-sample cap for decode/verify, and derived the maximum comparison budget as 130,305 (quadratic worst-case) for the 512-sample cap. A first run exposed a pytest collection issue with 10,001-digit test parameters; fixtures were reduced to 310 digits, still beyond finite float range. Exact final head `6702913ab5d5f62be375def74a219e6c47bad6c3` passed all 18 tests (run 50243356868), CodeQL (run 50243356787), and Workflow security (run 50243356810); squash-merged as `89cf3e5e34683714f0caf43e39e9893841709ffc`. Post-merge main validation completed successfully on commit `89cf3e5e34683714f0caf43e39e9893841709ffc`: all 18 test/fuzz/benchmark/dependency-audit jobs passed on run 50243603818; CodeQL run 50243603764 and Workflow security run 50243603851 passed.
 - No package release or deployment has been made.
 
 ## Next work, in order
@@ -45,7 +47,7 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 1. Expand real-data evaluation across multiple sites/seasons, missing and irregular sampling, and different signal regimes; compare against database-native compression/deadband.
 2. Benchmark on larger series and pinned dedicated hardware, including complete timestamp/metadata framing and query workloads.
 3. Continue adversarial numeric and binary-format tests, and independently validate serialization vectors.
-4. Harden PR #6's independent greedy-chord reference before considering it for merge; keep SDT separate until a specific published variant and output semantics are established.
+4. Review the SDT design/verification contract in PR #7 against the exact reference variant and source literature; do not implement or claim canonical equivalence until semantics and reconstruction guarantees are independently verified.
 5. Build buyer evidence through interviews and a narrow paid evaluation only after technical performance is demonstrated.
 
 ## Operating rules

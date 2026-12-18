@@ -11,6 +11,7 @@
 - Added pinned zizmor workflow auditing, disabled persisted checkout credentials in test/CodeQL/USGS workflows, and applied a seven-day cooldown to routine Dependabot version updates (security updates remain immediate).
 - Fixed binary serialization to write predicate masks in metadata order, preserving named-mask identity for valid streams with reordered in-memory mask tuples.
 - Hardened USGS benchmark validation: enforce one non-empty time series, safe raw-page paths, timezone-aware UTC coverage, and exact CSV projection from checksum-verified raw GeoJSON pages.
+- Hardened the independent greedy-chord reference: malformed anchors and numeric overflow now produce controlled validation errors; decoder and verifier enforce the 512-sample bound; maximum work is capped at the derived 130,305 comparisons (quadratic worst-case). This remains a small-fixture reference, not canonical Swinging Door Trending.
 - Raised the minimum supported Python version to 3.11 because Python 3.10 reached end of life in October 2026.
 - Rejected boolean sample values in encoding and verification; added regression tests.
 - Added an evidence-gated technical roadmap and commercialization plan focused on industrial/IoT edge telemetry, paid pilots, integrations, and enterprise support.
