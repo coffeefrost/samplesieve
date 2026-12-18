@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Expanded SDT research to distinguish Bristol's 1987 patent endpoint variants, later 1995/2019 descriptions, and Rockwell FactoryTalk/PI's deployed Snapshot previous-value archival behavior with CompDev/CompMin/CompMax and Step/bypass semantics. Research only; no new SDT implementation or compatibility claim.
+
 - Restored the complete standard MIT license text; GitHub now correctly identifies the repository as MIT-licensed.
 
 - Added a reproducible USGS Water Data OGC API downloader with pagination, raw GeoJSON preservation, SHA-256 provenance manifest, bounded-memory CSV export, redirect-host validation, unit tests, and a manual GitHub Actions acquisition workflow. Acquired and reported the first 577-observation USGS real-data benchmark; results remain limited to one public hydrology series.

@@ -51,3 +51,7 @@ Chimp and Chimp128 are included as pinned, implementation-specific lossless base
 ## Chimp and Chimp128 implementation note
 
 The optional benchmark dependency pins `floatbungler==0.1.2`, a Rust-backed Python package providing Gorilla, Chimp, and Chimp128 encoders/decoders. Its maintainers describe it as an educational/reference implementation and explicitly state that the algorithms have not been tested against other implementations. SampleSieve benchmarks these as implementation-specific lossless baselines and verifies exact round-trips locally; this does not establish conformance with the original Chimp reference implementation. See [PyPI project documentation](https://pypi.org/project/floatbungler/) and [source repository](https://github.com/miikka/floatbungler).
+
+## Swinging Door research
+
+A source-grounded research specification is maintained in [SDT_DESIGN.md](SDT_DESIGN.md). It distinguishes Bristol's 1987 patent endpoint variants, the 1995 review's shared/offset transition modes, and the deployed FactoryTalk/PI Snapshot previous-value archival rule. It explains why the 2019 paper's metrics are not byte ratios or maximum-error proofs. This is a design/verification note only: no SDT implementation or historian compatibility claim exists, and Bristol's 1990 ISA paper has not yet been retrieved directly.
