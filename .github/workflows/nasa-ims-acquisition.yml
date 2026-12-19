@@ -108,6 +108,138 @@ jobs:
           print(json.dumps({k: v for k, v in manifest.items() if k != "members"}, indent=2))
           PY
 
+
+      - name: Extract nested experiments and audit snapshot structure
+        shell: bash
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unar poppler-utils
+          mkdir -p nasa-ims-audit/extracted nasa-ims-audit/experiments
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path("nasa-ims-audit/4-bearings.zip")
+          destination = Path("nasa-ims-audit/extracted")
+          allowed = {
+              "IMS/Readme Document for IMS Bearing Data.pdf",
+              "IMS/1st_test.rar",
+              "IMS/2nd_test.rar",
+              "IMS/3rd_test.rar",
+          }
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  if info.filename not in allowed:
+                      continue
+                  path = PurePosixPath(info.filename)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe path: {info.filename}")
+                  target = destination.joinpath(*path.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(info) as src, target.open("wb") as dst:
+                      while block := src.read(1024 * 1024):
+                          dst.write(block)
+          PY
+          pdftotext "nasa-ims-audit/extracted/IMS/Readme Document for IMS Bearing Data.pdf" nasa-ims-audit/readme.txt
+          for experiment in 1st_test 2nd_test 3rd_test; do
+            mkdir -p "nasa-ims-audit/experiments/$experiment"
+            unar -q -f -o "nasa-ims-audit/experiments/$experiment" "nasa-ims-audit/extracted/IMS/$experiment.rar"
+          done
+          python - <<'PY'
+          import datetime as dt
+          import json
+          import math
+          import re
+          from collections import Counter
+          from pathlib import Path
+
+          root = Path("nasa-ims-audit/experiments")
+          timestamp_re = re.compile(r"^(\\d{4})\\.(\\d{2})\\.(\\d{2})\\.(\\d{2})\\.(\\d{2})\\.(\\d{2})$")
+          report = {
+              "scope": "Structural audit of extracted IMS vibration snapshots; no files concatenated.",
+              "experiments": {},
+          }
+          for exp in sorted(p for p in root.iterdir() if p.is_dir()):
+              files = sorted(p for p in exp.rglob("*") if p.is_file())
+              data_files = []
+              for path in files:
+                  match = timestamp_re.match(path.name)
+                  if match:
+                      parts = [int(x) for x in match.groups()]
+                      stamp = dt.datetime(*parts, tzinfo=dt.timezone.utc)
+                      data_files.append((stamp, path))
+              data_files.sort()
+              if not data_files:
+                  raise SystemExit(f"No timestamp-named snapshots found in {exp}")
+              row_counts = Counter()
+              column_counts = Counter()
+              invalid_values = 0
+              finite_values = 0
+              min_value = None
+              max_value = None
+              sampled_files = []
+              total_bytes = 0
+              for index, (stamp, path) in enumerate(data_files):
+                  total_bytes += path.stat().st_size
+                  rows = 0
+                  cols_seen = Counter()
+                  with path.open("r", encoding="utf-8", errors="strict") as stream:
+                      for line_number, line in enumerate(stream, 1):
+                          line = line.strip()
+                          if not line:
+                              continue
+                          tokens = re.split(r"[,\\s]+", line)
+                          try:
+                              values = [float(token) for token in tokens]
+                          except ValueError as exc:
+                              raise SystemExit(f"Non-numeric row in {path}:{line_number}: {exc}")
+                          rows += 1
+                          cols_seen[len(values)] += 1
+                          for value in values:
+                              if not math.isfinite(value):
+                                  invalid_values += 1
+                              else:
+                                  finite_values += 1
+                                  min_value = value if min_value is None else min(min_value, value)
+                                  max_value = value if max_value is None else max(max_value, value)
+                  if not rows:
+                      raise SystemExit(f"Empty snapshot: {path}")
+                  row_counts[rows] += 1
+                  column_counts.update(cols_seen)
+                  if index < 3:
+                      sampled_files.append({
+                          "file": path.name,
+                          "timestamp_utc": stamp.isoformat(),
+                          "rows": rows,
+                          "columns_per_row": dict(cols_seen),
+                      })
+              timestamps = [x[0] for x in data_files]
+              gaps = Counter((b-a).total_seconds() for a,b in zip(timestamps, timestamps[1:]))
+              report["experiments"][exp.name] = {
+                  "all_files": len(files),
+                  "timestamped_snapshot_files": len(data_files),
+                  "non_timestamped_files": len(files)-len(data_files),
+                  "first_timestamp_utc": timestamps[0].isoformat(),
+                  "last_timestamp_utc": timestamps[-1].isoformat(),
+                  "snapshot_file_bytes_total": total_bytes,
+                  "rows_per_snapshot_distribution": dict(sorted(row_counts.items())),
+                  "columns_per_row_distribution": dict(sorted(column_counts.items())),
+                  "inter_snapshot_gap_seconds_distribution": dict(sorted(gaps.items())),
+                  "finite_numeric_values": finite_values,
+                  "non_finite_numeric_values": invalid_values,
+                  "global_sampled_value_min": min_value,
+                  "global_sampled_value_max": max_value,
+                  "first_three_snapshots": sampled_files,
+              }
+              if invalid_values:
+                  raise SystemExit(f"Non-finite values found in {exp.name}")
+              if len(row_counts) != 1 or len(column_counts) != 1:
+                  raise SystemExit(f"Inconsistent snapshot shape in {exp.name}")
+          Path("nasa-ims-audit/structure-audit.json").write_text(json.dumps(report, indent=2)+"\\n")
+          print(json.dumps(report, indent=2))
+          PY
+
       - name: Upload small provenance report only
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -118,4 +250,6 @@ jobs:
             nasa-ims-audit/archive.file
             nasa-ims-audit/archive-manifest.json
             nasa-ims-audit/member-list.txt
+            nasa-ims-audit/readme.txt
+            nasa-ims-audit/structure-audit.json
           retention-days: 90
