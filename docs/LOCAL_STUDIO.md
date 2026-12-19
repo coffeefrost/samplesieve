@@ -26,7 +26,7 @@ your browser. Stop it with `Ctrl+C` in the terminal.
 6. Download a row-aligned verification CSV and a JSON report.
 
 The workbench rejects blank, malformed, and non-finite numeric values rather than
-silently dropping or coercing rows. It limits input to one million rows.
+silently dropping or coercing rows. It limits input to 100,000 rows.
 
 ## Important limitations
 
