@@ -41,7 +41,7 @@ The v6 record also states that Farm A's `status_type_id` values are intended for
 - Do not upload source data or large artifacts to GitHub.
 
 ### Stage 2 — schema and representative-file audit
-- Inspect all 95 recording headers plus the farm event/feature tables; compare `_avg` header names with the feature-description table and record event-label counts. `benchmarks/inspect_care_schema.py` implements this header/metadata pass. Full row counts, timestamp ordering, cadence, missingness, and numeric-value validation remain a separate later pass.
+- Inspect all 95 recording headers plus the farm event/feature tables; compare `_avg` header names with the feature-description table and record event-label counts. `benchmarks/inspect_care_schema.py` implements this header/metadata pass. `benchmarks/audit_care_recordings.py` implements the separate row-level pass. It reports timestamp deltas only within each file; it does not claim a globally synchronized timeline.
 - Identify timestamp, asset, train/test, status, and measurement columns without guessing anonymized feature semantics.
 - Check timestamp ordering, duplicates, cadence, missingness, finite numeric values, and train/prediction boundary consistency.
 - Verify that linked datasets' anonymized asset IDs are handled as grouped assets. Respect each file's supplied `train_test` boundary; apply chronological splits only within a file's own sequence. Because event-file timestamps are independently anonymized, do not use cross-file timestamp sorting as a substitute for asset-aware grouping.
