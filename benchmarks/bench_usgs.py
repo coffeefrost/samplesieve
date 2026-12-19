@@ -188,10 +188,13 @@ def load_series(csv_path: Path, manifest_path: Path):
             or not isinstance(document.get("features"), list)
         ):
             raise ValueError(f"raw USGS page is not a GeoJSON FeatureCollection: {page['file']}")
+        selected_series_id = manifest.get("selected_time_series_id")
         for feature in document["features"]:
             if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
                 raise ValueError(f"raw USGS page contains a malformed feature: {page['file']}")
             properties = feature["properties"]
+            if selected_series_id is not None and properties.get("time_series_id") != selected_series_id:
+                continue
             projected_rows.append({
                 column: "" if properties.get(column) is None else str(properties[column])
                 for column in csv_columns
