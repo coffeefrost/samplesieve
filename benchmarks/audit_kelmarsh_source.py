@@ -151,6 +151,25 @@ def inspect_archive(path: Path) -> dict:
     }
 
 
+def review_signal_mapping(mapping: dict) -> list[dict]:
+    """Flag source-mapping rows whose stated units conflict with signal meaning."""
+    flags = []
+    for row in mapping["records"]:
+        title = str(row.get("Greenbyte Title", "")).strip().lower()
+        manufacturer = str(row.get("Manufacturer Title", "")).strip().lower()
+        unit = str(row.get("Unit", "")).strip()
+        describes_active_power = "active power" in manufacturer or title == "power"
+        if describes_active_power and unit.lower() in {"kwh", "mwh"}:
+            flags.append({
+                "signal_id": row.get("Greenbyte Signal ID"),
+                "greenbyte_title": row.get("Greenbyte Title"),
+                "manufacturer_title": row.get("Manufacturer Title"),
+                "listed_unit": unit,
+                "issue": "Power-like signal is listed with an energy unit; confirm source semantics before analysis.",
+            })
+    return flags
+
+
 def audit(archive_path: Path, mapping_path: Path, static_path: Path, record_path: Path) -> dict:
     paths = {
         archive_path.name: archive_path,
@@ -171,11 +190,13 @@ def audit(archive_path: Path, mapping_path: Path, static_path: Path, record_path
             "bytes": path.stat().st_size,
         }
 
+    signal_mapping = read_small_csv(mapping_path)
     return {
         "source_record": load_record(record_path),
         "source_files": source_files,
         "scada_archive": inspect_archive(archive_path),
-        "signal_mapping": read_small_csv(mapping_path),
+        "signal_mapping": signal_mapping,
+        "mapping_review_flags": review_signal_mapping(signal_mapping),
         "static_turbine_metadata": read_small_csv(static_path),
         "interpretation_limits": [
             "This is a source inventory and schema audit, not a turbine-signal identity match.",
