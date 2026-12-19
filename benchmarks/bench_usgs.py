@@ -432,7 +432,7 @@ def main():
             )
             if samplesieve_numeric_error > tolerance:
                 raise AssertionError(
-                    f"SampleSieve timestamped comparison error exceeds {tolerance}"
+                    f"SampleSieve timestamped comparison error {samplesieve_numeric_error} exceeds {tolerance}"
                 )
             if previous_snapshot_max_error > tolerance:
                 raise AssertionError(
