@@ -1,8 +1,8 @@
 """Inspect CARE v6 farm metadata and recording headers without extracting data.
 
-Run only after the publisher checksum and ZIP CRC audit. This performs a
-header/metadata pass; it does not scan measurement rows or infer event labels
-from status_type_id.
+Run after the publisher checksum and ZIP CRC audit. This is a header and
+supporting-metadata pass; it does not scan measurement rows or infer event
+labels from status_type_id.
 """
 from __future__ import annotations
 
@@ -17,6 +17,13 @@ from zipfile import ZipFile
 from benchmarks.audit_care_archive import EXPECTED_FILES
 
 ROOT = "CARE_To_Compare"
+EVENT_METADATA_COLUMNS = {"event_id", "event_label", "event_start", "event_end"}
+FEATURE_COLUMNS = {
+    "sensor_name", "statistics_type", "description", "unit", "is_angle", "is_counter"
+}
+RECORDING_METADATA_COLUMNS = {
+    "time_stamp", "asset_id", "id", "train_test", "status_type_id"
+}
 
 
 def _read_table(zipped: ZipFile, member: str) -> tuple[list[str], list[dict[str, str]]]:
@@ -30,6 +37,8 @@ def _read_table(zipped: ZipFile, member: str) -> tuple[list[str], list[dict[str,
         rows = list(reader)
         if any(None in row for row in rows):
             raise ValueError(f"row contains more fields than header: {member}")
+        if any(value is None for row in rows for value in row.values()):
+            raise ValueError(f"row contains fewer fields than header: {member}")
         return list(reader.fieldnames), rows
 
 
@@ -53,6 +62,7 @@ def inspect_archive(
             )
 
         farms = {}
+        validation_errors = []
         for farm in ("A", "B", "C"):
             prefix = f"{ROOT}/Wind Farm {farm}/"
             event_path = prefix + "event_info.csv"
@@ -60,29 +70,48 @@ def inspect_archive(
             event_columns, event_rows = _read_table(zipped, event_path)
             feature_columns, feature_rows = _read_table(zipped, feature_path)
 
-            if not {"event_id", "event_label"}.issubset(event_columns):
-                raise ValueError(f"event table missing event_id/event_label: {event_path}")
-            if not {"sensor_name", "statistics_type"}.issubset(feature_columns):
+            missing_event_columns = sorted(EVENT_METADATA_COLUMNS - set(event_columns))
+            asset_column = "asset" if farm == "A" else "asset_id"
+            if asset_column not in event_columns:
+                missing_event_columns.append(asset_column)
+            if missing_event_columns:
                 raise ValueError(
-                    f"feature table missing sensor_name/statistics_type: {feature_path}"
+                    f"event table missing required columns {missing_event_columns}: {event_path}"
+                )
+            missing_feature_columns = sorted(FEATURE_COLUMNS - set(feature_columns))
+            if missing_feature_columns:
+                raise ValueError(
+                    f"feature table missing required columns {missing_feature_columns}: {feature_path}"
                 )
 
             event_labels = Counter(
                 (row.get("event_label") or "").strip().lower()
                 for row in event_rows
             )
-            if any(not label for label in event_labels):
-                raise ValueError(f"event table contains blank event_label: {event_path}")
+            allowed_labels = {"anomaly", "normal"}
+            if not event_rows or any(not label for label in event_labels):
+                raise ValueError(f"event table contains no rows or blank event_label: {event_path}")
+            unexpected_labels = sorted(set(event_labels) - allowed_labels)
+            if unexpected_labels:
+                validation_errors.append({
+                    "farm": farm,
+                    "check": "event_label_values",
+                    "unexpected_values": unexpected_labels,
+                })
+
+            raw_event_ids = [(row.get("event_id") or "").strip() for row in event_rows]
+            if any(not value.isdecimal() for value in raw_event_ids):
+                raise ValueError(f"event table contains non-integer event_id: {event_path}")
+            if len(raw_event_ids) != len(set(raw_event_ids)):
+                raise ValueError(f"event table contains duplicate event_id: {event_path}")
 
             average_sensors = set()
             for row in feature_rows:
                 sensor = (row.get("sensor_name") or "").strip()
-                stats = {
-                    item.strip().lower()
-                    for item in (row.get("statistics_type") or "").split(",")
-                }
-                if not sensor:
-                    raise ValueError(f"blank sensor_name in {feature_path}")
+                stats_value = (row.get("statistics_type") or "").strip()
+                stats = {item.strip().lower() for item in stats_value.split(",") if item.strip()}
+                if not sensor or not stats:
+                    raise ValueError(f"blank sensor_name/statistics_type in {feature_path}")
                 if "average" in stats:
                     average_sensors.add(sensor)
 
@@ -100,36 +129,59 @@ def inspect_archive(
                     raise ValueError(f"missing recording header: {member}")
                 if len(header) != len(set(header)):
                     raise ValueError(f"duplicate recording header columns: {member}")
+                missing_metadata = sorted(RECORDING_METADATA_COLUMNS - set(header))
                 average_headers = {name for name in header if name.endswith("_avg")}
-                required_metadata = {
-                    "time_stamp", "asset_id", "id", "train_test", "status_type_id"
-                }
-                header_reports.append({
+                report = {
                     "recording": PurePosixPath(member).name,
                     "column_count": len(header),
                     "average_channel_count": len(average_headers),
-                    "required_metadata_columns_present": sorted(
-                        required_metadata.intersection(header)
-                    ),
-                    "missing_metadata_columns": sorted(required_metadata - set(header)),
+                    "missing_metadata_columns": missing_metadata,
                     "average_feature_header_match": average_headers == expected_avg_headers,
                     "missing_average_headers": sorted(expected_avg_headers - average_headers),
                     "unlisted_average_headers": sorted(average_headers - expected_avg_headers),
+                }
+                header_reports.append(report)
+                if missing_metadata:
+                    validation_errors.append({
+                        "farm": farm,
+                        "recording": report["recording"],
+                        "check": "required_recording_metadata",
+                        "missing_columns": missing_metadata,
+                    })
+                if average_headers != expected_avg_headers:
+                    validation_errors.append({
+                        "farm": farm,
+                        "recording": report["recording"],
+                        "check": "average_feature_header_match",
+                        "missing_headers": report["missing_average_headers"],
+                        "unlisted_headers": report["unlisted_average_headers"],
+                    })
+
+            event_ids = set(raw_event_ids)
+            recording_ids = {PurePosixPath(member).stem for member in recording_paths}
+            event_ids_without_recording = sorted(event_ids - recording_ids)
+            recordings_without_event_row = sorted(recording_ids - event_ids)
+            if event_ids_without_recording or recordings_without_event_row:
+                validation_errors.append({
+                    "farm": farm,
+                    "check": "event_recording_coverage",
+                    "event_ids_without_recording": event_ids_without_recording,
+                    "recordings_without_event_row": recordings_without_event_row,
+                })
+            if not average_sensors:
+                validation_errors.append({
+                    "farm": farm,
+                    "check": "average_feature_metadata",
+                    "message": "No average sensors declared in feature_description.csv",
                 })
 
-            event_ids = {
-                str(row.get("event_id", "")).strip() for row in event_rows
-            }
-            recording_ids = {
-                PurePosixPath(member).stem for member in recording_paths
-            }
             farms[farm] = {
                 "event_table": {
                     "row_count": len(event_rows),
                     "columns": event_columns,
                     "event_label_counts": dict(sorted(event_labels.items())),
-                    "event_ids_without_recording": sorted(event_ids - recording_ids),
-                    "recordings_without_event_row": sorted(recording_ids - event_ids),
+                    "event_ids_without_recording": event_ids_without_recording,
+                    "recordings_without_event_row": recordings_without_event_row,
                 },
                 "feature_description": {
                     "row_count": len(feature_rows),
@@ -151,6 +203,8 @@ def inspect_archive(
             "archive": str(archive_path),
             "farm_count": len(farms),
             "recording_count": sum(farm["recording_count"] for farm in farms.values()),
+            "validation_error_count": len(validation_errors),
+            "validation_errors": validation_errors,
             "farms": farms,
             "interpretation_limits": [
                 "This is a header and supporting-metadata inspection, not a measurement-row audit.",
@@ -174,6 +228,10 @@ def main() -> None:
     output.parent.mkdir(parents=True, exist_ok=True)
     output.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps(report, indent=2))
+    if report["validation_errors"]:
+        raise SystemExit(
+            f"CARE schema inspection found {report['validation_error_count']} validation error(s); see {output}"
+        )
 
 
 if __name__ == "__main__":
