@@ -91,3 +91,16 @@ def test_archive_audit_rejects_corrupt_member_crc(tmp_path):
     digest = hashlib.md5(archive.read_bytes(), usedforsecurity=False).hexdigest()
     with pytest.raises(ValueError, match="ZIP CRC failure"):
         audit_archive(archive, expected_files=["a.txt"], expected_md5=digest, expected_size=archive.stat().st_size)
+
+
+@pytest.mark.parametrize("member", ["C:/escape.txt", "C:escape.txt"])
+def test_archive_audit_rejects_windows_drive_paths(tmp_path, member):
+    archive = tmp_path / "care.zip"
+    digest = make_archive(archive, {member: b"no"})
+    with pytest.raises(ValueError, match="unsafe"):
+        audit_archive(
+            archive,
+            expected_files=[member],
+            expected_md5=digest,
+            expected_size=archive.stat().st_size,
+        )
