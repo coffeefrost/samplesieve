@@ -135,7 +135,7 @@ def test_inspector_rejects_duplicate_event_ids(tmp_path):
             if item.filename.endswith("event_info.csv") and "Wind Farm A" in item.filename:
                 data = data.replace(
                     b"0;1;anomaly;2023-01-01 00:00:00;2023-01-02 00:00:00",
-                    b"0;1;anomaly;2023-01-01 00:00:00;2023-01-02 00:00:00\\n"
+                    b"0;1;anomaly;2023-01-01 00:00:00;2023-01-02 00:00:00\n"
                     b"0;2;normal;2023-01-03 00:00:00;2023-01-04 00:00:00",
                 )
             target.writestr(item.filename, data)
