@@ -445,3 +445,42 @@ def test_online_source_error_after_emission_preserves_next_segment_mask_ownershi
     assert error.value.pending_start_index == 2
     assert error.value.pending_mask_start_index == 3
     assert error.value.pending_masks == (("at_least_two", (True,)),)
+
+
+
+def test_online_segment_validation_rejects_malformed_mask_entries():
+    from semtrace import OnlineSegment
+
+    predicate = Predicate("p", "gt", 0.0)
+    segment = OnlineSegment(
+        start_index=0,
+        sample_count=2,
+        first_value=1.0,
+        last_value=2.0,
+        tolerance=0.0,
+        predicates=(predicate,),
+        masks=(("p", (True, True)), ("unexpected",)),
+        mask_start_index=0,
+    )
+    with pytest.raises(ValueError, match="mask entry"):
+        decode_online_segment(segment)
+
+
+def test_online_segment_validation_enforces_mask_cell_budget(monkeypatch):
+    import semtrace.core as core
+    from semtrace import OnlineSegment
+
+    predicate = Predicate("p", "gt", 0.0)
+    segment = OnlineSegment(
+        start_index=0,
+        sample_count=2,
+        first_value=1.0,
+        last_value=2.0,
+        tolerance=0.0,
+        predicates=(predicate,),
+        masks=(("p", (True, True)),),
+        mask_start_index=0,
+    )
+    monkeypatch.setattr(core, "_MAX_TOTAL_MASK_BITS", 1)
+    with pytest.raises(ValueError, match="total predicate mask cells"):
+        verify_online_segment(segment, [1.0, 2.0])
