@@ -98,17 +98,11 @@ def _acquire_process_lock(lock_path: Path) -> BinaryIO:
     except FileExistsError:
         lock_file = open(lock_path, "r+b")
     try:
-        # Windows byte-range locking requires a byte in the locked region.
-        # Keep this file permanently: deleting it while a process is holding
-        # the lock could let another process lock a different inode.
-        lock_file.seek(0, os.SEEK_END)
-        if lock_file.tell() == 0:
-            lock_file.seek(0)
-            lock_file.write(b"\x00")
-            lock_file.flush()
-            os.fsync(lock_file.fileno())
+        # Acquire the OS lock before initializing the byte. Otherwise a second
+        # process can observe the newly-created, still-empty file and race the
+        # creator by writing its own initialization byte before either process
+        # owns the lock.
         lock_file.seek(0)
-
         if os.name == "nt":
             import msvcrt
 
@@ -131,6 +125,17 @@ def _acquire_process_lock(lock_path: Path) -> BinaryIO:
                 raise JournalError(f"could not acquire journal process lock {lock_path}") from exc
         else:
             raise JournalError(f"journal process locking is unsupported on os.name={os.name!r}")
+
+        # Keep this file permanently: deleting it while a process is holding
+        # the lock could let another process lock a different inode. The
+        # exclusive OS lock makes first-time initialization single-writer.
+        lock_file.seek(0, os.SEEK_END)
+        if lock_file.tell() == 0:
+            lock_file.seek(0)
+            lock_file.write(b"\\x00")
+            lock_file.flush()
+            os.fsync(lock_file.fileno())
+        lock_file.seek(0)
         return lock_file
     except Exception:
         lock_file.close()
