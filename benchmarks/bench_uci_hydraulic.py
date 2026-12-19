@@ -177,6 +177,10 @@ def benchmark(data, profile, cycles, tolerances, repeats):
             gorilla, gorilla_ms = median_timed(
                 lambda: ValuesEncoder.encode_all(values), repeats
             )
+            if gorilla["nb_values"] != len(values):
+                raise AssertionError(f"Gorilla count metadata mismatch: {channel} cycle {cycle}")
+            if gorilla["float_format"] != "f64":
+                raise AssertionError(f"Unexpected Gorilla float format: {gorilla['float_format']}")
             gorilla_decoded = ValuesDecoder.decode_all(gorilla)
             if gorilla_decoded != values:
                 raise AssertionError(f"Gorilla exact round-trip failed: {channel} cycle {cycle}")
@@ -196,6 +200,7 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                         "cycle_index": cycle,
                         "sample_count": len(values),
                         "dtype": "float64",
+                        "float_format": gorilla["float_format"],
                         "sampling_rate_hz": SAMPLE_RATES_HZ[len(values)],
                         "physical_quantity": CHANNEL_PHYSICAL_QUANTITIES[channel],
                         "unit": CHANNEL_UNITS[channel],
@@ -409,7 +414,7 @@ def main():
         "result_rows": len(rows),
         "common_record_header_fields": [
             "schema", "channel", "cycle_index", "sample_count", "dtype",
-            "sampling_rate_hz", "physical_quantity", "unit", "profile",
+            "float_format", "sampling_rate_hz", "physical_quantity", "unit", "profile",
             "tolerance_fraction_of_sampled_channel_range", "absolute_tolerance",
         ],
         "common_record_header_note": "The identical JSON metadata header is counted uncompressed for every method. Raw float64 values use zlib as the lossless baseline; Gorilla, Chimp, Chimp128, and SampleSieve use their native payload/container bytes. No second zlib layer is applied to the native codec payloads. No wall-clock timestamp or external historian envelope is available in this dataset.",
