@@ -26,6 +26,7 @@ def test_audit_reports_metadata_without_inventing_ramp_labels(tmp_path):
     assert result["csv"]["timestamp_candidates"][0]["strictly_increasing"] is True
     assert result["csv"]["timestamp_candidates"][0]["median_positive_interval_seconds"] == 600.0
     assert "No event or ramp labels are inferred by this audit." in result["interpretation_limits"]
+    assert "turbine-versus-site aggregation semantics are not inferred." in result["interpretation_limits"][0]
 
 
 def test_audit_rejects_source_checksum_mismatch(tmp_path):
