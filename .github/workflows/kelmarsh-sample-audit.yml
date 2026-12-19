@@ -1,0 +1,38 @@
+name: Kelmarsh sample metadata audit
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/kelmarsh-sample-audit.yml"
+      - "benchmarks/audit_kelmarsh_sample.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Download the small public sample
+        run: |
+          curl --fail --location --retry 3 \
+            "https://zenodo.org/records/15799719/files/km_scada_sample_2022.csv?download=1" \
+            --output km_scada_sample_2022.csv
+      - name: Verify source checksum and inspect schema
+        run: |
+          python benchmarks/audit_kelmarsh_sample.py \
+            --input km_scada_sample_2022.csv \
+            --output kelmarsh-audit/metadata-audit.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kelmarsh-sample-metadata-\${{ github.run_id }}
+          path: kelmarsh-audit/metadata-audit.json
+          if-no-files-found: error
+          retention-days: 30
