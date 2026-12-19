@@ -120,7 +120,7 @@ def test_streaming_audit_reports_malformed_short_rows(tmp_path):
         for item in source.infolist():
             data = source.read(item.filename)
             if item.filename.endswith("datasets/0.csv") and "Wind Farm C" in item.filename:
-                data += b"2023-01-01T00:30:00;1;3;test;0\\n"
+                data += b"2023-01-01T00:30:00;1;3;test;0\n"
             target.writestr(item.filename, data)
 
     report = audit_recordings(rewritten, expected_files=members)
@@ -138,7 +138,7 @@ def test_streaming_audit_separates_nonnumeric_from_missing_and_nonfinite(tmp_pat
         for item in source.infolist():
             data = source.read(item.filename)
             if item.filename.endswith("datasets/0.csv") and "Wind Farm B" in item.filename:
-                data = data.replace(b";10.5\\n", b";not-a-number\\n")
+                data = data.replace(b";10.5\n", b";not-a-number\n")
             target.writestr(item.filename, data)
 
     report = audit_recordings(rewritten, expected_files=members)
