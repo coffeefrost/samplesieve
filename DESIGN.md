@@ -34,6 +34,17 @@ m_j[i]=p_j(x_i)\quad\text{for every }i.
 
 The mask is bit-packed for storage, but unpacking returns the same Boolean sequence. This guarantee applies only to predicates supplied during encoding; arbitrary new predicates cannot be evaluated exactly from the approximate numeric reconstruction.
 
+## Floating-point edge-case corpus
+
+The adversarial regression corpus in `tests/test_numeric_edge_cases.py` exercises:
+- the smallest positive/negative subnormal values with a zero error budget;
+- a tolerance exactly one ULP below and exactly equal to the measured sample error;
+- opposite-sign values near the largest finite binary64 magnitude;
+- all five comparison operators at the immediately adjacent representable floats around a threshold; and
+- signed-zero predicate behavior, including binary round-trip.
+
+These tests pin down sampled-value and predicate-comparison behavior. They do not make v1 bit-preserving for signed zero or lossless for all floating-point representations; the v1 numeric contract remains an absolute-error bound.
+
 ## What this design does not prove
 
 - It does not prove that the anchor set is globally minimal.
