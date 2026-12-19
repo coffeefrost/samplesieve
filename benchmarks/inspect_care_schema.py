@@ -156,7 +156,7 @@ def inspect_archive(
                 "This is a header and supporting-metadata inspection, not a measurement-row audit.",
                 "No raw sensor measurements are copied into this report.",
                 "event_label is event-level ground truth; status_type_id is not substituted for it.",
-                "Timestamp chronology is assessed only within individual recording files, never across files.",
+                "This header-only pass does not inspect timestamp values or infer chronology across files.",
                 "Feature names and units remain farm-specific; cross-farm channel equivalence is not inferred.",
             ],
         }
