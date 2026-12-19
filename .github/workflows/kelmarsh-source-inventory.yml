@@ -10,6 +10,10 @@ on:
     paths:
       - .github/workflows/kelmarsh-source-inventory.yml
 
+concurrency:
+  group: kelmarsh-source-inventory-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
