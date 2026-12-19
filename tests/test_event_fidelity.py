@@ -123,3 +123,37 @@ def test_event_matching_is_maximum_cardinality_for_all_masks_up_to_six_samples()
                 assert actual == maximum_matching(0, 0), (
                     f"non-maximum matching for {reference=} {observed=}"
                 )
+
+
+def test_event_metrics_reports_onset_offset_duration_and_temporal_overlap():
+    reference = [False, True, True, True, False, False]
+    observed = [False, True, False, True, True, False]
+
+    result = event_metrics(reference, observed)
+
+    assert result["matched_event_count"] == 1
+    assert result["mean_absolute_onset_error_samples"] == 0.0
+    assert result["mean_absolute_offset_error_samples"] == 2.0
+    assert result["mean_absolute_duration_error_samples"] == 1.0
+    assert result["mean_temporal_iou"] == pytest.approx(1 / 3)
+    assert result["matched_event_details"] == [{
+        "reference_start": 1,
+        "reference_stop": 4,
+        "observed_start": 1,
+        "observed_stop": 2,
+        "absolute_onset_error_samples": 0,
+        "absolute_offset_error_samples": 2,
+        "absolute_duration_error_samples": 1,
+        "temporal_iou": pytest.approx(1 / 3),
+    }]
+
+
+def test_event_timing_metrics_are_none_when_no_events_can_be_matched():
+    result = event_metrics([False, False], [True, False])
+
+    assert result["matched_event_count"] == 0
+    assert result["mean_absolute_onset_error_samples"] is None
+    assert result["mean_absolute_offset_error_samples"] is None
+    assert result["mean_absolute_duration_error_samples"] is None
+    assert result["mean_temporal_iou"] is None
+    assert result["matched_event_details"] == []
