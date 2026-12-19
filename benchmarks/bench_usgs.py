@@ -273,9 +273,29 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--json-output", type=Path, required=True)
     parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument(
+        "--thresholds", type=float, nargs="+", default=(8000.0, 9000.0),
+        help="explicit discharge thresholds for exact registered masks",
+    )
+    parser.add_argument(
+        "--tolerances", type=float, nargs="+", default=(10.0, 25.0, 50.0, 100.0),
+        help="maximum absolute-error tolerances in the source unit",
+    )
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be at least 1")
+    if (
+        not args.thresholds
+        or any(not math.isfinite(value) for value in args.thresholds)
+        or len({f"{value:g}" for value in args.thresholds}) != len(args.thresholds)
+    ):
+        parser.error("--thresholds must be finite and unique")
+    if (
+        not args.tolerances
+        or any(not math.isfinite(value) or value <= 0 for value in args.tolerances)
+        or len(set(args.tolerances)) != len(args.tolerances)
+    ):
+        parser.error("--tolerances must be finite, positive, and unique")
 
     from gorillacompression import ValuesDecoder, ValuesEncoder
     from floatbungler import chimp, chimp128
@@ -285,16 +305,16 @@ def main():
     if csv_digest != manifest["derived_csv"]["sha256"]:
         raise ValueError("derived CSV checksum does not match the manifest")
     raw = struct.pack(f">{len(values)}d", *values)
-    thresholds = (8000.0, 9000.0)
+    thresholds = tuple(args.thresholds)
     predicates = tuple(
-        Predicate(f"discharge_ge_{int(threshold)}", "ge", threshold)
+        Predicate(f"discharge_ge_{threshold:g}", "ge", threshold)
         for threshold in thresholds
     )
     predicate_masks = {
         predicate.name: tuple(predicate.evaluate(value) for value in values)
         for predicate in predicates
     }
-    tolerances = (10.0, 25.0, 50.0, 100.0)
+    tolerances = tuple(args.tolerances)
 
     # The SampleSieve v1 geometry uses sample index as its x-coordinate. A
     # direct comparison with timestamp-aware previous-Snapshot geometry is
