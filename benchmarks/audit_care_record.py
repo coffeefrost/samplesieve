@@ -15,8 +15,11 @@ def audit_record(record: dict) -> dict:
     metadata = record.get("metadata")
     if not isinstance(metadata, dict) or metadata.get("doi", "").lower() != EXPECTED_DOI:
         raise ValueError("Zenodo DOI does not match the pinned CARE v6 record")
+    # Zenodo's API response may omit the human-facing version label. The
+    # immutable version-specific record ID and DOI are the primary pin; if an
+    # explicit metadata version is present, require it to identify v6.
     version = metadata.get("version")
-    if str(version).strip().lower() not in {"6", "6.0", "v6"}:
+    if version is not None and str(version).strip().lower() not in {"6", "6.0", "v6"}:
         raise ValueError(f"unexpected CARE dataset version: {version!r}")
     license_info = metadata.get("license")
     license_id = license_info.get("id") if isinstance(license_info, dict) else None
@@ -36,7 +39,8 @@ def audit_record(record: dict) -> dict:
     if isinstance(size, bool) or not isinstance(size, int) or size <= 5_000_000_000:
         raise ValueError("CARE archive size is missing or unexpectedly small")
     return {
-        "record_id": EXPECTED_RECORD_ID, "doi": EXPECTED_DOI, "version": str(version),
+        "record_id": EXPECTED_RECORD_ID, "doi": EXPECTED_DOI, "version": "v6 (pinned by version-specific record ID and DOI)",
+        "version_metadata_field_present": version is not None,
         "license_id": license_id,
         "archive": {"filename": EXPECTED_ARCHIVE, "size_bytes": size, "checksum": checksum},
         "archive_downloaded": False,
