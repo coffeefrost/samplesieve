@@ -11,6 +11,7 @@ from .core import (
     _MAX_PREDICATES,
     _MAX_SAMPLES,
     _check_mask_budget,
+    _normalize_sample,
     EncodedStream,
     Predicate,
     encode,
@@ -65,7 +66,9 @@ def iter_encode_chunks(
 
     chunk: list[float] = []
     for value in values:
-        chunk.append(value)
+        # Reject bad input immediately; do not consume the rest of a chunk
+        # after the source has already supplied an invalid sample.
+        chunk.append(_normalize_sample(value))
         if len(chunk) == max_samples:
             encoded = encode(chunk, predicate_tuple, tolerance)
             chunk = []

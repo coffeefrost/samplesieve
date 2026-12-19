@@ -104,6 +104,19 @@ class EncodedStream:
         }
 
 
+def _normalize_sample(value: object) -> float:
+    """Convert one accepted sample to binary64 using the encoder's input rules."""
+    if isinstance(value, (bool, str, bytes, bytearray)):
+        raise ValueError("values must all be finite numbers")
+    try:
+        numeric_value = float(value)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise ValueError("values must all be finite numbers") from exc
+    if not math.isfinite(numeric_value):
+        raise ValueError("values must all be finite")
+    return numeric_value
+
+
 def _interpolate(n: int, anchors: Sequence[tuple[int, float]]) -> list[float]:
     if n == 0:
         return []
@@ -128,15 +141,7 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
     for value in values:
         if len(xs) >= _MAX_SAMPLES:
             raise ValueError(f"sample count exceeds maximum {_MAX_SAMPLES}")
-        if isinstance(value, (bool, str, bytes, bytearray)):
-            raise ValueError("values must all be finite numbers")
-        try:
-            numeric_value = float(value)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise ValueError("values must all be finite numbers") from exc
-        if not math.isfinite(numeric_value):
-            raise ValueError("values must all be finite")
-        xs.append(numeric_value)
+        xs.append(_normalize_sample(value))
     ps_list: list[Predicate] = []
     for predicate in predicates:
         if len(ps_list) >= _MAX_PREDICATES:

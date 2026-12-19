@@ -131,3 +131,32 @@ def test_chunk_and_predicate_mask_resource_budget_is_checked_up_front():
                 max_samples=1_000_000,
             )
         )
+
+
+def test_iterator_rejects_invalid_sample_before_consuming_later_source_values():
+    consumed = []
+
+    def source():
+        consumed.append("first")
+        yield 1.0
+        consumed.append("invalid")
+        yield "not-a-number"
+        consumed.append("must-not-be-read")
+        yield 3.0
+
+    chunks = iter_encode_chunks(source(), max_samples=3)
+    with pytest.raises(ValueError, match="finite numbers"):
+        next(chunks)
+
+    assert consumed == ["first", "invalid"]
+
+
+@pytest.mark.parametrize(
+    "invalid",
+    [True, "1.0", b"1.0", bytearray(b"1.0"), float("nan"), float("inf"), 10**400],
+)
+def test_iterator_validates_each_sample_with_batch_encoder_rules(invalid):
+    chunks = iter_encode_chunks([1.0, invalid, 2.0], max_samples=3)
+    expected = "finite numbers" if isinstance(invalid, (bool, str, bytes, bytearray)) or isinstance(invalid, int) else "finite"
+    with pytest.raises(ValueError, match=expected):
+        next(chunks)
