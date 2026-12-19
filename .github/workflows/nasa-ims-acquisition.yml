@@ -1,0 +1,111 @@
+name: NASA IMS acquisition audit
+
+on:
+  push:
+    branches: [research/nasa-ims-acquisition]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nasa-ims-acquisition-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acquire-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Download the NASA PCoE source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p nasa-ims-audit
+          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 2100 \
+            --user-agent "SampleSieve-research/1.0 (public dataset audit)" \
+            "https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip" \
+            --output nasa-ims-audit/4-bearings.zip
+          test -s nasa-ims-audit/4-bearings.zip
+          bytes="$(stat -c '%s' nasa-ims-audit/4-bearings.zip)"
+          echo "Downloaded archive bytes: $bytes"
+          if [ "$bytes" -gt 2147483648 ]; then
+            echo "Refusing archive larger than 2 GiB; investigate before processing." >&2
+            exit 1
+          fi
+          sha256sum nasa-ims-audit/4-bearings.zip | tee nasa-ims-audit/archive.sha256
+          file nasa-ims-audit/4-bearings.zip | tee nasa-ims-audit/archive.file
+
+      - name: Validate ZIP integrity and inventory without extracting
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("nasa-ims-audit/4-bearings.zip")
+          manifest_path = Path("nasa-ims-audit/archive-manifest.json")
+          digest = hashlib.sha256()
+          with archive.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+
+          if not zipfile.is_zipfile(archive):
+              raise SystemExit("Downloaded source is not a ZIP archive")
+
+          with zipfile.ZipFile(archive) as zf:
+              bad_member = zf.testzip()
+              if bad_member is not None:
+                  raise SystemExit(f"ZIP CRC failure in member: {bad_member}")
+              infos = zf.infolist()
+              if not infos:
+                  raise SystemExit("ZIP archive is empty")
+              entries = []
+              for info in infos:
+                  name = info.filename
+                  if name.startswith("/") or ".." in Path(name).parts:
+                      raise SystemExit(f"Unsafe archive member path: {name!r}")
+                  entries.append({
+                      "name": name,
+                      "compressed_bytes": info.compress_size,
+                      "uncompressed_bytes": info.file_size,
+                      "crc32": f"{info.CRC:08x}",
+                      "is_directory": info.is_dir(),
+                  })
+              nested = [
+                  item for item in entries
+                  if item["name"].lower().endswith((".7z", ".rar", ".zip", ".tar", ".gz"))
+              ]
+              manifest = {
+                  "source_url": "https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip",
+                  "source_landing_page": "https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/",
+                  "archive_name": archive.name,
+                  "archive_bytes": archive.stat().st_size,
+                  "archive_sha256": digest.hexdigest(),
+                  "zip_crc_test": "passed",
+                  "member_count": len(entries),
+                  "total_uncompressed_member_bytes": sum(x["uncompressed_bytes"] for x in entries),
+                  "nested_archive_members": nested,
+                  "members": entries,
+                  "important_scope_note": "Inventory only. No nested archives extracted, no waveform files interpreted, and no codec benchmark performed by this workflow.",
+              }
+          manifest_path.write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+          Path("nasa-ims-audit/member-list.txt").write_text(
+              "\\n".join(x["name"] for x in entries) + "\\n", encoding="utf-8"
+          )
+          print(json.dumps({k: v for k, v in manifest.items() if k != "members"}, indent=2))
+          PY
+
+      - name: Upload small provenance report only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nasa-ims-acquisition-audit-${{ github.sha }}
+          path: |
+            nasa-ims-audit/archive.sha256
+            nasa-ims-audit/archive.file
+            nasa-ims-audit/archive-manifest.json
+            nasa-ims-audit/member-list.txt
+          retention-days: 90
