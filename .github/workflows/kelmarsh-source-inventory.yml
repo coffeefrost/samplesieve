@@ -2,6 +2,13 @@ name: Kelmarsh 2022 source inventory
 
 on:
   workflow_dispatch:
+  # Push-triggered only when this workflow definition changes. The 485 MB
+  # source archive is intentionally not re-downloaded for ordinary code edits.
+  push:
+    branches:
+      - docs/refresh-project-state-dec-19
+    paths:
+      - .github/workflows/kelmarsh-source-inventory.yml
 
 permissions:
   contents: read
