@@ -40,14 +40,19 @@ The interchange model uses UTC instants. Original timezone/source-clock metadata
 
 ## Deliberately unresolved decisions
 
+A standards crosswalk identifying additional source-time, transport-time, sub-nanosecond precision, quality-code, unit, and sequence semantics is recorded in [ADR 0003](0003-v2-standards-crosswalk.md). It is a review input, not an approved schema extension.
+
 These require evidence or a separate decision record before implementation:
 
 - Timestamp representation for leap seconds and clock uncertainty.
+- Whether the first profile must preserve OPC UA's 10-picosecond source/server timestamp adjustment or may use a coarser value with explicit raw preservation.
+- Whether source event time may be absent in a raw-only record, and how that differs from transport and receive time.
 - Whether the first v2 profile permits only integer and IEEE-754 channels or includes decimal/fixed-point types.
 - Canonical representation for nulls and quality flags.
-- Whether a batch can contain multiple independent clocks.
+- Whether a batch can contain multiple independent clocks, and whether source publication/transport time must be separate from first trusted gateway receive time.
 - Duplicate timestamp policies for each channel.
 - Whether predicates operate on raw values, normalized values, or both.
+- How protocol-scoped source sequences, session epochs, and rollover semantics are represented without implying global order.
 - Whether masks are stored per channel or per batch with explicit channel scope.
 - Compression framing, checksums, authentication, and canonical byte order.
 - Whether the v2 container is columnar, row-oriented, or hybrid.
