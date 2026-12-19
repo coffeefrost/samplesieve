@@ -90,6 +90,19 @@ def test_parse_csv_enforces_sample_limit(monkeypatch):
         parse_numeric_column(b"value\n1\n2\n", "value")
 
 
+
+def test_output_csv_rejects_headers_that_collide_or_are_ambiguous():
+    with pytest.raises(ValueError, match="collide"):
+        build_output_csv([1.0], [1.0], {"original": (True,)})
+    with pytest.raises(ValueError, match="ignoring case"):
+        build_output_csv([1.0], [1.0], {"Alarm": (True,), "alarm": (False,)})
+
+
+def test_output_csv_neutralizes_formula_like_predicate_headers():
+    data = build_output_csv([1.0], [1.0], {" =HYPERLINK(\\\"https://example.invalid\\\")": (True,)})
+    headers = next(csv.reader(io.StringIO(data.decode("utf-8"))))
+    assert headers[-1].startswith("' =HYPERLINK(")
+
 def test_output_csv_rejects_misaligned_sample_arrays():
     with pytest.raises(ValueError, match="sample counts"):
         build_output_csv([1.0, 2.0], [1.0], {})

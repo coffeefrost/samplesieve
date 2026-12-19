@@ -117,9 +117,26 @@ def build_output_csv(
         raise ValueError("original and reconstructed sample counts must match")
     if any(len(mask) != len(values) for mask in masks.values()):
         raise ValueError("every predicate mask must match the sample count")
+    mask_names = list(masks)
+    if any(not isinstance(name, str) or not name.strip() for name in mask_names):
+        raise ValueError("predicate export headers must be non-empty strings")
+    folded_names = [name.casefold() for name in mask_names]
+    if len(set(folded_names)) != len(folded_names):
+        raise ValueError("predicate export headers must be unique ignoring case")
+    reserved_headers = {"sample_index", "original", "reconstructed", "absolute_error"}
+    if any(name in reserved_headers for name in folded_names):
+        raise ValueError("predicate export headers cannot collide with standard CSV columns")
+    # Spreadsheet applications may interpret formula-leading CSV headers as formulas.
+    # Prefix those names with an apostrophe so the downloaded report opens as text.
+    export_mask_names = [
+        "'" + name
+        if name.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@"))
+        else name
+        for name in mask_names
+    ]
     output = io.StringIO(newline="")
     writer = csv.writer(output)
-    writer.writerow(["sample_index", "original", "reconstructed", "absolute_error", *masks])
+    writer.writerow(["sample_index", "original", "reconstructed", "absolute_error", *export_mask_names])
     for index, (original, approximate) in enumerate(zip(values, reconstructed)):
         writer.writerow([
             index,
