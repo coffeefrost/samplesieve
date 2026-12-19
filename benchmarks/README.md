@@ -66,6 +66,10 @@ A true event is a maximal contiguous run of true samples; one false sample
 separates events. Event matches are one-to-one and require at least one shared
 original sample index. The report includes confusion counts and sample-wise
 precision/recall/F1/accuracy, plus event counts and event precision/recall/F1.
+Chronological one-to-one overlap matching is used; the ordered interval sweep
+maximizes the number of matched pairs, but does not optimize IoU or assert
+semantic equivalence. For matched pairs, onset, offset, and duration errors
+are absolute sample-index differences, not elapsed-time values.
 The JSON report stores these metrics under each tolerance's
 `predicate_fidelity` field; the CSV carries the same object as a JSON string
 in its `predicate_fidelity` column.

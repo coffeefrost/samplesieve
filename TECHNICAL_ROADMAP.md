@@ -60,6 +60,7 @@ References:
 - [x] Execute and review the first real USGS retrieval: 577 approved 15-minute observations from USGS-01646500 / parameter 00060, with source-page and derived-CSV hashes recorded. PR #20 adds a same-series comparison against a bounded previous-Snapshot research reference. This is one short hydrology series only; multi-site, seasonal, irregular/missing-data, and industrial evaluation remain open.
 - [x] Use real public telemetry with exact query, source, retrieval date, checksum, preprocessing, qualifiers, missing-value policy, and attribution for the first USGS sample.
 - [ ] Expand evaluation to multiple sites/seasons, sampling cadences, signal regimes, and missing/irregular data.
+- [x] Add event-level onset, offset, duration, and temporal-IoU reporting for overlap-matched registered-mask events; timing remains in sample indices unless cadence is verified.
 - [ ] Publish negative results and regressions as well as wins.
 
 ### Real-data candidate

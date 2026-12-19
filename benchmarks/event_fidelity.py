@@ -157,6 +157,7 @@ def event_metrics(
         "matched_event_details": matched_pairs,
     }
 
+
 def compare_masks(
     reference: Iterable[bool], observed: Iterable[bool]
 ) -> dict[str, dict[str, int | float | None]]:
