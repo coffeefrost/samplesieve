@@ -57,3 +57,31 @@ def test_source_audit_accepts_valid_zip_crc(tmp_path):
     with zipfile.ZipFile(archive, "w") as output:
         output.writestr("data.csv", "time,power\n2022-01-01,1\n")
     assert inspect_archive(archive)["zip_crc_check"] == "passed"
+
+
+
+def test_archive_inspects_greenbyte_preamble_and_semicolon_delimiter(tmp_path):
+    archive = tmp_path / "greenbyte.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        output.writestr(
+            "Turbine_Data.csv",
+            "# This file was exported by Greenbyte at 2023-08-15 14:16:56. See https://example.com\n"
+            "Timestamp;Power;Wind speed\n"
+            "2022-01-01 00:00;10.5;7.2\n"
+            "2022-01-01 00:10;11.0;7.4\n"
+            "2022-01-01 00:20;12.0;7.8\n",
+        )
+    member = inspect_archive(archive)["csv_members"][0]
+    assert member["columns"] == ["Timestamp", "Power", "Wind speed"]
+    assert member["delimiter"] == "semicolon"
+    assert member["preamble_lines_skipped"] == 1
+    assert member["first_three_row_widths"] == [3, 3, 3]
+    assert member["preview_widths_match_header"] is True
+
+
+def test_archive_rejects_unrecognized_single_column_csv(tmp_path):
+    archive = tmp_path / "bad.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        output.writestr("data.csv", "# export note\njust one column\n")
+    with pytest.raises(ValueError, match="could not identify"):
+        inspect_archive(archive)
