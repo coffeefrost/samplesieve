@@ -121,9 +121,24 @@ def test_summarize_rows_reports_aggregate_size_and_channel_counts():
         "samplesieve_encode_median_ms": 2.0,
     }
     rows = [
-        {**base, "channel": "A", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 90},
-        {**base, "channel": "A", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 110},
-        {**base, "channel": "B", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 60},
+        {
+            **base, "channel": "A", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 90,
+            "zlib_framed_raw_bytes": 110, "zlib_framed_gorilla_bytes": 90,
+            "zlib_framed_chimp_bytes": 80, "zlib_framed_chimp128_bytes": 75,
+            "zlib_framed_samplesieve_bytes": 100,
+        },
+        {
+            **base, "channel": "A", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 110,
+            "zlib_framed_raw_bytes": 110, "zlib_framed_gorilla_bytes": 90,
+            "zlib_framed_chimp_bytes": 80, "zlib_framed_chimp128_bytes": 75,
+            "zlib_framed_samplesieve_bytes": 120,
+        },
+        {
+            **base, "channel": "B", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 60,
+            "zlib_framed_raw_bytes": 110, "zlib_framed_gorilla_bytes": 100,
+            "zlib_framed_chimp_bytes": 90, "zlib_framed_chimp128_bytes": 85,
+            "zlib_framed_samplesieve_bytes": 70,
+        },
     ]
 
     summary = MODULE.summarize_rows(rows)["0.01"]
@@ -137,3 +152,12 @@ def test_summarize_rows_reports_aggregate_size_and_channel_counts():
     assert summary["channels_with_smaller_samplesieve_output"] == 1
     assert summary["channels_with_equal_output"] == 1
     assert summary["channels_with_larger_samplesieve_output"] == 0
+    assert summary["common_header_framed_record_bytes_total"] == {
+        "raw": 330, "gorilla": 280, "chimp": 250,
+        "chimp128": 235, "samplesieve": 290,
+    }
+    assert summary["common_header_framed_channel_comparison_vs_raw"]["samplesieve"] == {
+        "smaller_than_raw_channels": 1,
+        "equal_to_raw_channels": 1,
+        "larger_than_raw_channels": 0,
+    }
