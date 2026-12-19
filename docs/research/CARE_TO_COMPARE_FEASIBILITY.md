@@ -37,11 +37,11 @@ The v6 record also states that Farm A's `status_type_id` values are intended for
 ### Stage 1 — metadata and archive inventory (no extraction)
 - Query the Zenodo v6 record metadata and pin record ID, DOI, publication/modification dates, license, archive filename, byte size, and published checksum. The Zenodo version-specific API omits a human-facing version field; pin the immutable record ID and DOI instead.
 - An opt-in local verifier is implemented at `benchmarks/audit_care_archive.py`. It checks the complete archive MD5, exact 103-member manifest, duplicate/unsafe paths, ZIP CRCs, recording counts by farm, and uncompressed size without extracting the archive. It requires the user to supply the 5.5 GB archive; no automatic download is performed.
-- The expected 103 paths are pinned from a separately maintained public loader's v6 metadata manifest and must be checked against the actual archive before this manifest is treated as confirmed.
+- The expected 103 paths are pinned from a separately maintained public loader's v6 metadata manifest and must be checked against the actual archive before this manifest is treated as confirmed. A separate header inspector, `benchmarks/inspect_care_schema.py`, is now implemented with synthetic tests; it compares each farm's event labels, feature-description average signals, and all 95 recording headers without extracting measurement data. It has not yet been run against the publisher archive.
 - Do not upload source data or large artifacts to GitHub.
 
 ### Stage 2 — schema and representative-file audit
-- Inspect all CSV headers and row counts using streaming reads; summarize schemas by farm/feature-count family.
+- Inspect all 95 recording headers plus the farm event/feature tables; compare `_avg` header names with the feature-description table and record event-label counts. `benchmarks/inspect_care_schema.py` implements this header/metadata pass. Full row counts, timestamp ordering, cadence, missingness, and numeric-value validation remain a separate later pass.
 - Identify timestamp, asset, train/test, status, and measurement columns without guessing anonymized feature semantics.
 - Check timestamp ordering, duplicates, cadence, missingness, finite numeric values, and train/prediction boundary consistency.
 - Verify that linked datasets' anonymized asset IDs are handled as grouped assets. Respect each file's supplied `train_test` boundary; apply chronological splits only within a file's own sequence. Because event-file timestamps are independently anonymized, do not use cross-file timestamp sorting as a substitute for asset-aware grouping.
