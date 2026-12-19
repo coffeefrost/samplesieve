@@ -45,7 +45,7 @@ def test_csv_parser_rejects_ambiguous_or_invalid_input(data, message):
     ],
 )
 def test_numeric_column_fails_closed_on_bad_rows(raw, message):
-    data = f"value\n1\n{raw}\n".encode()
+    data = f"value\n1\n\u0022{raw}\u0022\n".encode()
     with pytest.raises(ValueError, match=message):
         parse_numeric_column(data, "value")
 
