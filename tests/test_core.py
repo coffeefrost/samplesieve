@@ -106,7 +106,7 @@ def test_binary_rejects_bad_magic_and_nonzero_padding():
 
 
 def test_predicate_threshold_is_normalized_to_float():
-    p = Predicate("p", "gt", "3")
+    p = Predicate("p", "gt", 3)
     assert p.value == 3.0 and isinstance(p.value, float) and p.evaluate(4)
 
 

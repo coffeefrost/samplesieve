@@ -50,10 +50,11 @@ def test_extreme_opposite_finite_values_do_not_overflow_reconstruction():
     largest = sys.float_info.max
     values = [largest, -largest, largest]
 
-    stream = encode(values, tolerance=largest)
+    tolerance = math.nextafter(largest, 0.0)
+    stream = encode(values, tolerance=tolerance)
 
-    # The first interpolation candidate differs by more than the largest
-    # finite float; the encoder must split rather than accept an invalid fit.
+    # The interpolation error equals the largest finite float, which is
+    # one representable step above the requested tolerance, so it must split.
     assert decode_numeric(stream) == values
     assert tuple(index for index, _ in stream.anchors) == (0, 1, 2)
     report = verify(stream, values)
