@@ -427,7 +427,7 @@ def iter_encode_online(
     does not model timestamps or missing data, and does not promise minimum
     anchor count. Candidate validation scans the pending segment, so total work
     is O(N * max_samples) in the worst case. A hard comparison ceiling bounds
-    CPU work; reduce max_samples for long or noisy streams. The iterator's
+    geometric candidate-validation comparisons; it is not a total CPU budget. The iterator's
     memory is bounded by the configured segment size and predicate-mask budget,
     not by total process RSS or memory retained by the caller.
 
