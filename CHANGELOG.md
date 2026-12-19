@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added experimental pull-based `iter_encode_chunks` with sample-count chunk limits and explicit input/source/encoding failure objects that retain pending samples; this is not a durable timestamp-aware streaming agent.
+
+- Reduced routine PR CI runner fan-out to two Ubuntu/Python test lanes while preserving the full cross-platform matrix and benchmark on scheduled/manual runs.
+
+- Updated pilot and commercialization documentation for the public MIT repository and the current experimental chunk iterator; v1 limitations and non-production status remain explicit.
+
 - Added a fixed 151-byte STC1 v1 golden vector, an independent test-side layout reader, and adversarial float tests for subnormals, signed zero, threshold adjacency, and extreme magnitudes. The format document records existing reference behavior; it is not a finalized interoperability standard.
 
 - Aligned predicate-threshold input coercion with sample normalization and hardened the numeric error-bound check with an exact-ratio tie-break for ambiguous binary64 tolerance equality.
