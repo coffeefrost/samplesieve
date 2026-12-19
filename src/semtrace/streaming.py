@@ -225,8 +225,14 @@ def _validate_online_segment(segment: OnlineSegment) -> None:
     encode((), segment.predicates, segment.tolerance)
     names = tuple(predicate.name for predicate in segment.predicates)
 
+    _check_mask_budget(segment.sample_count, len(segment.predicates))
     if not isinstance(segment.masks, tuple):
         raise ValueError("online segment masks must be a tuple")
+    if any(
+        not isinstance(entry, tuple) or len(entry) != 2
+        for entry in segment.masks
+    ):
+        raise ValueError("each online segment mask entry must contain a name and mask")
     if tuple(name for name, _ in segment.masks) != names:
         raise ValueError("online segment predicate metadata and masks do not match")
     mask_length = segment.end_index - segment.mask_start_index + 1
