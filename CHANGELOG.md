@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a fixed 151-byte STC1 v1 golden vector, an independent test-side layout reader, and adversarial float tests for subnormals, signed zero, threshold adjacency, and extreme magnitudes. The format document records existing reference behavior; it is not a finalized interoperability standard.
+
+- Aligned predicate-threshold input coercion with sample normalization and hardened the numeric error-bound check with an exact-ratio tie-break for ambiguous binary64 tolerance equality.
+
 - Added a reproducible USGS same-series benchmark comparison between SampleSieve v1 and a separate fixed-deviation previous-Snapshot historian reference, using common timestamp/value framing, zlib byte counts, maximum-error verification, and recorded limitations. No vendor-equivalence or production-performance claim.
 
 - Added a bounded, independently written previous-Snapshot archive reference for the PI/FactoryTalk-style fixed-deviation mode, with exact-rational maximum-error verification, timestamp-precision handling, and cross-platform regression/property tests. Research oracle only; no proprietary clone or production codec claim.

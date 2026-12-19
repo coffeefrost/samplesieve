@@ -32,6 +32,31 @@ _CRC = struct.Struct(">I")
 _OPS = {"gt", "ge", "lt", "le", "eq"}
 
 
+def _error_for_tolerance_check(left: float, right: float, tolerance: float) -> float:
+    """Return a comparison value that cannot falsely pass the supplied tolerance.
+
+    Subtraction of two finite binary64 values can round down to a tolerance
+    even when their exact represented-value difference is slightly larger.
+    Only that ambiguous equality case needs an integer-ratio comparison.
+    """
+    error = abs(left - right)
+    if error != tolerance:
+        return error
+
+    left_num, left_den = left.as_integer_ratio()
+    right_num, right_den = right.as_integer_ratio()
+    tolerance_num, tolerance_den = tolerance.as_integer_ratio()
+    common_den = max(left_den, right_den, tolerance_den)
+    exact_difference = abs(
+        left_num * (common_den // left_den)
+        - right_num * (common_den // right_den)
+    )
+    exact_tolerance = tolerance_num * (common_den // tolerance_den)
+    if exact_difference > exact_tolerance:
+        return math.nextafter(error, math.inf)
+    return error
+
+
 def _is_finite_number(value: object) -> bool:
     """Return whether value is a finite real number without leaking type/overflow errors."""
     if isinstance(value, bool) or not isinstance(value, (int, float)):
@@ -59,7 +84,7 @@ class Predicate:
             raise ValueError("predicate name must be valid UTF-8 text") from exc
         if not isinstance(self.op, str) or self.op not in _OPS:
             raise ValueError(f"unsupported predicate operator: {self.op}")
-        if isinstance(self.value, bool):
+        if isinstance(self.value, (bool, str, bytes, bytearray)):
             raise ValueError("predicate threshold must be a finite number")
         try:
             threshold = float(self.value)
@@ -181,7 +206,7 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
                 )
             fraction = (i - left) / (right - left)
             estimate = a * (1.0 - fraction) + b * fraction
-            err = abs(xs[i] - estimate)
+            err = _error_for_tolerance_check(xs[i], estimate, tolerance)
             if err > worst_err:
                 worst_i, worst_err = i, err
         if worst_err > tolerance:
@@ -229,7 +254,13 @@ def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
     if any(not math.isfinite(x) for x in xs):
         raise ValueError("original values must all be finite numbers")
     reconstructed = decode_numeric(stream)
-    max_error = max((abs(a - b) for a, b in zip(xs, reconstructed)), default=0.0)
+    max_error = max(
+        (
+            _error_for_tolerance_check(a, b, stream.max_error_bound)
+            for a, b in zip(xs, reconstructed)
+        ),
+        default=0.0,
+    )
     predicate_ok = all(_query_mask_unchecked(stream, p.name) == tuple(p.evaluate(x) for x in xs) for p in stream.predicates)
     anchors_ok = all(xs[i] == value for i, value in stream.anchors)
     bound_ok = max_error <= stream.max_error_bound

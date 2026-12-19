@@ -106,8 +106,14 @@ def test_binary_rejects_bad_magic_and_nonzero_padding():
 
 
 def test_predicate_threshold_is_normalized_to_float():
-    p = Predicate("p", "gt", "3")
+    p = Predicate("p", "gt", 3)
     assert p.value == 3.0 and isinstance(p.value, float) and p.evaluate(4)
+
+
+@pytest.mark.parametrize("value", [True, False, "3", b"3", bytearray(b"3")])
+def test_predicate_rejects_boolean_or_textual_threshold(value):
+    with pytest.raises(ValueError, match="finite number"):
+        Predicate("p", "gt", value)
 
 
 
@@ -499,3 +505,50 @@ def test_binary_round_trip_keeps_mask_identity_when_in_memory_order_differs():
     assert query_mask(restored, "positive") == tuple(x > 0.0 for x in values)
     assert query_mask(restored, "high") == tuple(x >= 3.0 for x in values)
     assert verify(restored, values)["passed"]
+
+
+def test_exact_numeric_error_bound_catches_sub_ulp_excess_at_max_finite_tolerance():
+    import sys
+    from semtrace.core import EncodedStream
+
+    largest = sys.float_info.max
+    smallest_subnormal = math.ulp(0.0)
+    original = [largest, -smallest_subnormal, largest]
+
+    encoded = encode(original, [], tolerance=largest)
+    assert tuple(index for index, _ in encoded.anchors) == (0, 1, 2)
+    assert verify(encoded, original)["passed"]
+
+    # An endpoint-only stream reconstructs the middle value as +largest.
+    # Float subtraction rounds (largest + smallest_subnormal) down to
+    # largest, but the exact represented-value difference is greater.
+    invalid = EncodedStream(
+        length=3,
+        anchors=((0, largest), (2, largest)),
+        predicates=(),
+        masks=(),
+        max_error_bound=largest,
+    )
+    report = verify(invalid, original)
+    assert math.isinf(report["numeric_max_error"])
+    assert not report["numeric_bound_ok"]
+    assert not report["passed"]
+
+
+@pytest.mark.parametrize(
+    "left,right,tolerance,should_exceed",
+    [
+        (1.0, -math.ulp(0.0), 1.0, True),
+        (1.0, math.ulp(0.0), 1.0, False),
+        (-1.0, math.ulp(0.0), 1.0, True),
+        (-1.0, -math.ulp(0.0), 1.0, False),
+        (1.0, 0.0, 1.0, False),
+    ],
+)
+def test_exact_ratio_tie_break_distinguishes_just_above_and_below_tolerance(
+    left, right, tolerance, should_exceed
+):
+    from semtrace.core import _error_for_tolerance_check
+
+    checked_error = _error_for_tolerance_check(left, right, tolerance)
+    assert (checked_error > tolerance) is should_exceed
