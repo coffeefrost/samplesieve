@@ -4,6 +4,7 @@ on:
   workflow_dispatch:
   # Push-triggered only when this workflow definition changes. The 485 MB
   # source archive is intentionally not re-downloaded for ordinary code edits.
+  # This run also verifies the observed-values/missingness split in the matcher.
   push:
     branches:
       - docs/refresh-project-state-dec-19
