@@ -119,6 +119,18 @@ A lossy segment is permitted only when all inputs meet the channel profile and t
 
 A decoder must validate version, lengths, channel/sample references, ordering, timestamp ranges, quality states, predicate digests, and resource ceilings before allocating large structures. Unknown mandatory fields/features reject decoding. Unknown optional extension fields must be preserved by a pass-through reader or cause a clearly reported unsupported-feature outcome; they must never be silently discarded in a read-modify-write path.
 
+## Standards cross-check findings (non-normative)
+
+The proposed profile has been cross-checked against OPC UA DataValue semantics, Sparkplug 3.0, and UCUM 2.3. This review does not approve a v2 schema or override the decisions below. See [ADR 0003](0003-v2-standards-crosswalk.md) for the source references and required conformance matrix.
+
+The cross-check found three gaps that must be resolved before implementation:
+
+1. **Time roles:** a source event timestamp, a source message publication timestamp, and a first trusted gateway receive timestamp can all differ. The current event_time/receive_time pair may need a separate transport_time.
+2. **Time precision and absence:** OPC UA includes an additional timestamp component in 10-picosecond increments, beyond the proposed nanosecond fraction. OPC UA sourceTimestamp can also be null. The profile must not silently round the former or substitute serverTimestamp for the latter.
+3. **Sequence and quality provenance:** protocol sequence values may wrap or reset and must be namespaced by source/session. Quality normalization must preserve original codes and must follow source-specific semantics; an absent status field is not globally equivalent to GOOD.
+
+No implementation should select a wire representation or discard the additional source fields until these questions are resolved against a named integration.
+
 ## Conformance cases required before implementation
 
 The logical schema and test vectors must cover, at minimum:
@@ -137,6 +149,8 @@ The logical schema and test vectors must cover, at minimum:
 12. Cross-implementation conformance vectors before any public wire-format claim.
 
 ## Open decisions deliberately not made here
+
+ADR 0003 expands the unresolved time/quality/unit/sequence crosswalk. In particular, do not freeze a nanosecond-only timestamp representation or event_time/receive_time-only model before review.
 
 - JSON Schema, CBOR, Protocol Buffers, FlatBuffers, or another interchange/schema technology.
 - Binary layout, compression framing, indexes, checksums, cryptographic authentication, and encryption.

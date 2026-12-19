@@ -2,9 +2,9 @@
 
 ## Unreleased
 
-- Added advisory cross-process writer exclusion for local SSJ1 journals using a persistent sibling lock file (`flock` on POSIX, one-byte `msvcrt` lock on Windows). Separate cooperating writers for the same resolved path are rejected; this is not a distributed lock.
+- Added an interoperability crosswalk for the proposed v2 telemetry model, covering OPC UA source/server timestamps and 10-picosecond adjustments, Sparkplug metric versus payload timestamps and 8-bit sequence rollover semantics, and UCUM versioned unit terms. This is a design review only; no v2 schema or wire format is approved.
 
-- Added a persistent local advisory lock for SSJ1 writers: POSIX `flock` and Windows one-byte `msvcrt` locking reject a second cooperating process for the same resolved path. The lock file is retained after close; readers remain lock-free and report incomplete frames if they race an active append.
+- Added advisory cross-process writer exclusion for local SSJ1 journals using a persistent sibling lock file (`flock` on POSIX, one-byte `msvcrt` lock on Windows). Separate cooperating writers for the same resolved path are rejected; this is not a distributed lock.
 
 - Added an experimental SSJ1 local append-only chunk journal with sequenced STC1 frames, CRC-32 validation, explicit incomplete-tail detection and opt-in trailing-partial repair. Single-writer local persistence only; not a production durability guarantee.
 

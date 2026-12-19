@@ -72,11 +72,11 @@ USGS legacy WaterServices is scheduled to shut down on 2027-02-22. Do not build 
 
 **Exit criteria:** timestamp and channel semantics are explicit, tested, and losslessly round-trip.
 
-Design a v2 format rather than silently changing v1. [ADR 0001](docs/adr/0001-timestamped-multichannel-v2.md) proposes the logical model; [ADR 0002](docs/adr/0002-v2-time-quality-semantics.md) proposes a conservative first profile for timestamp, quality, type, unit, gap, and three-state predicate semantics. Both are design proposals requiring independent schema review, not approved wire-format specifications. ADR 0002 deliberately limits lossy encoding to finite binary64 GOOD-quality segments with declared units; unsupported values require raw pass-through or explicit rejection.
+Design a v2 format rather than silently changing v1. [ADR 0001](docs/adr/0001-timestamped-multichannel-v2.md) proposes the logical model; [ADR 0002](docs/adr/0002-v2-time-quality-semantics.md) proposes a conservative first profile; [ADR 0003](docs/adr/0003-v2-standards-crosswalk.md) records OPC UA, Sparkplug 3.0, and UCUM source-semantics gaps. These are design proposals requiring independent schema review, not approved wire-format specifications. ADR 0002 deliberately limits lossy encoding to finite binary64 GOOD-quality segments with declared units; unsupported values require raw pass-through or explicit rejection.
 
-- Signed 64-bit integer timestamps with explicit unit and epoch; normalize interchange timestamps to UTC while preserving source-time metadata when needed.
-- Distinguish event/sample time from ingestion/receive time.
-- Explicit source, device, channel, sequence, unit, and schema identifiers.
+- Candidate signed 64-bit integer timestamps with explicit unit and epoch; normalize interchange timestamps to UTC while preserving source-time metadata when needed. Final precision is unresolved because OPC UA can carry 10-picosecond adjustments beyond nanoseconds.
+- Distinguish source event/sample time, source message/transport publication time, and first trusted ingestion/receive time. Do not substitute one for another; decide how source event time can be absent.
+- Explicit source, device, channel, session/epoch-scoped source sequence, unit, and schema identifiers. Preserve protocol rollover/reset rules separately from SampleSieve's local journal sequence.
 - Define strictly increasing, duplicate, out-of-order, missing, and late timestamp behavior.
 - Represent gaps explicitly; never interpolate across unknown outages without an explicit policy.
 - Support irregular intervals without assuming uniform sample spacing.
