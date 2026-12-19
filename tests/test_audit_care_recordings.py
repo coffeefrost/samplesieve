@@ -127,3 +127,22 @@ def test_streaming_audit_reports_malformed_short_rows(tmp_path):
     recording = report["farms"]["C"]["recordings"][0]
     assert recording["row_count"] == 4
     assert recording["malformed_rows"] == 1
+
+
+
+def test_streaming_audit_separates_nonnumeric_from_missing_and_nonfinite(tmp_path):
+    archive = tmp_path / "care.zip"
+    members = _make_archive(archive)
+    rewritten = tmp_path / "rewritten.zip"
+    with ZipFile(archive) as source, ZipFile(rewritten, "w") as target:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            if item.filename.endswith("datasets/0.csv") and "Wind Farm B" in item.filename:
+                data = data.replace(b";10.5\\n", b";not-a-number\\n")
+            target.writestr(item.filename, data)
+
+    report = audit_recordings(rewritten, expected_files=members)
+    recording = report["farms"]["B"]["recordings"][0]
+    assert recording["average_channel_missing_cells"] == {"power_avg": 1}
+    assert recording["average_channel_nonnumeric_cells"] == {"power_avg": 1}
+    assert recording["average_channel_nonfinite_cells"] == {"power_avg": 1}
