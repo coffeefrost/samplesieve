@@ -60,7 +60,7 @@ def test_match_audit_does_not_call_nonmatch_aggregation(tmp_path, monkeypatch):
     result = audit(archive, sample)
     candidate = result["comparison"]["candidates"][0]
     assert candidate["complete_match_within_tolerance"] is False
-    assert "does not prove site aggregation" in result["interpretation_limits"][1]
+    assert any("does not prove site aggregation" in item for item in result["interpretation_limits"])
 
 
 def test_match_audit_detects_extra_turbine_rows(tmp_path, monkeypatch):
