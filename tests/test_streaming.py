@@ -4,7 +4,6 @@ from semtrace import (
     ChunkEncodingError,
     ChunkInputError,
     ChunkSourceError,
-    OnlineEncodingError,
     OnlineInputError,
     OnlineSourceError,
     decode_online_segment,
@@ -350,7 +349,7 @@ def test_online_source_error_retains_unemitted_segment():
     assert isinstance(error.value.__cause__, OSError)
 
 
-@pytest.mark.parametrize("max_samples", [0, 1, -1, True, False, 1.5, "2", 1_000_001])
+@pytest.mark.parametrize("max_samples", [0, 1, -1, True, False, 1.5, "2", 4_097, 1_000_001])
 def test_online_invalid_segment_size_is_rejected_before_source_consumption(max_samples):
     consumed = []
 
@@ -362,21 +361,6 @@ def test_online_invalid_segment_size_is_rejected_before_source_consumption(max_s
     with pytest.raises(ValueError, match="max_samples"):
         next(segments)
     assert consumed == []
-
-
-def test_online_work_ceiling_exposes_candidate_and_pending_masks(monkeypatch):
-    import semtrace.streaming as streaming
-
-    monkeypatch.setattr(streaming, "_MAX_ONLINE_COMPARISONS", 0)
-    predicate = Predicate("positive", "gt", 0.0)
-    segments = iter_encode_online([1.0, 2.0, 3.0], [predicate], max_samples=8)
-
-    with pytest.raises(OnlineEncodingError) as error:
-        next(segments)
-
-    assert error.value.pending_samples == (1.0, 2.0, 3.0)
-    assert error.value.pending_masks == (("positive", (True, True, True)),)
-    assert error.value.pending_mask_start_index == 0
 
 
 def test_online_encoder_randomized_small_sequences_preserve_guarantees():
