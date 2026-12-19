@@ -62,7 +62,7 @@ def read_small_csv(path: Path) -> dict:
 
 def _inspect_csv_member(archive: zipfile.ZipFile, member: zipfile.ZipInfo) -> dict:
     """Find the real delimited header after any Greenbyte export preamble."""
-    delimiters = {",": "comma", ";": "semicolon", "\\t": "tab"}
+    delimiters = {",": "comma", ";": "semicolon", "\t": "tab"}
     with archive.open(member) as binary:
         text = io.TextIOWrapper(binary, encoding="utf-8-sig", newline="")
         prefix = []
