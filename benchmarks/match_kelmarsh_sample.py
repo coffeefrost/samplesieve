@@ -159,7 +159,7 @@ def iter_turbine_rows(archive: zipfile.ZipFile, member: zipfile.ZipInfo):
         text = io.TextIOWrapper(binary, encoding="utf-8-sig", newline="")
         for _ in range(schema["header_line_number"] - 1):
             next(text, None)
-        delimiter = { "comma": ",", "semicolon": ";", "tab": "\\t" }[schema["delimiter"]]
+        delimiter = { "comma": ",", "semicolon": ";", "tab": "\t" }[schema["delimiter"]]
         reader = csv.DictReader(text, delimiter=delimiter)
         if reader.fieldnames != schema["columns"]:
             raise ValueError(f"{member.filename}: header changed between schema and data pass")
