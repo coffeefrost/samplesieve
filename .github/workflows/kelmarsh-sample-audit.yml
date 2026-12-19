@@ -32,7 +32,7 @@ jobs:
             --output kelmarsh-audit/metadata-audit.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: kelmarsh-sample-metadata-\${{ github.run_id }}
+          name: kelmarsh-sample-metadata-${{ github.run_id }}
           path: kelmarsh-audit/metadata-audit.json
           if-no-files-found: error
           retention-days: 30
