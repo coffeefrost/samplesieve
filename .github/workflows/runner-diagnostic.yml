@@ -1,0 +1,17 @@
+name: Runner diagnostic
+
+on:
+  pull_request:
+
+permissions: {}
+
+jobs:
+  minimal-runner-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Confirm runner can execute a shell command
+        run: |
+          echo "samplesieve-runner-smoke-ok"
+          python --version
+          uname -srm
