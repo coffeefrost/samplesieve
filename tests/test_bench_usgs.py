@@ -8,6 +8,27 @@ import pytest
 from benchmarks.bench_usgs import load_series
 
 
+def test_benchmark_sweep_rejects_invalid_thresholds_and_tolerances():
+    from benchmarks.bench_usgs import validate_sweep
+
+    with pytest.raises(ValueError, match="thresholds must be finite and unique"):
+        validate_sweep((8.0, float("nan")), (0.5, 1.0))
+    with pytest.raises(ValueError, match="thresholds must be finite and unique"):
+        validate_sweep((8.0, 8.0), (0.5, 1.0))
+    with pytest.raises(ValueError, match="tolerances must be finite, positive, and unique"):
+        validate_sweep((8.0, 10.0), (0.5, 0.0))
+    with pytest.raises(ValueError, match="tolerances must be finite, positive, and unique"):
+        validate_sweep((8.0, 10.0), (0.5, 0.5))
+
+
+def test_benchmark_sweep_accepts_station_specific_values():
+    from benchmarks.bench_usgs import validate_sweep
+
+    assert validate_sweep((8.0, 10.0), (0.1, 0.25, 0.5, 1.0)) == (
+        (8.0, 10.0), (0.1, 0.25, 0.5, 1.0)
+    )
+
+
 _COLUMNS = [
     "time",
     "value",
