@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added sample-level and contiguous-event fidelity metrics to the USGS benchmark, comparing exact registered masks with the same predicates re-applied to reconstructed numeric values. The matching algorithm is exhaustively tested against an independent dynamic-programming oracle for every pair of Boolean masks up to six samples (5,461 pairs). This distinguishes exact registered-mask preservation from downstream detection on the approximate waveform; no v1 API or binary-format change.
+
 - Added experimental pull-based `iter_encode_chunks` with sample-count chunk limits and explicit input/source/encoding failure objects that retain pending samples; this is not a durable timestamp-aware streaming agent.
 
 - Reduced routine PR CI runner fan-out to two Ubuntu/Python test lanes while preserving the full cross-platform matrix and benchmark on scheduled/manual runs.

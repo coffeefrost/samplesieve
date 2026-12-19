@@ -3,7 +3,7 @@
 **Project:** SampleSieve  
 **Repository:** https://github.com/coffeefrost/samplesieve  
 **Checkpoint reviewed:** 2026-12-19  
-**Main commit at checkpoint:** `744a5240356a9ae049a163f91081a4eed2e4aaa2` (PR #38; post-merge tests, CodeQL, and Workflow security passed)  
+**Main commit at checkpoint:** `9b69a9b5a1a866193cc1a776097839230661addc` (PR #39; post-merge main tests and security scans are running)  
 **Product maturity:** experimental Python reference codec; not production-ready.
 
 This file is the continuity record for future engineering sessions. Update it whenever a material decision, verified result, or project status changes. The repository and its tests are the source of truth; never infer completion from this checkpoint alone.
@@ -25,6 +25,9 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 - No package release or deployment has been made.
 
 - Core v1 codec, encode/decode/verify, binary serialization, structural validation, CRC-32 corruption detection, resource limits, exact registered masks, CLI demo, and regression/property tests exist.
+- **PR #28 event-fidelity benchmark:** added sample-level confusion/precision/recall/F1/accuracy and contiguous-event precision/recall/F1 comparisons between original predicate truth and the decoded numeric waveform re-thresholded at the same registered thresholds. The one-to-one event matching rule is exhaustively tested against an independent dynamic-programming oracle for every pair of Boolean masks up to six samples (5,461 pairs). PR #28 merged as `ca6792df9316eb81f424313f6448b36e0cbfc5ca`; the exact head passed all 18 test/fuzz/benchmark/dependency-audit jobs, CodeQL, and Workflow security.
+- **USGS event-fidelity run:** Actions run [#50441346412](https://github.com/coffeefrost/samplesieve/actions/runs/50441346412) re-acquired the same 577 approved observations and ran the updated benchmark end-to-end. Registered masks were exact at all four tolerances. Re-thresholding the approximate waveform missed 2 of 151 positive samples for the experimental >=8,000 ft³/s predicate at tolerances 50 and 100, even though the event score stayed 1.0; the >=9,000 predicate had no sample misses. This is one public site/week, not industrial validation. See [event-fidelity results](../benchmarks/REAL_DATA_RESULTS.md#event-fidelity-analysis-addendum).
+
 - **PR #11 correctness fix:** `to_bytes()` now serializes bit-packed masks in predicate-metadata order, so a valid `EncodedStream` with reordered in-memory mask tuples cannot silently reassign predicate identities after binary round-trip. Regression test added. Merged as `2c8940e2f3f863ecfd1c0a468ab15121186e40b0`.
 - Synthetic benchmark report: [benchmarks/RESULTS.md](../benchmarks/RESULTS.md). It compares SampleSieve with raw/zlib, Gorilla, Chimp, and Chimp128 on five synthetic signals. SampleSieve is compact on smooth/periodic signals, expands high-entropy noise, and is slower to encode than the lossless comparison libraries in the reported short runs. These are synthetic results, not industrial validation.
 - First real-data benchmark: USGS-01646500, parameter 00060, 577 approved 15-minute discharge observations over 2024-01-01 through 2024-01-07. [Real-data report](../benchmarks/REAL_DATA_RESULTS.md) records source hashes, exact masks, tolerances, sizes, timings, and limitations. At 100 ft³/s tolerance, zlib(SampleSieve) was 396 bytes vs 408 bytes for zlib(raw), a 12-byte/2.9% reduction; at tighter tolerances it was larger. SampleSieve encoded more slowly than the tested lossless libraries. This is one public hydrology sample, not industrial validation or a robust storage advantage.
