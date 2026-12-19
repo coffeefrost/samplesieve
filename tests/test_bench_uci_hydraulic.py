@@ -47,11 +47,11 @@ def test_channel_units_and_physical_quantities_cover_every_channel():
 
 
 
-def _small_archive(path, *, ce=b"1.0\\t2.0\\n", cp=b"3.0\\t4.0\\t5.0\\n"):
+def _small_archive(path, *, ce=b"1.0\t2.0\n", cp=b"3.0\t4.0\t5.0\n"):
     with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
         archive.writestr("CE.txt", ce)
         archive.writestr("CP.txt", cp)
-        archive.writestr("profile.txt", "1 2 3 4 5\\n")
+        archive.writestr("profile.txt", "1 2 3 4 5\n")
         archive.writestr("description.txt", "test fixture")
         archive.writestr("documentation.txt", "test fixture")
 
@@ -83,7 +83,7 @@ def test_load_selected_cycles_accepts_valid_native_width_archive(tmp_path, monke
 def test_load_selected_cycles_rejects_wrong_native_width(tmp_path, monkeypatch):
     _configure_small_archive(monkeypatch)
     path = tmp_path / "wrong-width.zip"
-    _small_archive(path, ce=b"1.0\\t2.0\\t3.0\\n")
+    _small_archive(path, ce=b"1.0\t2.0\t3.0\n")
 
     with zipfile.ZipFile(path) as archive:
         with pytest.raises(ValueError, match="width 3 != expected 2"):
@@ -93,7 +93,7 @@ def test_load_selected_cycles_rejects_wrong_native_width(tmp_path, monkeypatch):
 def test_load_selected_cycles_rejects_non_finite_selected_values(tmp_path, monkeypatch):
     _configure_small_archive(monkeypatch)
     path = tmp_path / "non-finite.zip"
-    _small_archive(path, ce=b"1.0\\tnan\\n")
+    _small_archive(path, ce=b"1.0\tnan\n")
 
     with zipfile.ZipFile(path) as archive:
         with pytest.raises(ValueError, match="non-finite"):
