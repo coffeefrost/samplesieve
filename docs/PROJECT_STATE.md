@@ -3,7 +3,7 @@
 **Project:** SampleSieve  
 **Repository:** https://github.com/coffeefrost/samplesieve  
 **Checkpoint reviewed:** 2026-12-19  
-**Main commit at checkpoint:** `7faa25cf088654d76125064c699575ed2b757e1d` (PR #49; changelog and project checkpoint correction merged; main-branch validation passed)  
+**Main commit at checkpoint:** `9ebd746285dff0eae1e550bf15c367f1f24edb7b` (PR #54; explicit USGS time-series selection; latest main commit verified 2026-12-19)  
 **Product maturity:** experimental Python reference codec; not production-ready.
 
 This file is the continuity record for future engineering sessions. Update it whenever a material decision, verified result, or project status changes. The repository and its tests are the source of truth; never infer completion from this checkpoint alone.
@@ -13,6 +13,37 @@ This file is the continuity record for future engineering sessions. Update it wh
 SampleSieve approximates numeric time-series samples with a bounded absolute error at the original sampled indices and preserves exact Boolean masks for predicates registered before encoding. It does not discover unregistered events, guarantee behavior between samples, or currently provide a production streaming service, timestamped multichannel format, historian replacement, alarm system, or safety controller.
 
 Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not rename casually.
+
+## Current research checkpoint — 2026-12-19
+
+This section supersedes the older open-PR and next-work status below. The main branch remains the stable reference; the research branches listed here are drafts and have not been merged.
+
+### Verified since the previous checkpoint
+
+- **PR #55 — UCI hydraulic native-rate adapter (draft/open):** adds strict archive/member and channel-width checks and benchmarks selected native-rate cycle/channel records. It is a pilot subset, not the complete 2,205-cycle dataset.
+- **PR #56 — UCI benchmark hardening (draft/open):** adds common metadata framing and corrected native codec accounting. The 24-cycle pilot covers 17 channels and three tolerance fractions. SampleSieve is substantially larger than zlib(raw) at 0.001 tolerance (+502.7%), larger at 0.01 (+27.1%), and smaller at 0.05 (-84.1%); at 0.05 it is smaller on 16 of 17 channels. SampleSieve encoding is slower than Gorilla, Chimp, and Chimp128 in this pilot. This is not a general win or a full-dataset benchmark.
+- **PR #57 — independent USGS audit (draft/open):** strict single-series acquisition and provenance checks for USGS-01491000, correctly identified as CHOPTANK RIVER NEAR GREENSBORO, MD.
+- **PR #58 — Choptank seasonal validation (draft/open):** validates two separate seven-day windows (2024-09-01 to 2024-09-08 and 2025-03-01 to 2025-03-08), each with 673 approved observations at 15-minute cadence and no missing, duplicate, or out-of-order observations.
+- **PR #59 — Choptank benchmark (draft/open):** benchmarks the two seasons with explicit station-specific thresholds and tolerance sweeps. Results are mixed; neither SampleSieve nor the previous-Snapshot reference consistently wins. Registered masks are exact, but re-thresholding the lossy waveform can miss positive samples/events at looser tolerances. See [real-data results](../benchmarks/REAL_DATA_RESULTS.md).
+- **PR #60 — second USGS site (draft/open):** adds USGS-01646500 (Potomac River) for 2024-09-01 to 2024-09-08. Its independent audit passed: 673 approved observations, 15-minute cadence, no missing/duplicate/out-of-order observations, and raw/derived hashes verified.
+- **PR #61 — NASA IMS acquisition (draft/open):** outer archive acquired from NASA Open Data after the PCoE S3 mirror returned HTTP 403. Archive size 1,061,902,801 bytes; SHA-256 `6cb42c263b0281c725abf99f4b9fcf49915c949f31dbd2333877dc2e06ce9ec2`; outer ZIP CRC test passed. Nested RAR extraction and snapshot audit are still in progress at this checkpoint; no NASA waveform benchmark or channel mapping is claimed. Filename timestamps are preserved as timezone-unspecified values. The archive's third-experiment nesting and README/file-count discrepancy require explicit reporting before benchmark selection.
+- **PR #52 — repeated online-vs-batch research (draft/open):** remains a controlled research comparison; outputs are not assumed equivalent.
+- **Latest PR #61 validation head:** `8beb3d91e89c9e85280807546926c4192570bc87`. On its latest test run, Python 3.11 core tests/build, Python 3.14 macOS/Windows journal tests, USGS audit, dependency/security audit, and 1,000-iteration PR fuzz smoke passed; Python 3.15 build lane was still running when this checkpoint was written. The NASA extraction workflow was also still running.
+- **No research PR #52 or #55–#61 is merged.** Keep these changes isolated until the exact current head has completed all required checks and received independent review. Do not treat a green run from an older head as validation for a newer commit.
+
+### Repository safety and product status
+
+- The repository is public and MIT-licensed; the existing codec is non-exclusive. No package release, production deployment, or validated customer ROI exists.
+- The default branch API reports `protected: false`; no branch protection is enabled on `main` at this checkpoint. The GitHub integration cannot configure branch protection. The repository owner should enable PR-required changes and required checks (tests, CodeQL, Workflow security), require resolved review conversations, and block force-push/deletion.
+- The current product boundary remains the finite-batch STC1 reference codec plus experimental chunk iterator, online segment prototype, and local SSJ1 journal. None provides a production timestamp-aware, multichannel, durable ingestion service or total process-RSS bound.
+- Commercialization and pilot documents remain hypotheses/offers for an offline, one-channel v1 evaluation. Public benchmark evidence is limited to synthetic signals, a small UCI hydraulic subset, and short public USGS hydrology series. It does not establish industrial superiority or customer demand.
+
+### Next work
+
+1. Finish and independently inspect the NASA IMS nested extraction/readme/structure artifact. Fail closed on shape or data-quality inconsistencies.
+2. Only after that audit passes, add a deterministic, snapshot-preserving NASA numeric benchmark with explicit channel and sampling metadata, a documented early/middle/late selection across all three experiments, and common framing across baselines. Do not invent alarm thresholds; keep registered-mask behavior as a separate, explicitly synthetic test unless source-grounded event rules exist.
+3. Re-run the exact-head test, security, fuzz, and workflow checks after any changes; keep research PRs draft until independently reviewed.
+4. Fix the default-branch protection gap in GitHub repository settings before treating the project as ready for outside contributions or release.
 
 ## Verified engineering state
 
