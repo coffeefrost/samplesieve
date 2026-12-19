@@ -23,10 +23,18 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p nasa-ims-audit
-          curl --fail --location --retry 3 --retry-all-errors --connect-timeout 30 --max-time 2100 \
+          source_url="https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip"
+          if ! curl --fail --location --retry 2 --retry-all-errors --connect-timeout 30 --max-time 2100 \
             --user-agent "SampleSieve-research/1.0 (public dataset audit)" \
-            "https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip" \
-            --output nasa-ims-audit/4-bearings.zip
+            "$source_url" --output nasa-ims-audit/4-bearings.zip; then
+            echo "Primary NASA PCoE mirror unavailable; trying NASA Open Data distribution."
+            source_url="https://data.nasa.gov/docs/legacy/IMS.zip"
+            rm -f nasa-ims-audit/4-bearings.zip
+            curl --fail --location --retry 2 --retry-all-errors --connect-timeout 30 --max-time 2100 \
+              --user-agent "SampleSieve-research/1.0 (public dataset audit)" \
+              "$source_url" --output nasa-ims-audit/4-bearings.zip
+          fi
+          echo "$source_url" | tee nasa-ims-audit/source-url.txt
           test -s nasa-ims-audit/4-bearings.zip
           bytes="$(stat -c '%s' nasa-ims-audit/4-bearings.zip)"
           echo "Downloaded archive bytes: $bytes"
@@ -81,7 +89,7 @@ jobs:
                   if item["name"].lower().endswith((".7z", ".rar", ".zip", ".tar", ".gz"))
               ]
               manifest = {
-                  "source_url": "https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip",
+                  "source_url": Path("nasa-ims-audit/source-url.txt").read_text(encoding="utf-8").strip(),
                   "source_landing_page": "https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/",
                   "archive_name": archive.name,
                   "archive_bytes": archive.stat().st_size,
@@ -105,6 +113,7 @@ jobs:
         with:
           name: nasa-ims-acquisition-audit-${{ github.sha }}
           path: |
+            nasa-ims-audit/source-url.txt
             nasa-ims-audit/archive.sha256
             nasa-ims-audit/archive.file
             nasa-ims-audit/archive-manifest.json
