@@ -36,10 +36,10 @@ def parse_timestamp(value: str):
         return None
 
 
-def audit(path: Path) -> dict:
+def audit(path: Path, expected_md5: str = EXPECTED_MD5) -> dict:
     actual_md5 = digest(path, "md5")
-    if actual_md5 != EXPECTED_MD5:
-        raise ValueError(f"source MD5 mismatch: expected {EXPECTED_MD5}, got {actual_md5}")
+    if actual_md5 != expected_md5:
+        raise ValueError(f"source MD5 mismatch: expected {expected_md5}, got {actual_md5}")
 
     with path.open("r", encoding="utf-8-sig", newline="") as handle:
         reader = csv.DictReader(handle)
@@ -112,7 +112,7 @@ def audit(path: Path) -> dict:
         "source": {
             "doi": SOURCE_DOI,
             "file": path.name,
-            "expected_md5": EXPECTED_MD5,
+            "expected_md5": expected_md5,
             "actual_md5": actual_md5,
             "sha256": digest(path, "sha256"),
             "bytes": path.stat().st_size,
@@ -140,8 +140,9 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--expected-md5", default=EXPECTED_MD5)
     args = parser.parse_args()
-    result = audit(args.input)
+    result = audit(args.input, args.expected_md5)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({
