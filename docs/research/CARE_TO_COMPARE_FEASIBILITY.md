@@ -25,8 +25,8 @@ The v6 record also states that Farm A's `status_type_id` values are intended for
 ## Material caveats
 
 1. **Do not confuse this with a codec benchmark.** CARE is an anomaly-detection dataset and publishes its own CARE scoring method. SampleSieve must report compression, reconstruction error, exact registered-mask fidelity, and downstream re-thresholding effects separately. It must not claim to beat CARE anomaly-detection methods.
-2. **Labels are not uniform ground truth.** The paper says anomaly starts in Farm A were inferred from fault-logbook start timestamps and preceding signal analysis; starts for Farms B/C used data analysis, operator feedback, service reports, and expert knowledge. Event timing precision therefore differs by farm.
-3. **Time is anonymized.** Farm B/C timestamps are shifted by years, preserving seasonal consistency but distorting chronological order. Do not infer real calendar dates, cross-farm chronology, or incident timing.
+2. **Separate event labels from status labels.** `event_label` is the event-level target for whether the prediction section contains an anomaly; `status_type_id` is a timestamp-level operating-state label, primarily useful for training-data filtering. For Farm A, status labels should largely be ignored during prediction-time evaluation because they derive from failure-log information. For Farms B/C, abnormal status timestamps are excluded from parts of CARE pointwise evaluation, while status-0 timestamps inside a labelled anomaly window can still be anomalous ground truth. Never substitute one label field for the other. The paper says anomaly starts in Farm A were inferred from fault-logbook timestamps and preceding signal analysis; starts for Farms B/C used data analysis, operator feedback, service reports, and expert knowledge, so timing precision differs by farm.
+3. **Time is anonymized per event file.** Farm B/C timestamps are shifted by years, and the FAQ notes that different event files can have overlapping timestamp ranges because anonymization was applied per file. True chronological order across event files for one asset generally cannot be reconstructed. Do not sort or split separate files as if their timestamps formed one global timeline, and do not infer real calendar dates, cross-farm chronology, or incident timing.
 4. **Asset IDs are anonymized.** They can link datasets from the same turbine, but do not reveal real identities or turbine types.
 5. **Feature semantics differ by farm.** Farms A/B/C have 86/257/957 features. Many sensor names are anonymized; only selected power, reactive-power, and wind-speed variables remain recognizable. Power and reactive-power features are scaled by rated power. Do not compare unrelated feature indices across farms as if they were the same physical channel.
 6. **Status categories require explicit handling.** The paper describes status 0 as normal operation, 2 as idling, and 1/3/4/5 as non-normal operational conditions. Status 2 is nevertheless marked “considered normal” in the paper's status table. Preserve the source's own labels and separately document any alternative mask policy; never silently collapse status categories.
@@ -44,7 +44,7 @@ The v6 record also states that Farm A's `status_type_id` values are intended for
 - Inspect all CSV headers and row counts using streaming reads; summarize schemas by farm/feature-count family.
 - Identify timestamp, asset, train/test, status, and measurement columns without guessing anonymized feature semantics.
 - Check timestamp ordering, duplicates, cadence, missingness, finite numeric values, and train/prediction boundary consistency.
-- Verify that linked datasets' anonymized asset IDs are handled as grouped assets and prevent train/test leakage across the same asset.
+- Verify that linked datasets' anonymized asset IDs are handled as grouped assets. Respect each file's supplied `train_test` boundary; apply chronological splits only within a file's own sequence. Because event-file timestamps are independently anonymized, do not use cross-file timestamp sorting as a substitute for asset-aware grouping.
 - Audit anomaly window start/end definitions against the paper; do not invent point-level labels beyond source-provided status/event boundaries.
 
 ### Stage 3 — preregistered SampleSieve evaluation
@@ -53,7 +53,7 @@ The v6 record also states that Farm A's `status_type_id` values are intended for
 - Compare against Gorilla, Chimp, Chimp128, zlib(raw float64), and other justified baselines using equivalent precision and complete framing accounting.
 - Report byte size, encode/decode time, maximum observed error, and registered-mask exactness separately.
 - Compare original status/event masks with registered masks and with masks recomputed from decoded values; report false positives/negatives and event timing in sample indices unless cadence is verified.
-- Split by turbine/asset and chronology; do not allow rows from the same asset or adjacent time window to leak between tuning and held-out evaluation.
+- Hold out assets where the research question requires cross-turbine generalization. Within a recording, preserve the supplied train/prediction split and chronological order; do not claim a global chronological split across separately anonymized event files.
 
 ### Stage 4 — decision gate
 Proceed to full evaluation only if the archive checksum, license, schemas, and label semantics are reproducible; a manageable sample can be read without ambiguous feature mapping; and the benchmark protocol is frozen before observing performance. Publish negative results and all exclusions.
@@ -64,3 +64,4 @@ Proceed to full evaluation only if the archive checksum, license, schemas, and l
 - Dataset paper: Gück, Roelofs, and Faulstich (2024), *CARE to Compare: A Real-World Benchmark Dataset for Early Fault Detection in Wind Turbine Data*, Data 9(12), 138. https://doi.org/10.3390/data9120138
 - Open paper text: https://arxiv.org/abs/2404.10320
 - Independent public v6 loader, file manifest, feature-count interpretation, Avg-channel recommendation, and local verification method (secondary evidence; not the dataset publisher): https://github.com/kokikwbt/predictive-maintenance/tree/main/pdmdata/datasets/care
+- CARE2Compare FAQ on event/status label semantics, pointwise evaluation, preprocessing, and per-file timestamp anonymization (secondary interpretation guidance): https://aefdi.github.io/EnergyFaultDetector/care2compare_faq.html
