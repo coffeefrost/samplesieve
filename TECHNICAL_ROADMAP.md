@@ -31,7 +31,7 @@ References:
 
 **Exit criteria:** every published guarantee is an executable test and independently reproducible.
 
-- [x] Bounded numeric reconstruction at original sample indices.
+- [x] Bounded numeric reconstruction at original sample indices, including an exact-ratio tie-break when binary64 subtraction rounds to the configured error boundary.
 - [x] Exact registered predicate masks.
 - [x] Portable v1 binary format with structural validation and CRC-32 corruption detection.
 - [x] Resource ceilings for sample count, predicate count, mask cells, metadata, container size, and encoder work.

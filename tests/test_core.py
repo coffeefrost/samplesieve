@@ -72,6 +72,34 @@ def test_predicate_and_stream_validation():
     with pytest.raises(TypeError): encode([1], ["not a predicate"], 0)
 
 
+def test_exact_numeric_error_bound_catches_sub_ulp_excess_at_max_finite_tolerance():
+    import sys
+    from semtrace.core import EncodedStream
+
+    largest = sys.float_info.max
+    smallest_subnormal = math.ulp(0.0)
+    original = [largest, -smallest_subnormal, largest]
+
+    encoded = encode(original, [], tolerance=largest)
+    assert tuple(index for index, _ in encoded.anchors) == (0, 1, 2)
+    assert verify(encoded, original)["passed"]
+
+    # An endpoint-only stream reconstructs the middle value as +largest.
+    # Float subtraction rounds (largest + smallest_subnormal) down to
+    # largest, but the exact represented-value difference is greater.
+    invalid = EncodedStream(
+        length=3,
+        anchors=((0, largest), (2, largest)),
+        predicates=(),
+        masks=(),
+        max_error_bound=largest,
+    )
+    report = verify(invalid, original)
+    assert math.isinf(report["numeric_max_error"])
+    assert not report["numeric_bound_ok"]
+    assert not report["passed"]
+
+
 def test_randomized_error_bound_property():
     import random
     rng = random.Random(173)

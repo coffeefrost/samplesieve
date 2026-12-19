@@ -24,6 +24,8 @@ When the algorithm terminates, every unanchored sample in every final interval h
 
 This is a sampled-data guarantee. It says nothing about unknown behavior between input samples, nor does it make the numeric channel lossless.
 
+This bound check uses a conservative floating-point comparison: when the computed subtraction equals the requested tolerance, the implementation compares the exact integer ratios of the represented binary64 operands. If their exact difference exceeds the tolerance, the sample is retained as an anchor. Verification applies the same tie-break. This prevents a subtraction rounded down to the tolerance from being accepted as an in-bound point.
+
 ## Exact predicate invariant
 
 Masks are evaluated against the original finite sample sequence before the encoder returns. For each registered predicate \(p_j\):
