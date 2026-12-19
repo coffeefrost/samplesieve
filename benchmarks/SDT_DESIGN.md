@@ -114,7 +114,7 @@ The sources describe several endpoint/continuation choices. They do not have int
 
 ### A. Patent preferred synthetic crossover endpoint
 
-This is the chosen bristol-1987-preferred-crossover-half-E variant.
+This is the preferred endpoint candidate under investigation: bristol-1987-preferred-crossover-half-E. It is not approved for implementation as a strict error-bounded codec; the exact-rational fixture in the preceding section shows a (5E/4) sampled-point error under this transcription, so its error metric and proof must be resolved first.
 
 1. Identify the crossed door.
 2. Construct a boundary through the pivot of the crossed door, parallel to the opposing, unviolated door.
