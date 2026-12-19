@@ -16,7 +16,7 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 
 ## Current research checkpoint — 2026-12-19
 
-This section supersedes the older open-PR and next-work status below. The main branch remains the stable reference; the research branches listed here are drafts and have not been merged.
+This section supersedes the older open-PR and next-work status below. The main branch remains the stable reference. PR #50 is merged; PR #52 and PR #55–#61 are draft research PRs and remain unmerged.
 
 ### Verified since the previous checkpoint
 
@@ -27,9 +27,8 @@ This section supersedes the older open-PR and next-work status below. The main b
 - **PR #59 — Choptank benchmark (draft/open):** benchmarks the two seasons with explicit station-specific thresholds and tolerance sweeps. Results are mixed; neither SampleSieve nor the previous-Snapshot reference consistently wins. Registered masks are exact, but re-thresholding the lossy waveform can miss positive samples/events at looser tolerances. See [real-data results](../benchmarks/REAL_DATA_RESULTS.md).
 - **PR #60 — second USGS site (draft/open):** adds USGS-01646500 (Potomac River) for 2024-09-01 to 2024-09-08. Its independent audit passed: 673 approved observations, 15-minute cadence, no missing/duplicate/out-of-order observations, and raw/derived hashes verified.
 - **PR #61 — NASA IMS acquisition (draft/open):** outer archive acquired from NASA Open Data after the PCoE S3 mirror returned HTTP 403. Archive size 1,061,902,801 bytes; SHA-256 `6cb42c263b0281c725abf99f4b9fcf49915c949f31dbd2333877dc2e06ce9ec2`; outer ZIP CRC test passed. Nested RAR extraction and snapshot audit are still in progress at this checkpoint; no NASA waveform benchmark or channel mapping is claimed. Filename timestamps are preserved as timezone-unspecified values. The archive's third-experiment nesting and README/file-count discrepancy require explicit reporting before benchmark selection.
-- **PR #50 — online encoder prototype (merged):** exact-head validation passed all 15 OS/Python combinations and security checks; merged as `726109650332ba2b94732df41683c1a0b1bb3695`. It remains an experimental sample-index segment API without a stable wire format or production ingestion semantics.
 - **PR #52 — repeated online-vs-batch research (draft/open):** remains a controlled research comparison; outputs are not assumed equivalent.
-- **Latest PR #61 validation head:** `8beb3d91e89c9e85280807546926c4192570bc87`. On its latest test run, Python 3.11 core tests/build, Python 3.14 macOS/Windows journal tests, USGS audit, dependency/security audit, and 1,000-iteration PR fuzz smoke passed; Python 3.15 build lane was still running when this checkpoint was written. The NASA extraction workflow was also still running.
+- **Latest PR #61 validation head:** `8beb3d91e89c9e85280807546926c4192570bc87`. Its exact-head checks completed successfully: core tests and package build on Python 3.11 and 3.15; macOS/Windows journal tests; all three USGS audit windows/sites plus the two Choptank benchmarks; dependency audit; CodeQL; Workflow security; and 1,000-iteration PR fuzz smoke. The 10,000-iteration fuzz pass, full compatibility matrix, and generic benchmark were intentionally skipped by the routine-PR workflow. The separate NASA nested-extraction workflow remains in progress.
 - **No research PR #52 or #55–#61 is merged.** Keep these changes isolated until the exact current head has completed all required checks and received independent review. Do not treat a green run from an older head as validation for a newer commit.
 
 ### Repository safety and product status
