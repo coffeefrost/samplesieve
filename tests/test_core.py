@@ -100,6 +100,25 @@ def test_exact_numeric_error_bound_catches_sub_ulp_excess_at_max_finite_toleranc
     assert not report["passed"]
 
 
+@pytest.mark.parametrize(
+    "left,right,tolerance,should_exceed",
+    [
+        (1.0, -math.ulp(0.0), 1.0, True),
+        (1.0, math.ulp(0.0), 1.0, False),
+        (-1.0, math.ulp(0.0), 1.0, True),
+        (-1.0, -math.ulp(0.0), 1.0, False),
+        (1.0, 0.0, 1.0, False),
+    ],
+)
+def test_exact_ratio_tie_break_distinguishes_just_above_and_below_tolerance(
+    left, right, tolerance, should_exceed
+):
+    from semtrace.core import _error_for_tolerance_check
+
+    checked_error = _error_for_tolerance_check(left, right, tolerance)
+    assert (checked_error > tolerance) is should_exceed
+
+
 def test_randomized_error_bound_property():
     import random
     rng = random.Random(173)
