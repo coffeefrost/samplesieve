@@ -112,6 +112,32 @@ jobs:
           path: benchmark-results.csv
           retention-days: 90
 
+  uci-hydraulic-benchmark:
+    name: UCI hydraulic real-data pilot
+    if: github.event_name == 'pull_request' && github.head_ref == 'research/uci-benchmark-hardening'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e ".[benchmark]"
+      - name: Download and verify UCI dataset 447
+        run: |
+          curl --fail --location --retry 3 --output /tmp/uci-hydraulic.zip "https://archive.ics.uci.edu/static/public/447/condition+monitoring+of+hydraulic+systems.zip"
+          echo "24128aad2ee45ee7aee6b63ebbd9992cdf25d0483a2cebefbfc13bc69079af1f2  /tmp/uci-hydraulic.zip" | sha256sum --check -
+      - name: Run native-rate benchmark pilot
+        run: python benchmarks/bench_uci_hydraulic.py --archive /tmp/uci-hydraulic.zip --output /tmp/uci-results --repeats 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: uci-hydraulic-pilot-${{ github.sha }}
+          path: /tmp/uci-results/
+          retention-days: 90
+
   security-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
