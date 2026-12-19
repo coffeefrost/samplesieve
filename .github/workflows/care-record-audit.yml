@@ -6,6 +6,8 @@ on:
       - ".github/workflows/care-record-audit.yml"
       - "benchmarks/audit_care_record.py"
       - "tests/test_audit_care_record.py"
+      - "benchmarks/audit_care_archive.py"
+      - "tests/test_audit_care_archive.py"
       - "docs/research/CARE_TO_COMPARE_FEASIBILITY.md"
   workflow_dispatch:
 
