@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added experimental greedy `iter_encode_online` with bounded per-segment state, exact sampled-point validation, explicit shared-boundary mask ownership, and pending-state errors. The segment cap bounds per-sample comparison work without imposing a lifetime stream limit; the output is not STC1/journal-compatible and is not production-ready.
+
 - Added ADR 0003, a design-only v2 interoperability crosswalk for OPC UA source/server timestamps and 10-picosecond adjustments, Sparkplug metric/transport timestamps plus Quality/sequence semantics, and UCUM special/arbitrary-unit rules. No v2 schema or wire format is approved.
 
 - Made SSJ1 lock-file first creation race-safe: missing files are created exclusively and initialization writes byte zero without append mode. Added an eight-iteration simultaneous two-process regression test.
