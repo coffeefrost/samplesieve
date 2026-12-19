@@ -40,6 +40,7 @@ def test_match_audit_identifies_exact_turbine_row_match(tmp_path, monkeypatch):
     candidate = audit(archive, sample)["comparison"]["candidates"][0]
     assert candidate["complete_match_within_tolerance"] is True
     assert candidate["observed_values_match_within_tolerance"] is True
+    assert candidate["sample_observed_rows"] == 2
     assert candidate["observed_row_matches"] == 2
     assert candidate["timestamp_matches"] == 2
     assert candidate["complete_row_matches"] == 2
@@ -126,8 +127,9 @@ def test_match_audit_accepts_sample_blanks_but_reports_the_missingness_gap(tmp_p
         write_turbine_member(output, turbine.name, turbine_rows)
 
     candidate = audit(archive, sample)["comparison"]["candidates"][0]
-    assert candidate["observed_values_match_within_tolerance"] is True
-    assert candidate["observed_row_matches"] == 1
+    assert candidate["sample_observed_rows"] == 0
+    assert candidate["observed_row_matches"] == 0
+    assert candidate["observed_values_match_within_tolerance"] is False
     assert candidate["complete_match_within_tolerance"] is False
     assert candidate["sample_all_blank_turbine_all_present_rows"] == 1
     assert candidate["fields"]["Power (kW)"]["sample_missing_turbine_present"] == 1
