@@ -12,6 +12,10 @@ It stores:
 
 The numeric and logical channels have intentionally different guarantees.
 
+## Numeric input coercion in v1
+
+The v1 encoder and predicate constructor use the same input policy: reject booleans, strings, bytes, and bytearrays; otherwise convert the value with Python's `float()` conversion and reject values that are not finite after conversion. Samples and predicate thresholds are therefore evaluated as binary64 values. This is a convenience conversion policy, not preservation of the source numeric type or precision; large integers and high-precision decimal values may round during conversion. The v2 design must make source numeric types and any conversion explicit.
+
 ## Numeric invariant
 
 For every adjacent anchor pair \((a,x_a),(b,x_b)\), the encoder evaluates the linear interpolation at every original sample index \(i\in(a,b)\). It finds the sample with maximum absolute deviation. If that deviation exceeds \(\varepsilon\), that sample becomes a new anchor and the two resulting intervals are processed recursively (implemented with an explicit stack).
@@ -23,6 +27,10 @@ When the algorithm terminates, every unanchored sample in every final interval h
 \]
 
 This is a sampled-data guarantee. It says nothing about unknown behavior between input samples, nor does it make the numeric channel lossless.
+
+This bound check uses a conservative floating-point comparison: when the computed subtraction equals the requested tolerance, the implementation compares the exact integer ratios of the represented binary64 operands. If their exact difference exceeds the tolerance, the sample is retained as an anchor. Verification applies the same tie-break. This prevents a subtraction rounded down to the tolerance from being accepted as an in-bound point.
+
+The verification report's `numeric_max_error` is a conservative binary64 comparison value, not an arbitrary-precision decimal measurement. In the rare equality-boundary case where the exact difference between represented binary64 values exceeds the tolerance but subtraction rounds to that tolerance, the implementation advances the reported value by one representable step so the bound cannot pass falsely. At the largest finite binary64 value this conservative step can be positive infinity. The separate `numeric_bound_ok` field is the pass/fail result for the requested bound.
 
 ## Exact predicate invariant
 

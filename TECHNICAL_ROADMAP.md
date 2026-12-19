@@ -31,16 +31,16 @@ References:
 
 **Exit criteria:** every published guarantee is an executable test and independently reproducible.
 
-- [x] Bounded numeric reconstruction at original sample indices.
+- [x] Bounded numeric reconstruction at original sample indices, including an exact-ratio tie-break when binary64 subtraction rounds to the configured error boundary.
 - [x] Exact registered predicate masks.
 - [x] Portable v1 binary format with structural validation and CRC-32 corruption detection.
 - [x] Resource ceilings for sample count, predicate count, mask cells, metadata, container size, and encoder work.
 - [x] Property-based round-trip tests and malformed-container regression tests.
 - [x] Explicit documentation that CRC-32 is not authentication.
 - [ ] Independent implementation or conformance vectors for the binary format.
-- [ ] Adversarial numeric corpus: subnormals, signed zero, extreme magnitudes, threshold equality, and interpolation boundaries.
+- [x] Adversarial numeric corpus: subnormals, signed zero, extreme magnitudes, threshold equality, and interpolation boundaries, with regression tests.
 - [ ] Differential tests across supported Python versions and architectures.
-- [ ] Consistent numeric input and threshold coercion policy, documented and tested.
+- [x] Consistent numeric input and threshold coercion policy: samples and predicate thresholds reject booleans/text/bytes, convert supported numeric-like values to binary64, and reject non-finite results; tests cover both.
 
 ## Workstream 1 — evidence-grade benchmarking
 
