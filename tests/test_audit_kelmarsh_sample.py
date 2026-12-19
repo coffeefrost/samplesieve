@@ -96,6 +96,22 @@ def test_audit_reports_contiguous_missing_runs_and_shared_missing_rows(tmp_path)
     assert missing["power_a"]["max_consecutive_missing_rows"] == 2
     assert missing["power_a"]["first_missing_timestamp"] == "2022-01-01T00:10:00+00:00"
     assert missing["power_a"]["last_missing_timestamp"] == "2022-01-01T00:40:00+00:00"
+    assert missing["power_a"]["missing_runs"] == [
+        {
+            "start_row_1based": 2,
+            "end_row_1based": 3,
+            "row_count": 2,
+            "start_timestamp": "2022-01-01T00:10:00+00:00",
+            "end_timestamp": "2022-01-01T00:20:00+00:00",
+        },
+        {
+            "start_row_1based": 5,
+            "end_row_1based": 5,
+            "row_count": 1,
+            "start_timestamp": "2022-01-01T00:40:00+00:00",
+            "end_timestamp": "2022-01-01T00:40:00+00:00",
+        },
+    ]
     assert result["csv"]["shared_missing_rows"] == {
         "columns": ["power_a", "power_b"],
         "any_column_missing_row_count": 3,
