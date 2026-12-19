@@ -128,6 +128,8 @@ def _md5_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
         for chunk in iter(lambda: stream.read(chunk_size), b""):
             digest.update(chunk)
     return digest.hexdigest()
+
+
 def audit_archive(
     archive_path: Path,
     *,
