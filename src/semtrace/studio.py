@@ -178,15 +178,16 @@ def run_app() -> None:
         return
 
     try:
-        csv_data = uploaded.getvalue()\n        headers = parse_csv_headers(csv_data)
+        csv_data = uploaded.getvalue()
+        headers = parse_csv_headers(csv_data)
     except (TypeError, ValueError) as exc:
         st.error(str(exc))
         return
 
-    st.caption(f"Loaded {len(rows):,} rows and {len(headers)} columns. No rows were dropped.")
+    st.caption(f"CSV contains {len(headers)} columns. Select one numeric signal column.")
     value_column = st.selectbox("Numeric signal column", headers)
     try:
-        values = parse_numeric_column(rows, value_column)
+        values = parse_numeric_column(csv_data, value_column)
     except ValueError as exc:
         st.error(str(exc))
         return
