@@ -19,8 +19,6 @@ import zipfile
 import zlib
 from pathlib import Path
 
-from gorillacompression import ValuesDecoder, ValuesEncoder
-from floatbungler import chimp, chimp128
 from semtrace import decode_numeric, encode, to_bytes, verify
 
 CHANNEL_WIDTHS = {
@@ -31,6 +29,7 @@ CHANNEL_WIDTHS = {
 }
 CYCLE_COUNT = 2205
 PROFILE_COLUMNS = 5
+SAMPLE_RATES_HZ = {60: 1, 600: 10, 6000: 100}
 
 
 def sha256(path: Path) -> str:
@@ -48,6 +47,20 @@ def parse_cycles(text: str) -> tuple[int, ...]:
         raise argparse.ArgumentTypeError("cycles must be comma-separated zero-based integers") from exc
     if not values or any(value < 0 or value >= CYCLE_COUNT for value in values):
         raise argparse.ArgumentTypeError(f"cycle indices must be in [0, {CYCLE_COUNT - 1}]")
+    return values
+
+
+def parse_tolerance_fractions(text: str) -> tuple[float, ...]:
+    try:
+        values = tuple(float(item.strip()) for item in text.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            "tolerance fractions must be comma-separated numbers"
+        ) from exc
+    if not values or any(not math.isfinite(x) or x <= 0 or x > 1 for x in values):
+        raise argparse.ArgumentTypeError(
+            "tolerance fractions must be finite, greater than 0, and at most 1"
+        )
     return values
 
 
@@ -107,7 +120,7 @@ def load_selected_cycles(archive: zipfile.ZipFile, selected: tuple[int, ...]):
         if set(cycle_values) != chosen:
             raise ValueError(f"{member} did not yield every selected cycle")
         data[channel] = cycle_values
-        audit[channel] = {"cycles": row_count, "samples_per_cycle": width}
+        audit[channel] = {"cycles": row_count, "samples_per_cycle": width, "sampling_rate_hz": SAMPLE_RATES_HZ[width]}
     return profile, data, audit
 
 
@@ -123,6 +136,11 @@ def median_timed(call, repeats: int):
 
 
 def benchmark(data, profile, cycles, tolerances, repeats):
+    # Optional comparators are imported only when a benchmark is actually run.
+    # Archive integrity checks remain usable without installing benchmark extras.
+    from gorillacompression import ValuesDecoder, ValuesEncoder
+    from floatbungler import chimp, chimp128
+
     rows = []
     for channel, cycle_map in data.items():
         channel_values = [value for cycle in cycles for value in cycle_map[cycle]]
@@ -160,6 +178,7 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                     "cycle_index": cycle,
                     "profile": list(profile[cycle]),
                     "native_samples": len(values),
+                    "sampling_rate_hz": SAMPLE_RATES_HZ[len(values)],
                     "tolerance_fraction_of_sampled_channel_range": fraction,
                     "absolute_tolerance": tolerance,
                     "raw_float64_bytes": len(raw),
@@ -191,11 +210,9 @@ def main():
     if args.repeats < 1:
         parser.error("--repeats must be at least 1")
     try:
-        tolerances = tuple(float(item) for item in args.tolerance_fractions.split(","))
-    except ValueError:
-        parser.error("--tolerance-fractions must be comma-separated numbers")
-    if not tolerances or any(not math.isfinite(x) or x < 0 for x in tolerances):
-        parser.error("tolerance fractions must be finite and non-negative")
+        tolerances = parse_tolerance_fractions(args.tolerance_fractions)
+    except argparse.ArgumentTypeError as exc:
+        parser.error(str(exc))
 
     archive_hash = sha256(args.archive)
     with zipfile.ZipFile(args.archive) as archive:
