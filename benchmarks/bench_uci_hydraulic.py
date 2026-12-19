@@ -19,8 +19,6 @@ import zipfile
 import zlib
 from pathlib import Path
 
-from gorillacompression import ValuesDecoder, ValuesEncoder
-from floatbungler import chimp, chimp128
 from semtrace import decode_numeric, encode, to_bytes, verify
 
 CHANNEL_WIDTHS = {
@@ -31,6 +29,32 @@ CHANNEL_WIDTHS = {
 }
 CYCLE_COUNT = 2205
 PROFILE_COLUMNS = 5
+SAMPLE_RATES_HZ = {60: 1, 600: 10, 6000: 100}
+CHANNEL_PHYSICAL_QUANTITIES = {
+    "CE": "Cooling efficiency (virtual)",
+    "CP": "Cooling power (virtual)",
+    "EPS1": "Motor power",
+    "FS1": "Volume flow",
+    "FS2": "Volume flow",
+    "PS1": "Pressure",
+    "PS2": "Pressure",
+    "PS3": "Pressure",
+    "PS4": "Pressure",
+    "PS5": "Pressure",
+    "PS6": "Pressure",
+    "SE": "Efficiency factor",
+    "TS1": "Temperature",
+    "TS2": "Temperature",
+    "TS3": "Temperature",
+    "TS4": "Temperature",
+    "VS1": "Vibration",
+}
+CHANNEL_UNITS = {
+    "CE": "%", "CP": "kW", "EPS1": "W", "FS1": "l/min", "FS2": "l/min",
+    "PS1": "bar", "PS2": "bar", "PS3": "bar", "PS4": "bar",
+    "PS5": "bar", "PS6": "bar", "SE": "%",
+    "TS1": "°C", "TS2": "°C", "TS3": "°C", "TS4": "°C", "VS1": "mm/s",
+}
 
 
 def sha256(path: Path) -> str:
@@ -48,6 +72,20 @@ def parse_cycles(text: str) -> tuple[int, ...]:
         raise argparse.ArgumentTypeError("cycles must be comma-separated zero-based integers") from exc
     if not values or any(value < 0 or value >= CYCLE_COUNT for value in values):
         raise argparse.ArgumentTypeError(f"cycle indices must be in [0, {CYCLE_COUNT - 1}]")
+    return values
+
+
+def parse_tolerance_fractions(text: str) -> tuple[float, ...]:
+    try:
+        values = tuple(float(item.strip()) for item in text.split(","))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            "tolerance fractions must be comma-separated numbers"
+        ) from exc
+    if not values or any(not math.isfinite(x) or x <= 0 or x > 1 for x in values):
+        raise argparse.ArgumentTypeError(
+            "tolerance fractions must be finite, greater than 0, and at most 1"
+        )
     return values
 
 
@@ -107,7 +145,7 @@ def load_selected_cycles(archive: zipfile.ZipFile, selected: tuple[int, ...]):
         if set(cycle_values) != chosen:
             raise ValueError(f"{member} did not yield every selected cycle")
         data[channel] = cycle_values
-        audit[channel] = {"cycles": row_count, "samples_per_cycle": width}
+        audit[channel] = {"cycles": row_count, "samples_per_cycle": width, "sampling_rate_hz": SAMPLE_RATES_HZ[width], "physical_quantity": CHANNEL_PHYSICAL_QUANTITIES[channel], "unit": CHANNEL_UNITS[channel]}
     return profile, data, audit
 
 
@@ -123,6 +161,11 @@ def median_timed(call, repeats: int):
 
 
 def benchmark(data, profile, cycles, tolerances, repeats):
+    # Optional comparators are imported only when a benchmark is actually run.
+    # Archive integrity checks remain usable without installing benchmark extras.
+    from gorillacompression import ValuesDecoder, ValuesEncoder
+    from floatbungler import chimp, chimp128
+
     rows = []
     for channel, cycle_map in data.items():
         channel_values = [value for cycle in cycles for value in cycle_map[cycle]]
@@ -134,6 +177,10 @@ def benchmark(data, profile, cycles, tolerances, repeats):
             gorilla, gorilla_ms = median_timed(
                 lambda: ValuesEncoder.encode_all(values), repeats
             )
+            if gorilla["nb_values"] != len(values):
+                raise AssertionError(f"Gorilla count metadata mismatch: {channel} cycle {cycle}")
+            if gorilla["float_format"] != "f64":
+                raise AssertionError(f"Unexpected Gorilla float format: {gorilla['float_format']}")
             gorilla_decoded = ValuesDecoder.decode_all(gorilla)
             if gorilla_decoded != values:
                 raise AssertionError(f"Gorilla exact round-trip failed: {channel} cycle {cycle}")
@@ -146,8 +193,36 @@ def benchmark(data, profile, cycles, tolerances, repeats):
 
             for fraction in tolerances:
                 tolerance = channel_range * fraction
+                record_header = json.dumps(
+                    {
+                        "schema": "samplesieve-benchmark-record-v1",
+                        "channel": channel,
+                        "cycle_index": cycle,
+                        "sample_count": len(values),
+                        "dtype": "float64",
+                        "float_format": gorilla["float_format"],
+                        "sampling_rate_hz": SAMPLE_RATES_HZ[len(values)],
+                        "physical_quantity": CHANNEL_PHYSICAL_QUANTITIES[channel],
+                        "unit": CHANNEL_UNITS[channel],
+                        "profile": list(profile[cycle]),
+                        "tolerance_fraction_of_sampled_channel_range": fraction,
+                        "absolute_tolerance": tolerance,
+                    },
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ).encode("utf-8") + b"\n"
+                # Keep the shared metadata header uncompressed and identical for
+                # every method. Raw float64 uses zlib as its lossless baseline;
+                # Gorilla/Chimp use their native encoded payloads; SampleSieve
+                # uses its native container. Do not wrap already-compressed
+                # codec payloads in a second zlib layer for the primary comparison.
+                framed_zlib_raw = len(record_header) + len(raw_zlib)
+                framed_gorilla = len(record_header) + len(gorilla["encoded"])
+                framed_chimp = len(record_header) + len(chimp_blob)
+                framed_chimp128 = len(record_header) + len(chimp128_blob)
                 stream, ss_ms = median_timed(lambda: encode(values, (), tolerance), repeats)
                 payload = to_bytes(stream)
+                framed_samplesieve = len(record_header) + len(payload)
                 report = verify(stream, values)
                 decoded = decode_numeric(stream)
                 if not report["passed"] or len(decoded) != len(values):
@@ -160,6 +235,9 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                     "cycle_index": cycle,
                     "profile": list(profile[cycle]),
                     "native_samples": len(values),
+                    "sampling_rate_hz": SAMPLE_RATES_HZ[len(values)],
+                    "physical_quantity": CHANNEL_PHYSICAL_QUANTITIES[channel],
+                    "unit": CHANNEL_UNITS[channel],
                     "tolerance_fraction_of_sampled_channel_range": fraction,
                     "absolute_tolerance": tolerance,
                     "raw_float64_bytes": len(raw),
@@ -169,6 +247,12 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                     "chimp128_payload_bytes": len(chimp128_blob),
                     "samplesieve_container_bytes": len(payload),
                     "zlib_samplesieve_bytes": len(zlib.compress(payload)),
+                    "common_record_header_bytes": len(record_header),
+                    "framed_zlib_raw_bytes": framed_zlib_raw,
+                    "framed_gorilla_bytes": framed_gorilla,
+                    "framed_chimp_bytes": framed_chimp,
+                    "framed_chimp128_bytes": framed_chimp128,
+                    "framed_samplesieve_bytes": framed_samplesieve,
                     "samplesieve_anchors": len(stream.anchors),
                     "samplesieve_observed_max_error": observed,
                     "samplesieve_verified": report["passed"],
@@ -178,6 +262,108 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                     "samplesieve_encode_median_ms": ss_ms,
                 })
     return rows
+
+
+def summarize_rows(rows):
+    """Return reproducible aggregate size, fidelity, and timing summaries."""
+    summary = {}
+    fractions = sorted(
+        {row["tolerance_fraction_of_sampled_channel_range"] for row in rows},
+        key=float,
+    )
+    for fraction in fractions:
+        group = [
+            row for row in rows
+            if row["tolerance_fraction_of_sampled_channel_range"] == fraction
+        ]
+        raw_total = sum(row["zlib_raw_bytes"] for row in group)
+        samplesieve_total = sum(row["zlib_samplesieve_bytes"] for row in group)
+        by_channel = {}
+        for row in group:
+            totals = by_channel.setdefault(row["channel"], [0, 0])
+            totals[0] += row["zlib_samplesieve_bytes"]
+            totals[1] += row["zlib_raw_bytes"]
+        smaller = sum(samplesieve < raw for samplesieve, raw in by_channel.values())
+        larger = sum(samplesieve > raw for samplesieve, raw in by_channel.values())
+        framed_codec_keys = {
+            "raw_zlib": "framed_zlib_raw_bytes",
+            "gorilla_native": "framed_gorilla_bytes",
+            "chimp_native": "framed_chimp_bytes",
+            "chimp128_native": "framed_chimp128_bytes",
+            "samplesieve_native": "framed_samplesieve_bytes",
+        }
+        framed_totals = {
+            codec: sum(row[key] for row in group)
+            for codec, key in framed_codec_keys.items()
+        }
+        raw_by_channel = {}
+        framed_by_channel = {codec: {} for codec in framed_codec_keys}
+        for row in group:
+            channel = row["channel"]
+            raw_by_channel[channel] = raw_by_channel.get(channel, 0) + row["framed_zlib_raw_bytes"]
+            for codec, key in framed_codec_keys.items():
+                framed_by_channel[codec][channel] = (
+                    framed_by_channel[codec].get(channel, 0) + row[key]
+                )
+        framed_channel_comparison = {}
+        framed_size_change = {}
+        for codec in framed_codec_keys:
+            if codec == "raw_zlib":
+                framed_channel_comparison[codec] = {
+                    "smaller_than_raw_channels": 0,
+                    "equal_to_raw_channels": len(raw_by_channel),
+                    "larger_than_raw_channels": 0,
+                }
+                framed_size_change[codec] = 0.0
+                continue
+            framed_smaller = sum(
+                framed_by_channel[codec][channel] < raw_by_channel[channel]
+                for channel in raw_by_channel
+            )
+            framed_larger = sum(
+                framed_by_channel[codec][channel] > raw_by_channel[channel]
+                for channel in raw_by_channel
+            )
+            framed_channel_comparison[codec] = {
+                "smaller_than_raw_channels": framed_smaller,
+                "equal_to_raw_channels": len(raw_by_channel) - framed_smaller - framed_larger,
+                "larger_than_raw_channels": framed_larger,
+            }
+            framed_size_change[codec] = (
+                (framed_totals[codec] / framed_totals["raw_zlib"] - 1) * 100
+                if framed_totals["raw_zlib"] else None
+            )
+        summary[str(fraction)] = {
+            "result_rows": len(group),
+            "common_header_framed_record_bytes_total": framed_totals,
+            "common_header_framed_size_change_percent_vs_raw": framed_size_change,
+            "common_header_framed_channel_comparison_vs_raw": framed_channel_comparison,
+            "verified_rows": sum(bool(row["samplesieve_verified"]) for row in group),
+            "all_sampled_point_checks_passed": all(
+                bool(row["samplesieve_verified"]) for row in group
+            ),
+            "zlib_raw_bytes_total": raw_total,
+            "zlib_samplesieve_container_bytes_total": samplesieve_total,
+            "zlib_samplesieve_size_change_percent": (
+                (samplesieve_total / raw_total - 1) * 100 if raw_total else None
+            ),
+            "channels_with_smaller_samplesieve_output": smaller,
+            "channels_with_equal_output": len(by_channel) - smaller - larger,
+            "channels_with_larger_samplesieve_output": larger,
+            "median_samplesieve_encode_ms": statistics.median(
+                row["samplesieve_encode_median_ms"] for row in group
+            ),
+            "median_gorilla_encode_ms": statistics.median(
+                row["gorilla_encode_median_ms"] for row in group
+            ),
+            "median_chimp_encode_ms": statistics.median(
+                row["chimp_encode_median_ms"] for row in group
+            ),
+            "median_chimp128_encode_ms": statistics.median(
+                row["chimp128_encode_median_ms"] for row in group
+            ),
+        }
+    return summary
 
 
 def main():
@@ -191,11 +377,9 @@ def main():
     if args.repeats < 1:
         parser.error("--repeats must be at least 1")
     try:
-        tolerances = tuple(float(item) for item in args.tolerance_fractions.split(","))
-    except ValueError:
-        parser.error("--tolerance-fractions must be comma-separated numbers")
-    if not tolerances or any(not math.isfinite(x) or x < 0 for x in tolerances):
-        parser.error("tolerance fractions must be finite and non-negative")
+        tolerances = parse_tolerance_fractions(args.tolerance_fractions)
+    except argparse.ArgumentTypeError as exc:
+        parser.error(str(exc))
 
     archive_hash = sha256(args.archive)
     with zipfile.ZipFile(args.archive) as archive:
@@ -228,6 +412,13 @@ def main():
         "python": platform.python_version(),
         "documentation_excerpt": documentation[:1200],
         "result_rows": len(rows),
+        "common_record_header_fields": [
+            "schema", "channel", "cycle_index", "sample_count", "dtype",
+            "float_format", "sampling_rate_hz", "physical_quantity", "unit", "profile",
+            "tolerance_fraction_of_sampled_channel_range", "absolute_tolerance",
+        ],
+        "common_record_header_note": "The identical JSON metadata header is counted uncompressed for every method. Raw float64 values use zlib as the lossless baseline; Gorilla, Chimp, Chimp128, and SampleSieve use their native payload/container bytes. No second zlib layer is applied to the native codec payloads. No wall-clock timestamp or external historian envelope is available in this dataset.",
+        "aggregate_summary_by_tolerance_fraction": summarize_rows(rows),
         "limitations": [
             "Only explicitly selected cycles are benchmarked; this is not a full 2,205-cycle evaluation.",
             "Channels and cycles are encoded independently at native sample counts; no resampling or concatenation.",

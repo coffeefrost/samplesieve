@@ -132,10 +132,10 @@ jobs:
           stat -c "Downloaded archive bytes: %s" /tmp/uci-hydraulic.zip
           echo "24128aad2ee45eea7e6b63ebbd9992cdf25d0483a2cebefbfc13bc69079af1f2  /tmp/uci-hydraulic.zip" | sha256sum --check -
       - name: Run native-rate benchmark pilot
-        run: python benchmarks/bench_uci_hydraulic.py --archive /tmp/uci-hydraulic.zip --output /tmp/uci-results --repeats 3
+        run: python benchmarks/bench_uci_hydraulic.py --archive /tmp/uci-hydraulic.zip --output /tmp/uci-results --cycles 0,100,200,300,400,500,600,700,800,900,1000,1100,1200,1300,1400,1500,1600,1700,1800,1900,2000,2100,2200,2204 --repeats 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: uci-hydraulic-pilot-${{ github.sha }}
+          name: uci-hydraulic-24cycle-${{ github.sha }}
           path: /tmp/uci-results/
           retention-days: 90
 
