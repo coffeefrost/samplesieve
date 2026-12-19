@@ -27,7 +27,7 @@ The parser validates frame magic, contiguous sequence numbers, payload-size limi
 
 ## Operational limits
 
-- Local file only; one writer instance/process per path. There is no cross-process lock.
+- Local file only. One writer instance may serialize concurrent append calls from multiple threads. Use only one writer instance/process per path; there is no cross-process lock.
 - The helper fsyncs file contents for each successful append. It does not claim transactional directory-entry durability for a newly created file, replication, remote storage, encryption, authenticated integrity, or power-loss guarantees beyond the host filesystem's fsync contract.
 - CRC-32 detects accidental corruption; it is not cryptographic authentication.
 - The journal stores only the existing STC1 data model. It does not add timestamps, channel/source IDs, units, quality flags, raw fallback, or cross-chunk interpolation.

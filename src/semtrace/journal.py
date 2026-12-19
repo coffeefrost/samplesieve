@@ -10,6 +10,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import struct
+from threading import Lock
 from typing import BinaryIO, Iterator
 import zlib
 
@@ -201,8 +202,9 @@ class ChunkJournal:
     that final incomplete frame is truncated to the last fully validated
     frame boundary and fsynced. Complete corruption is never auto-repaired.
 
-    Use one writer instance/process per path. Cross-process locking is not
-    implemented. Each append flushes and fsyncs the file before returning.
+    Use one writer instance per path. Appends through that instance are
+    serialized across threads; cross-process locking is not implemented.
+    Each append flushes and fsyncs the file before returning.
     """
 
     def __init__(
@@ -217,6 +219,7 @@ class ChunkJournal:
         if not isinstance(repair_trailing_partial, bool):
             raise ValueError("repair_trailing_partial must be a boolean")
 
+        self._lock = Lock()
         self._file = open(self.path, "a+b")
         self._closed = False
         self._failed = False
@@ -257,10 +260,20 @@ class ChunkJournal:
     @property
     def next_sequence(self) -> int:
         """Sequence number that the next successful append will receive."""
-        return self._next_sequence
+        with self._lock:
+            return self._next_sequence
 
     def append(self, stream: EncodedStream) -> JournalRecord:
-        """Append one complete STC1 payload and fsync before returning."""
+        """Append one complete STC1 payload and fsync before returning.
+
+        Calls through this instance are serialized across threads. Separate
+        writer instances or processes must not append to the same path.
+        """
+        with self._lock:
+            return self._append_locked(stream)
+
+    def _append_locked(self, stream: EncodedStream) -> JournalRecord:
+        """Append while holding the instance lock."""
         if self._closed:
             raise JournalError("journal is closed")
         if self._failed:
@@ -307,14 +320,16 @@ class ChunkJournal:
         )
 
     def close(self) -> None:
-        if not self._closed:
-            self._file.close()
-            self._closed = True
+        with self._lock:
+            if not self._closed:
+                self._file.close()
+                self._closed = True
 
     def __enter__(self) -> ChunkJournal:
-        if self._closed:
-            raise JournalError("journal is closed")
-        return self
+        with self._lock:
+            if self._closed:
+                raise JournalError("journal is closed")
+            return self
 
     def __exit__(self, exc_type, exc_value, traceback) -> None:
         self.close()

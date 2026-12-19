@@ -1,3 +1,4 @@
+from concurrent.futures import ThreadPoolExecutor
 import struct
 import zlib
 
@@ -229,3 +230,18 @@ def test_oversized_stream_is_rejected_before_a_journal_frame_is_written(tmp_path
             journal.append(stream)
         assert journal.next_sequence == 0
         assert path.stat().st_size == 0
+
+
+def test_concurrent_appends_on_one_journal_instance_are_serialized(tmp_path):
+    path = tmp_path / "concurrent.ssj"
+    streams = [_stream([float(value)]) for value in range(12)]
+
+    with ChunkJournal(path) as journal:
+        with ThreadPoolExecutor(max_workers=6) as executor:
+            returned = list(executor.map(journal.append, streams))
+        assert journal.next_sequence == 12
+
+    assert sorted(record.sequence for record in returned) == list(range(12))
+    persisted = list(iter_journal_records(path))
+    assert [record.sequence for record in persisted] == list(range(12))
+    assert [record.stream.length for record in persisted] == [1] * 12
