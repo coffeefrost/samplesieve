@@ -24,7 +24,8 @@ def test_parse_csv_accepts_utf8_bom_and_preserves_numeric_rows():
         (b"", "non-empty column headers"),
         (b"value\n", "no data rows"),
         (b"value,value\n1,2\n", "duplicate"),
-        (b"value\n1,2\n", "more fields"),\n        (b"value,other\n1\n", "fewer fields"),
+        (b"value\n1,2\n", "more fields"),
+        (b"value,other\n1\n", "fewer fields"),
         (b"value\n1\n\xff", "UTF-8"),
     ],
 )
