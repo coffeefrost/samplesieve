@@ -89,10 +89,9 @@ class JournalRecord:
 def _acquire_process_lock(lock_path: Path) -> BinaryIO:
     """Acquire an exclusive OS-level lock on a persistent sibling lock file."""
     # Create atomically if absent. Existing files are opened for update, not
-    # append: two processes that both observe an empty file can safely write
-    # the same single initialization byte at offset zero before acquiring
-    # the OS-level lock. Append mode would ignore seek(0) and could grow the
-    # lock file if those initial writes raced.
+    # append. The OS-level lock is acquired before initializing the first byte,
+    # so simultaneous first-open callers cannot both initialize the lock file.
+    # Append mode would ignore seek(0) and could grow the persistent lock file.
     try:
         lock_file = open(lock_path, "x+b")
     except FileExistsError:
