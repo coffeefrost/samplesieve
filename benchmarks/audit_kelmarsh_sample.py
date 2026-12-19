@@ -176,7 +176,7 @@ def audit(
         if name in {item["column"] for item in timestamp_candidates} or not indices:
             continue
         runs = _contiguous_runs(indices)
-        timestamp_values = timestamp_rows[timestamp_column] if timestamp_column else []
+        timestamp_values = timestamp_rows[timestamp_column] if timestamp_column is not None else []
         first_index, last_index = indices[0], indices[-1]
         missingness_by_column[name] = {
             "missing_row_count": len(indices),
