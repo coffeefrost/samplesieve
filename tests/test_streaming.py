@@ -484,3 +484,21 @@ def test_online_segment_validation_enforces_mask_cell_budget(monkeypatch):
     monkeypatch.setattr(core, "_MAX_TOTAL_MASK_BITS", 1)
     with pytest.raises(ValueError, match="total predicate mask cells"):
         verify_online_segment(segment, [1.0, 2.0])
+
+
+
+def test_online_segment_decoder_rejects_oversized_manual_segment():
+    from semtrace import OnlineSegment
+
+    segment = OnlineSegment(
+        start_index=0,
+        sample_count=4097,
+        first_value=0.0,
+        last_value=1.0,
+        tolerance=1.0,
+        predicates=(),
+        masks=(),
+        mask_start_index=0,
+    )
+    with pytest.raises(ValueError, match="sample count"):
+        decode_online_segment(segment)
