@@ -70,3 +70,16 @@ def test_output_csv_contains_every_sample_and_registered_mask():
     assert len(rows) == len(values)
     assert [row["sample_index"] for row in rows] == ["0", "1", "2"]
     assert [row["high"] for row in rows] == ["0", "1", "0"]
+
+
+def test_parse_csv_enforces_upload_limit(monkeypatch):
+    import semtrace.studio as studio
+
+    monkeypatch.setattr(studio, "MAX_UPLOAD_BYTES", 3)
+    with pytest.raises(ValueError, match="upload limit"):
+        parse_csv(b"value\\n1\\n")
+
+
+def test_output_csv_rejects_misaligned_sample_arrays():
+    with pytest.raises(ValueError, match="sample counts"):
+        build_output_csv([1.0, 2.0], [1.0], {})
