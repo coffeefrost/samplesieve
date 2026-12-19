@@ -1,6 +1,7 @@
 """Validate the pinned CARE to Compare Zenodo record without downloading its archive."""
 from __future__ import annotations
-import argparse, json
+import argparse
+import json
 from pathlib import Path
 
 EXPECTED_RECORD_ID = 15846963
@@ -13,7 +14,8 @@ def audit_record(record: dict) -> dict:
     if not isinstance(record, dict) or record.get("id") != EXPECTED_RECORD_ID:
         raise ValueError("Zenodo record ID does not match the pinned CARE v6 record")
     metadata = record.get("metadata")
-    if not isinstance(metadata, dict) or metadata.get("doi", "").lower() != EXPECTED_DOI:
+    doi = metadata.get("doi") if isinstance(metadata, dict) else None
+    if not isinstance(doi, str) or doi.lower() != EXPECTED_DOI:
         raise ValueError("Zenodo DOI does not match the pinned CARE v6 record")
     # Zenodo's API response may omit the human-facing version label. The
     # immutable version-specific record ID and DOI are the primary pin; if an
@@ -39,7 +41,9 @@ def audit_record(record: dict) -> dict:
     if isinstance(size, bool) or not isinstance(size, int) or size <= 5_000_000_000:
         raise ValueError("CARE archive size is missing or unexpectedly small")
     return {
-        "record_id": EXPECTED_RECORD_ID, "doi": EXPECTED_DOI, "version": "v6 (pinned by version-specific record ID and DOI)",
+        "record_id": EXPECTED_RECORD_ID,
+        "doi": EXPECTED_DOI,
+        "version": "v6 (pinned by version-specific record ID and DOI)",
         "version_metadata_field_present": version is not None,
         "license_id": license_id,
         "archive": {"filename": EXPECTED_ARCHIVE, "size_bytes": size, "checksum": checksum},
