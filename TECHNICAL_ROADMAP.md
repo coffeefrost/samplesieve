@@ -51,7 +51,7 @@ References:
 - [x] Exact local round-trip checks for lossless codecs; SampleSieve error-bound and mask checks.
 - [x] Median timings with warmups and downloadable CI CSV artifact.
 - [x] Extract and review the expanded Chimp/Chimp128 artifact values; publish the measured payload sizes and retain the raw CI artifact. Canonical conformance remains open.
-- [ ] Add a separately implemented bounded-error Swinging Door baseline only after deriving and testing its precise sampled-point guarantee. **Blocked by source reconciliation:** the current `bristol-1987-preferred-crossover-half-E` transcription has a rational fixture with sampled-point error `5E/4`, exceeding `E`; see [SDT_DESIGN.md](benchmarks/SDT_DESIGN.md#unresolved-endpoint-geometry-implementation-blocked). Do not implement or claim an `E`-bound until resolved.
+- [ ] Add a separately implemented bounded-error Swinging Door baseline only after deriving and testing its precise sampled-point guarantee. **Proof blocked:** the current `bristol-1987-preferred-crossover-half-E` transcription produces a rational fixture with sampled-point error `5E/4`, exceeding `E`; see [SDT_DESIGN.md](benchmarks/SDT_DESIGN.md#unresolved-endpoint-geometry-implementation-blocked). The patent presents other endpoint choices as alternatives; reconcile the intended error metric and prove a variant before implementation.
 - [x] Add isolated-process peak RSS measurement for Gorilla, Chimp, Chimp128, and SampleSieve; retain tracemalloc as a separate SampleSieve Python-allocation metric. Reviewed values are published in benchmarks/RESULTS.md; this run's process-level RSS does not establish a codec memory winner.
 - [ ] Report trial dispersion, CPU model, OS/kernel, Python/compiler/dependency versions, and power settings.
 - [ ] Include timestamps, masks, metadata, indexes, checksums, framing, and transport overhead.
@@ -153,7 +153,7 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 2. [x] Correct benchmark documentation and publish the reviewed expanded benchmark artifact values; continue to label the evidence as synthetic and environment-specific.
 3. [x] Establish the USGS acquisition utility and manual workflow; retrieve and review the bounded sample next.
 4. [x] Add isolated-process RSS measurement and improve reproducibility reporting; validate and publish the expanded artifact results.
-5. Resolve the Bristol patent endpoint/notation discrepancy and prove a candidate sampled-point bound; only then implement and validate a bounded-error Swinging Door reference.
+5. Reconcile the Bristol patent's endpoint choices with the strict sampled-point error metric, then prove a candidate bound before implementing a Swinging Door reference.
 6. [x] Draft the timestamped multi-channel v2 logical-model ADR; obtain review and resolve open schema decisions before implementation.
 7. Prototype streaming only after algorithm and invariants are agreed.
 8. [x] Draft a scoped paid evaluation offer; run customer discovery and secure a paid design-partner pilot.
