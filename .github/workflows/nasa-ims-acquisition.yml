@@ -155,7 +155,7 @@ jobs:
           root = Path("nasa-ims-audit/experiments")
           timestamp_re = re.compile(r"^(\d{4})\.(\d{2})\.(\d{2})\.(\d{2})\.(\d{2})\.(\d{2})$")
           report = {
-              "scope": "Structural audit of extracted IMS vibration snapshots; no files concatenated.",
+              "scope": "Structural audit of extracted IMS vibration snapshots; no files concatenated. Filename timestamps remain timezone-unspecified.",
               "experiments": {},
           }
           for exp in sorted(p for p in root.iterdir() if p.is_dir()):
@@ -165,7 +165,7 @@ jobs:
                   match = timestamp_re.match(path.name)
                   if match:
                       parts = [int(x) for x in match.groups()]
-                      stamp = dt.datetime(*parts, tzinfo=dt.timezone.utc)
+                      stamp = dt.datetime(*parts)  # Preserve source filename time; timezone is unspecified.
                       data_files.append((stamp, path))
               data_files.sort()
               if not data_files:
@@ -208,7 +208,7 @@ jobs:
                   if index < 3:
                       sampled_files.append({
                           "file": path.name,
-                          "timestamp_utc": stamp.isoformat(),
+                          "filename_timestamp": stamp.isoformat(),
                           "rows": rows,
                           "columns_per_row": dict(cols_seen),
                       })
@@ -218,8 +218,8 @@ jobs:
                   "all_files": len(files),
                   "timestamped_snapshot_files": len(data_files),
                   "non_timestamped_files": len(files)-len(data_files),
-                  "first_timestamp_utc": timestamps[0].isoformat(),
-                  "last_timestamp_utc": timestamps[-1].isoformat(),
+                  "first_filename_timestamp": timestamps[0].isoformat(),
+                  "last_filename_timestamp": timestamps[-1].isoformat(),
                   "snapshot_file_bytes_total": total_bytes,
                   "rows_per_snapshot_distribution": dict(sorted(row_counts.items())),
                   "columns_per_row_distribution": dict(sorted(column_counts.items())),
