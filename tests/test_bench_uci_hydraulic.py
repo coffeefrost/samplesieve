@@ -123,21 +123,21 @@ def test_summarize_rows_reports_aggregate_size_and_channel_counts():
     rows = [
         {
             **base, "channel": "A", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 90,
-            "zlib_framed_raw_bytes": 110, "zlib_framed_gorilla_bytes": 90,
-            "zlib_framed_chimp_bytes": 80, "zlib_framed_chimp128_bytes": 75,
-            "zlib_framed_samplesieve_bytes": 100,
+            "framed_zlib_raw_bytes": 110, "framed_gorilla_bytes": 100,
+            "framed_chimp_bytes": 95, "framed_chimp128_bytes": 90,
+            "framed_samplesieve_bytes": 120,
         },
         {
             **base, "channel": "A", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 110,
-            "zlib_framed_raw_bytes": 110, "zlib_framed_gorilla_bytes": 90,
-            "zlib_framed_chimp_bytes": 80, "zlib_framed_chimp128_bytes": 75,
-            "zlib_framed_samplesieve_bytes": 120,
+            "framed_zlib_raw_bytes": 110, "framed_gorilla_bytes": 100,
+            "framed_chimp_bytes": 95, "framed_chimp128_bytes": 90,
+            "framed_samplesieve_bytes": 130,
         },
         {
             **base, "channel": "B", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 60,
-            "zlib_framed_raw_bytes": 110, "zlib_framed_gorilla_bytes": 100,
-            "zlib_framed_chimp_bytes": 90, "zlib_framed_chimp128_bytes": 85,
-            "zlib_framed_samplesieve_bytes": 70,
+            "framed_zlib_raw_bytes": 110, "framed_gorilla_bytes": 120,
+            "framed_chimp_bytes": 105, "framed_chimp128_bytes": 80,
+            "framed_samplesieve_bytes": 100,
         },
     ]
 
@@ -153,11 +153,11 @@ def test_summarize_rows_reports_aggregate_size_and_channel_counts():
     assert summary["channels_with_equal_output"] == 1
     assert summary["channels_with_larger_samplesieve_output"] == 0
     assert summary["common_header_framed_record_bytes_total"] == {
-        "raw": 330, "gorilla": 280, "chimp": 250,
-        "chimp128": 235, "samplesieve": 290,
+        "raw_zlib": 330, "gorilla_native": 320, "chimp_native": 295,
+        "chimp128_native": 260, "samplesieve_native": 350,
     }
-    assert summary["common_header_framed_channel_comparison_vs_raw"]["samplesieve"] == {
+    assert summary["common_header_framed_channel_comparison_vs_raw"]["samplesieve_native"] == {
         "smaller_than_raw_channels": 1,
-        "equal_to_raw_channels": 1,
-        "larger_than_raw_channels": 0,
+        "equal_to_raw_channels": 0,
+        "larger_than_raw_channels": 1,
     }

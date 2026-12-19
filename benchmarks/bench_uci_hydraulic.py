@@ -206,13 +206,18 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                     sort_keys=True,
                     separators=(",", ":"),
                 ).encode("utf-8") + b"\n"
-                zlib_raw_record = zlib.compress(record_header + raw)
-                zlib_gorilla_record = zlib.compress(record_header + gorilla["encoded"])
-                zlib_chimp_record = zlib.compress(record_header + chimp_blob)
-                zlib_chimp128_record = zlib.compress(record_header + chimp128_blob)
+                # Keep the shared metadata header uncompressed and identical for
+                # every method. Raw float64 uses zlib as its lossless baseline;
+                # Gorilla/Chimp use their native encoded payloads; SampleSieve
+                # uses its native container. Do not wrap already-compressed
+                # codec payloads in a second zlib layer for the primary comparison.
+                framed_zlib_raw = len(record_header) + len(raw_zlib)
+                framed_gorilla = len(record_header) + len(gorilla["encoded"])
+                framed_chimp = len(record_header) + len(chimp_blob)
+                framed_chimp128 = len(record_header) + len(chimp128_blob)
                 stream, ss_ms = median_timed(lambda: encode(values, (), tolerance), repeats)
                 payload = to_bytes(stream)
-                zlib_samplesieve_record = zlib.compress(record_header + payload)
+                framed_samplesieve = len(record_header) + len(payload)
                 report = verify(stream, values)
                 decoded = decode_numeric(stream)
                 if not report["passed"] or len(decoded) != len(values):
@@ -238,11 +243,11 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                     "samplesieve_container_bytes": len(payload),
                     "zlib_samplesieve_bytes": len(zlib.compress(payload)),
                     "common_record_header_bytes": len(record_header),
-                    "zlib_framed_raw_bytes": len(zlib_raw_record),
-                    "zlib_framed_gorilla_bytes": len(zlib_gorilla_record),
-                    "zlib_framed_chimp_bytes": len(zlib_chimp_record),
-                    "zlib_framed_chimp128_bytes": len(zlib_chimp128_record),
-                    "zlib_framed_samplesieve_bytes": len(zlib_samplesieve_record),
+                    "framed_zlib_raw_bytes": framed_zlib_raw,
+                    "framed_gorilla_bytes": framed_gorilla,
+                    "framed_chimp_bytes": framed_chimp,
+                    "framed_chimp128_bytes": framed_chimp128,
+                    "framed_samplesieve_bytes": framed_samplesieve,
                     "samplesieve_anchors": len(stream.anchors),
                     "samplesieve_observed_max_error": observed,
                     "samplesieve_verified": report["passed"],
@@ -276,11 +281,11 @@ def summarize_rows(rows):
         smaller = sum(samplesieve < raw for samplesieve, raw in by_channel.values())
         larger = sum(samplesieve > raw for samplesieve, raw in by_channel.values())
         framed_codec_keys = {
-            "raw": "zlib_framed_raw_bytes",
-            "gorilla": "zlib_framed_gorilla_bytes",
-            "chimp": "zlib_framed_chimp_bytes",
-            "chimp128": "zlib_framed_chimp128_bytes",
-            "samplesieve": "zlib_framed_samplesieve_bytes",
+            "raw_zlib": "framed_zlib_raw_bytes",
+            "gorilla_native": "framed_gorilla_bytes",
+            "chimp_native": "framed_chimp_bytes",
+            "chimp128_native": "framed_chimp128_bytes",
+            "samplesieve_native": "framed_samplesieve_bytes",
         }
         framed_totals = {
             codec: sum(row[key] for row in group)
@@ -290,7 +295,7 @@ def summarize_rows(rows):
         framed_by_channel = {codec: {} for codec in framed_codec_keys}
         for row in group:
             channel = row["channel"]
-            raw_by_channel[channel] = raw_by_channel.get(channel, 0) + row["zlib_framed_raw_bytes"]
+            raw_by_channel[channel] = raw_by_channel.get(channel, 0) + row["framed_zlib_raw_bytes"]
             for codec, key in framed_codec_keys.items():
                 framed_by_channel[codec][channel] = (
                     framed_by_channel[codec].get(channel, 0) + row[key]
@@ -298,6 +303,14 @@ def summarize_rows(rows):
         framed_channel_comparison = {}
         framed_size_change = {}
         for codec in framed_codec_keys:
+            if codec == "raw_zlib":
+                framed_channel_comparison[codec] = {
+                    "smaller_than_raw_channels": 0,
+                    "equal_to_raw_channels": len(raw_by_channel),
+                    "larger_than_raw_channels": 0,
+                }
+                framed_size_change[codec] = 0.0
+                continue
             smaller = sum(
                 framed_by_channel[codec][channel] < raw_by_channel[channel]
                 for channel in raw_by_channel
@@ -312,8 +325,8 @@ def summarize_rows(rows):
                 "larger_than_raw_channels": larger,
             }
             framed_size_change[codec] = (
-                (framed_totals[codec] / framed_totals["raw"] - 1) * 100
-                if framed_totals["raw"] else None
+                (framed_totals[codec] / framed_totals["raw_zlib"] - 1) * 100
+                if framed_totals["raw_zlib"] else None
             )
         summary[str(fraction)] = {
             "result_rows": len(group),
@@ -399,7 +412,7 @@ def main():
             "sampling_rate_hz", "physical_quantity", "unit", "profile",
             "tolerance_fraction_of_sampled_channel_range", "absolute_tolerance",
         ],
-        "common_record_header_note": "The same JSON metadata header is prepended to each raw or codec payload before zlib compression; no wall-clock timestamp or external historian envelope is available in this dataset.",
+        "common_record_header_note": "The identical JSON metadata header is counted uncompressed for every method. Raw float64 values use zlib as the lossless baseline; Gorilla, Chimp, Chimp128, and SampleSieve use their native payload/container bytes. No second zlib layer is applied to the native codec payloads. No wall-clock timestamp or external historian envelope is available in this dataset.",
         "aggregate_summary_by_tolerance_fraction": summarize_rows(rows),
         "limitations": [
             "Only explicitly selected cycles are benchmarked; this is not a full 2,205-cycle evaluation.",
