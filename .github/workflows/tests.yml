@@ -126,7 +126,7 @@ jobs:
       - run: python -m pip install -e ".[dev,benchmark,studio]"
       - run: pip-audit
       - run: python benchmarks/bench.py --online-only --repeats 1
-      - run: python benchmarks/bench_online_vs_batch.py --repeats 2 --warmups 1
+      - run: python benchmarks/bench_online_vs_batch.py --repeats 9 --warmups 2
 
   fuzz-smoke:
     runs-on: ubuntu-latest
