@@ -95,3 +95,19 @@ def test_match_audit_does_not_treat_non_numeric_as_missing(tmp_path, monkeypatch
     assert field["both_missing"] == 0
     assert field["non_numeric"] == 1
     assert candidate["complete_match_within_tolerance"] is False
+
+def test_match_audit_rejects_two_missing_timestamps(tmp_path, monkeypatch):
+    sample = tmp_path / "sample.csv"
+    turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
+    rows = [["", "10", "1", "8", "12"]]
+    make_sample(sample, rows, monkeypatch)
+
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        write_turbine_member(output, turbine.name, rows)
+
+    candidate = audit(archive, sample)["comparison"]["candidates"][0]
+    assert candidate["timestamp_matches"] == 0
+    assert candidate["timestamp_mismatches"] == 1
+    assert candidate["complete_row_matches"] == 0
+    assert candidate["complete_match_within_tolerance"] is False
