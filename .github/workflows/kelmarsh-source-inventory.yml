@@ -2,6 +2,11 @@ name: Kelmarsh 2022 source inventory
 
 on:
   workflow_dispatch:
+  push:
+    branches:
+      - docs/refresh-project-state-dec-19
+    paths:
+      - benchmarks/audit_kelmarsh_source.py
 
 permissions:
   contents: read
