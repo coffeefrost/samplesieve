@@ -1,8 +1,9 @@
 import csv
 import io
+import sys
 from zipfile import ZipFile
 
-from benchmarks.audit_care_recordings import audit_recordings
+from benchmarks.audit_care_recordings import audit_recordings, main
 
 
 def _write_table(zipped, path, columns, rows):
@@ -146,3 +147,16 @@ def test_streaming_audit_separates_nonnumeric_from_missing_and_nonfinite(tmp_pat
     assert recording["average_channel_missing_cells"] == {"power_avg": 1}
     assert recording["average_channel_nonnumeric_cells"] == {"power_avg": 1}
     assert recording["average_channel_nonfinite_cells"] == {"power_avg": 1}
+
+
+def test_cli_writes_report_and_exits_cleanly_for_valid_archive(tmp_path, monkeypatch, capsys):
+    archive = tmp_path / "care.zip"
+    _make_archive(archive)
+    output = tmp_path / "report.json"
+    monkeypatch.setattr(sys, "argv", ["audit_care_recordings", "--archive", str(archive), "--output", str(output)])
+
+    main()
+
+    assert output.exists()
+    assert '"recording_count": 3' in output.read_text(encoding="utf-8")
+    assert '"recording_count": 3' in capsys.readouterr().out
