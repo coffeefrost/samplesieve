@@ -160,7 +160,7 @@ def event_metrics(
 
 def compare_masks(
     reference: Iterable[bool], observed: Iterable[bool]
-) -> dict[str, dict[str, int | float | None]]:
+) -> dict[str, dict[str, object]]:
     """Return sample-wise and contiguous-event fidelity metrics."""
     expected = _coerce_mask(reference, "reference")
     actual = _coerce_mask(observed, "observed")
