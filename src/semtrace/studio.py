@@ -54,18 +54,22 @@ def parse_csv_headers(data: bytes) -> list[str]:
 def parse_numeric_column(data: bytes, column: str) -> list[float]:
     """Stream-parse one selected numeric column, retaining only its float values."""
     try:
-        reader = csv.DictReader(io.StringIO(_csv_text(data), newline=""))
-        headers = _validate_headers(reader.fieldnames)
+        reader = csv.reader(io.StringIO(_csv_text(data), newline=""))
+        headers = _validate_headers(next(reader, None))
         if column not in headers:
             raise ValueError(f"CSV does not contain column {column!r}")
+        column_index = headers.index(column)
         values: list[float] = []
         for row_number, row in enumerate(reader, start=2):
             if row_number > MAX_SAMPLES + 1:
                 raise ValueError(f"CSV exceeds the {MAX_SAMPLES:,}-row sample limit")
-            if None in row:
-                raise ValueError(f"CSV row {row_number} has more fields than the header")
-            raw = row.get(column)
-            if raw is None or not raw.strip():
+            if len(row) != len(headers):
+                relation = "more" if len(row) > len(headers) else "fewer"
+                raise ValueError(
+                    f"CSV row {row_number} has {relation} fields than the header"
+                )
+            raw = row[column_index]
+            if not raw.strip():
                 raise ValueError(f"Column {column!r} is blank at CSV row {row_number}")
             try:
                 value = float(raw)
