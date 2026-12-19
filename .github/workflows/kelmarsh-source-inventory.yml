@@ -1,0 +1,54 @@
+name: Kelmarsh 2022 source inventory
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/kelmarsh-source-inventory.yml"
+      - "benchmarks/audit_kelmarsh_source.py"
+      - "tests/test_audit_kelmarsh_source.py"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  source-inventory:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Fetch source record metadata
+        run: |
+          curl --fail --location --retry 3 \
+            "https://zenodo.org/api/records/16807551" \
+            --output zenodo-record-metadata.json
+      - name: Download the 2022 SCADA archive and source metadata
+        run: |
+          curl --fail --location --retry 3 \
+            "https://zenodo.org/records/16807551/files/Kelmarsh_SCADA_2022_4457.zip?download=1" \
+            --output Kelmarsh_SCADA_2022_4457.zip
+          curl --fail --location --retry 3 \
+            "https://zenodo.org/records/16807551/files/Kelmarsh_WT_dataSignalMapping.csv?download=1" \
+            --output Kelmarsh_WT_dataSignalMapping.csv
+          curl --fail --location --retry 3 \
+            "https://zenodo.org/records/16807551/files/Kelmarsh_WT_static.csv?download=1" \
+            --output Kelmarsh_WT_static.csv
+      - name: Verify checksums, archive integrity, and source schemas
+        run: |
+          python benchmarks/audit_kelmarsh_source.py \
+            --archive Kelmarsh_SCADA_2022_4457.zip \
+            --mapping Kelmarsh_WT_dataSignalMapping.csv \
+            --static Kelmarsh_WT_static.csv \
+            --record-metadata zenodo-record-metadata.json \
+            --output kelmarsh-source-audit/source-inventory.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: kelmarsh-2022-source-inventory-${{ github.run_id }}
+          path: kelmarsh-source-audit/source-inventory.json
+          if-no-files-found: error
+          retention-days: 30
