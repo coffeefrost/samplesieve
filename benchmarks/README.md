@@ -15,6 +15,12 @@ SampleSieve uses a registered `value >= 80` predicate and verifies exact mask eq
 
 The benchmark performs two warmups and reports median encode/decode wall-clock times over five trials by default (`--repeats` changes the count). It also reports encoded sizes, isolated-process peak RSS for Gorilla, Chimp, Chimp128, and SampleSieve, SampleSieve's separate Python allocation peak from `tracemalloc`, anchor count, observed numeric error, and exact registered-mask status. RSS is measured in a fresh subprocess per codec and repeated for the configured trial count; the CSV reports median and maximum process peaks. This prevents one codec's allocator state from contaminating another's. The figure includes interpreter and imported-library overhead and should be interpreted as a comparable process peak, not codec-only memory. CI uses the same five-trial protocol. Hosted-runner results remain environment-dependent; for publication-quality results, pin the machine and runtime and repeat the full experiment on dedicated hardware; this CI measurement is still a hosted-runner observation.
 
+## Experimental online encoder metrics
+
+The synthetic benchmark also consumes the experimental `iter_encode_online` iterator incrementally and reports its segment count, anchor count, median iterator-consumption time, and observed samples per second. It does not retain the emitted segments during the timed pass. A separate untimed verification pass checks each segment's sampled-point numeric bound, exact registered predicate mask, contiguous numeric boundaries, and non-overlapping mask coverage.
+
+No online encoded-byte size is reported because `OnlineSegment` has no stable serialization or wire format. The online timing measures Python iterator consumption and segment-object production, not a transport codec, database write, or end-to-end pipeline. It must not be compared to a complete serialized SampleSieve container as if the representations were equivalent.
+
 ## Signal shapes
 
 The included deterministic synthetic signals cover smooth, smooth-with-spikes, periodic, random-noise, and rare-spike cases. They are useful for regression and for exposing expected failure modes: noisy inputs can expand, while lossless Gorilla may retain more precision than SampleSieve needs.
