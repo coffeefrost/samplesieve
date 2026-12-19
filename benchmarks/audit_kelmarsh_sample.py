@@ -36,7 +36,39 @@ def parse_timestamp(value: str):
         return None
 
 
-def audit(path: Path, expected_md5: str = EXPECTED_MD5) -> dict:
+def load_record_metadata(path: Path) -> dict:
+    record = json.loads(path.read_text(encoding="utf-8"))
+    if record.get("id") != 15799719:
+        raise ValueError("Zenodo metadata record ID does not match the expected dataset")
+    metadata = record.get("metadata")
+    if not isinstance(metadata, dict):
+        raise ValueError("Zenodo record metadata is missing")
+    doi = metadata.get("doi")
+    if doi != SOURCE_DOI:
+        raise ValueError("Zenodo record DOI does not match the expected dataset")
+    license_info = metadata.get("license") or record.get("license")
+    rights = metadata.get("rights")
+    license_id = license_info.get("id") if isinstance(license_info, dict) else None
+    license_title = license_info.get("title") if isinstance(license_info, dict) else None
+    if not license_id and isinstance(rights, list) and rights:
+        first = rights[0] if isinstance(rights[0], dict) else {}
+        license_id = first.get("id")
+        license_title = first.get("title")
+    return {
+        "record_id": record["id"],
+        "doi": doi,
+        "title": metadata.get("title"),
+        "license_id": license_id,
+        "license_title": license_title,
+        "license_metadata_present": bool(license_id or license_title),
+    }
+
+
+def audit(
+    path: Path,
+    expected_md5: str = EXPECTED_MD5,
+    record_metadata_path: Path | None = None,
+) -> dict:
     actual_md5 = digest(path, "md5")
     if actual_md5 != expected_md5:
         raise ValueError(f"source MD5 mismatch: expected {expected_md5}, got {actual_md5}")
@@ -117,17 +149,23 @@ def audit(path: Path, expected_md5: str = EXPECTED_MD5) -> dict:
             "gap_count_over_10_minutes": sum(delta > 600 for delta in positive) if timezone_consistent else None,
         })
 
+    record_metadata = (
+        load_record_metadata(record_metadata_path)
+        if record_metadata_path is not None else None
+    )
     return {
         "source": {
             "doi": SOURCE_DOI,
+            "record_metadata": record_metadata,
             "file": path.name,
             "expected_md5": expected_md5,
             "actual_md5": actual_md5,
             "sha256": digest(path, "sha256"),
             "bytes": path.stat().st_size,
             "license_note": (
-                "The Zenodo record's own explicit rights statement must be "
-                "verified separately before reuse or redistribution."
+                "License metadata was not supplied to this audit."
+                if record_metadata is None else
+                "Record metadata is reported for review; confirm the license terms before reuse."
             ),
         },
         "csv": {
@@ -154,8 +192,9 @@ def main() -> None:
     parser.add_argument("--input", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--expected-md5", default=EXPECTED_MD5)
+    parser.add_argument("--record-metadata", type=Path)
     args = parser.parse_args()
-    result = audit(args.input, args.expected_md5)
+    result = audit(args.input, args.expected_md5, args.record_metadata)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({
