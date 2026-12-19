@@ -47,13 +47,19 @@ jobs:
           PARAMETER: ${{ inputs.parameter || '00060' }}
           START_DATE: ${{ inputs.start || '2024-01-01' }}
           END_DATE: ${{ inputs.end || '2024-01-07' }}
+          TIME_SERIES_ID: ${{ inputs.time_series_id }}
         run: |
-          python benchmarks/fetch_usgs.py \
-            --site "$SITE" \
-            --parameter "$PARAMETER" \
-            --start "$START_DATE" \
-            --end "$END_DATE" \
+          args=(
+            --site "$SITE"
+            --parameter "$PARAMETER"
+            --start "$START_DATE"
+            --end "$END_DATE"
             --output usgs-sample
+          )
+          if [[ -n "$TIME_SERIES_ID" ]]; then
+            args+=(--time-series-id "$TIME_SERIES_ID")
+          fi
+          python benchmarks/fetch_usgs.py "${args[@]}"
       - name: Install benchmark dependencies
         run: python -m pip install -e '.[benchmark]'
       - name: Benchmark captured USGS series
