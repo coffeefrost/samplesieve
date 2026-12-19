@@ -157,6 +157,16 @@ jobs:
           --output usgs-early-spring
       - name: Audit seven-day early-spring sample
         run: python benchmarks/audit_usgs_sample.py usgs-early-spring/manifest.json
+      - name: Fetch second-site Potomac River sample
+        run: >-
+          python benchmarks/fetch_usgs.py
+          --site USGS-01646500
+          --parameter 00060
+          --start 2024-09-01
+          --end 2024-09-08
+          --output usgs-potomac-reference
+      - name: Audit second-site Potomac River sample
+        run: python benchmarks/audit_usgs_sample.py usgs-potomac-reference/manifest.json
       - name: Benchmark late-summer sample with station-specific thresholds
         run: >-
           python benchmarks/bench_usgs.py
@@ -184,6 +194,7 @@ jobs:
             usgs-independent-sample/
             usgs-late-summer/
             usgs-early-spring/
+            usgs-potomac-reference/
             usgs-late-summer-benchmark.csv
             usgs-late-summer-benchmark.json
             usgs-early-spring-benchmark.csv
