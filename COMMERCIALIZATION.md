@@ -40,21 +40,16 @@ Do not assume compression is the buyer's top pain. Discovery must establish whet
 
 ### Licensing and distribution boundary
 
-The repository is currently private. The existing `LICENSE` remains MIT. The project was publicly visible earlier in development; changing the repository to private changes current visibility, but it does not withdraw permissions already granted under the MIT license to people who obtained copies while it was public. Do not describe the existing v0.2.x reference codec as exclusive or proprietary, and do not treat repository privacy as a substitute for an IP strategy.
+The repository is public and the existing reference implementation is MIT-licensed. The source and its history are publicly visible. Anyone may use, modify, distribute, and commercially sell copies of MIT-licensed code while preserving the required copyright and license notices. Do not describe the existing v0.2.x codec as exclusive or proprietary.
 
-The previous blanket recommendation to keep the reference codec publicly hosted is no longer the current distribution decision. The future distribution model is deliberately unresolved pending an ownership and licensing review:
+The current public repository and MIT license do not prevent the business from offering paid engineering services or developing additional products, but they do mean the existing code cannot be treated as an exclusive commercial moat. Any separate paid differentiation—such as production deployment tooling, customer integrations, fleet operations, hosted services, or support—must have clearly documented authorship, dependencies, and licensing boundaries. Do not claim those components are proprietary without a proper ownership and legal review.
 
-- Preserve the existing MIT license and required notices for any distribution or reuse of code covered by it.
-- Do not remove the MIT license, claim exclusive rights over previously distributed MIT copies, or relicense the existing code without confirming copyright/contributor ownership and obtaining qualified legal advice.
-- Build future paid differentiation in clearly scoped components such as edge deployment, customer integrations, configuration and operational tooling, validation, deployment assistance, and support. Keep authorship, dependencies, and source provenance documented. Whether a component can be licensed separately depends on its actual code and dependency boundaries; obtain legal review before calling it proprietary.
-- Do not infer customer demand or ROI from the fact that the repository is private or from GitHub traffic statistics.
-
-The private repository is a development-access choice, not evidence that the existing MIT-licensed codec is exclusive. The commercial model remains an evidence-gated hypothesis.
+Public visibility supports open development and allows standard GitHub-hosted Actions on public repositories, but it also exposes the source and commit history. Keep secrets out of the repository, review author-email privacy, and use GitHub's security features. Public visibility is not proof of customer demand, ROI, novelty, patentability, or freedom to operate.
 
 ### Paid offerings to test
 
-1. **Paid pilot / engineering engagement** — fixed-scope evaluation against a customer's own representative data, with a reproducible report on storage, CPU, memory, latency, numeric error, registered-event fidelity, and failure cases. Customer data remains customer-controlled; obtain written permission and define retention/deletion.
-2. **Production edge agent** — only after the streaming and integration work exists. Package deployment, configuration, health metrics, safe fallback to raw/lossless data, versioned policy, and operational support.
+1. **Paid pilot / engineering engagement** — a fixed-scope, offline evaluation against customer data. The current v1 pilot is limited to one finite numeric channel per run, source-order/sample-index semantics, and explicitly registered stateless predicates; it does not encode timestamps, units, channel identity, or quality states. Report complete external metadata/framing costs, CPU, memory, latency, numeric error, exact registered masks, and separate sample-level and event-level scores when re-thresholding the reconstructed signal. Customer data remains customer-controlled; obtain written permission and define retention/deletion. Multi-channel, irregular-time, and quality-aware requirements are future product scope, not current v1 features.
+2. **Production edge agent** — only after durable streaming and the first customer integration exist. An experimental pull-based chunk iterator is now available, but it is not a timestamp-aware edge agent and does not provide durable storage, acknowledgement, replay, restart recovery, or end-to-end backpressure. Production packaging, configuration, health metrics, safe fallback, versioned policy, and operational support remain unbuilt.
 3. **Enterprise support and validation** — deployment assistance, integration adapters, compatibility commitments, security review support, long-term maintenance, and documented validation for specific supported environments.
 4. **Optional managed control plane** — later, only if customers want centralized fleet configuration and reporting. Avoid collecting raw telemetry by default.
 
@@ -71,7 +66,7 @@ Pricing is not validated. Test willingness to pay through paid pilots before pub
 - Clearly distinguish sampled-point guarantees from continuous-time guarantees.
 
 ### Operational behavior
-- Stateful, bounded-memory streaming encoder with documented backpressure and flush semantics.
+- Durable timestamp-aware streaming ingestion with explicit backpressure and flush semantics. The current pull-based iterator bounds its own source buffer by sample count only; it does not bound total process RSS or implement durable sink/recovery behavior.
 - Deterministic resource ceilings and cancellation behavior.
 - Metrics for bytes in/out, compression ratio, encode latency, CPU, memory, dropped/rejected records, and fallback counts.
 - Safe fallback to original data when constraints are not met or the encoder fails.
@@ -136,14 +131,14 @@ This combination must be evaluated against native deadband features and establis
 
 1. Correct documentation and publish this commercial hypothesis.
 2. Finish the benchmark baselines and obtain real, legally usable telemetry.
-3. Add timestamps and a robust streaming design before building a hosted product.
+3. Complete a durable framed sink and recovery design, and separately specify timestamp/quality/channel semantics before building a hosted product.
 4. Build a thin edge integration for the first customer workflow, not a generic platform.
 5. Run a permissioned design-partner pilot and report all outcomes.
 6. Decide whether the evidence supports a product, a paid engineering service, a research project, or stopping.
 
 ## 10. Current known blockers
 
-- Current encoder is an in-memory reference implementation, not a streaming production agent.
+- The core encoder remains finite-batch and in-memory. `iter_encode_chunks` adds pull-based sample-count-bounded chunking, but it is experimental and does not provide durable frames, timestamps, acknowledgements, replay, restart recovery, or a production sink.
 - Current data model is sample-index based and does not preserve timestamps or irregular sampling.
 - Current benchmarks are synthetic; Chimp/Chimp128 have been added, but canonical implementation conformance is not independently verified.
 - No completed independently implemented Swing/Swinging Door comparison.
