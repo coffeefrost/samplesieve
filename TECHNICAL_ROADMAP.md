@@ -72,7 +72,7 @@ USGS legacy WaterServices is scheduled to shut down on 2027-02-22. Do not build 
 
 **Exit criteria:** timestamp and channel semantics are explicit, tested, and losslessly round-trip.
 
-Design a v2 format rather than silently changing v1. [ADR 0001](docs/adr/0001-timestamped-multichannel-v2.md) proposes the logical model; [ADR 0002](docs/adr/0002-v2-time-quality-semantics.md) proposes a conservative first profile; [ADR 0003](docs/adr/0003-v2-standards-crosswalk.md) records OPC UA, Sparkplug 3.0, and UCUM source-semantics gaps. These are design proposals requiring independent schema review, not approved wire-format specifications. ADR 0002 deliberately limits lossy encoding to finite binary64 GOOD-quality segments with declared units; unsupported values require raw pass-through or explicit rejection.
+Design a v2 format rather than silently changing v1. [ADR 0001](docs/adr/0001-timestamped-multichannel-v2.md) proposes the logical model; [ADR 0002](docs/adr/0002-v2-time-quality-semantics.md) proposes a conservative first profile; [ADR 0003](docs/adr/0003-v2-standards-crosswalk.md) records OPC UA, Sparkplug 3.0, and UCUM source-semantics gaps. These are design proposals requiring independent schema review, not approved wire-format specifications. [ADR 0004](docs/adr/0004-bounded-online-polyline-prototype.md) documents a separate experimental sample-index streaming algorithm; it does not define v2 or change STC1. ADR 0002 deliberately limits lossy encoding to finite binary64 GOOD-quality segments with declared units; unsupported values require raw pass-through or explicit rejection.
 
 - Candidate signed 64-bit integer timestamps with explicit unit and epoch; normalize interchange timestamps to UTC while preserving source-time metadata when needed. Final precision is unresolved because OPC UA can carry 10-picosecond adjustments beyond nanoseconds.
 - Distinguish source event/sample time, source message/transport publication time, and first trusted ingestion/receive time. Do not substitute one for another; decide how source event time can be absent.
@@ -100,12 +100,13 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 - [x] Add the local SSJ1 append-only journal (merged PR #41): contiguous record sequence, bounded STC1 payload size, CRC-32 frame validation, fsync per successful append, strict corruption handling, and explicit opt-in repair of an incomplete final frame.
 - [x] Serialize append/close/sequence reads across threads within one journal instance (merged PR #42).
 - [x] Exclude a second cooperating local writer instance/process for the same resolved journal path with a persistent sibling OS advisory lock (merged PR #45; POSIX `flock`, Windows `msvcrt`). This is not a distributed lock and direct external writes can bypass it.
+- [x] Prototype a separate greedy bounded-state online encoder (`iter_encode_online`, default 64-sample segment cap) with exact sampled-point checking, contiguous numeric boundary ownership, exact registered masks, explicit pending-state errors, and a maximum 4,096-sample segment that bounds candidate-scan work per input. It is experimental reference code, not STC1, not journal-compatible, and not independently reviewed or production-ready.
 - [x] Test iterator-to-journal integration, journal reopen/sequence continuation, checksum and sequence corruption, partial header/payload/checksum recovery, simulated fsync failure, and concurrent appends.
 
 ### Remaining production work
 
-- [ ] Design a true bounded-memory online approximation algorithm; the current offline subdivision algorithm is not assumed to be streamable.
-- [ ] Prove or exhaustively validate the sampled-point error bound under floating-point arithmetic for any online algorithm.
+- [ ] Independently review and expand correctness tests for the experimental online algorithm; benchmark anchor counts, CPU, worst-case work, memory, and latency against batch encoding on representative smooth, noisy, spike, and adversarial signals.
+- [ ] Complete an independent proof/review of the online sampled-point error invariant, including extreme magnitudes, subnormals, exact tolerance boundaries, and long-run segmentation.
 - [ ] Set and measure maximum buffer bytes, queue depth, total process RSS, encoder CPU/work, and flush duration. The current chunk adapter bounds input samples, not total memory.
 - [ ] Define end-to-end backpressure, cancellation, timeout, source-pause/reject semantics, and wall-clock flush policy. A synchronous caller can request chunks one at a time, but there is no asynchronous source/queue protocol.
 - [ ] Define external sink acknowledgements, retry/idempotency, replay, and restart recovery for an actual integration. SSJ1 remains local; its advisory lock only coordinates cooperating writers on a local filesystem, not distributed or remote sinks.
@@ -161,13 +162,16 @@ See [Chunked processing and local journal profile](docs/STREAMING_CHUNKED_PROFIL
 
 ## Current execution order
 
+**Priority gate:** item 9 is the next milestone. Pause additional general-purpose format, connector, hosted-service, and algorithm expansion until customer interviews confirm a repeated, costly problem and at least one permissioned evaluation path.
+
 1. [x] Modernize CI and automated security checks (cross-platform Python matrix, CodeQL, Dependabot, pip-audit).
 2. [x] Correct benchmark documentation and publish the reviewed expanded benchmark artifact values; continue to label the evidence as synthetic and environment-specific.
 3. [x] Establish the USGS acquisition utility and manual workflow; retrieve and review the bounded sample next.
 4. [x] Add isolated-process RSS measurement and improve reproducibility reporting; validate and publish the expanded artifact results.
 5. Reconcile the Bristol patent's endpoint choices with the strict sampled-point error metric, then prove a candidate bound before implementing a Swinging Door reference.
 6. [x] Draft the timestamped multi-channel v2 logical-model ADR; obtain review and resolve open schema decisions before implementation.
-7. Prototype streaming only after algorithm and invariants are agreed.
-8. [x] Draft a scoped paid evaluation offer; run customer discovery and secure a paid design-partner pilot.
+7. [x] Prototype a bounded-state online approximation reference with executable sampled-point and predicate-mask checks; timestamped data, wall-clock flush, backpressure, durable sink, and restart semantics remain open.
+8. [x] Draft a scoped paid evaluation offer.
+9. [ ] Conduct structured customer discovery, obtain permissioned representative telemetry, and secure a paid design-partner evaluation. No customer traction, paid pilot, or ROI has been validated yet.
 
 **No release or production claim is authorized by this roadmap.** SampleSieve remains an experimental research prototype until the applicable exit criteria are met.
