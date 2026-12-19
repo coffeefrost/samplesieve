@@ -25,7 +25,10 @@ from importlib.metadata import version
 from gorillacompression import ValuesDecoder, ValuesEncoder
 from floatbungler import chimp, chimp128
 
-from semtrace import Predicate, decode_numeric, encode, query_mask, to_bytes, verify
+from semtrace import (
+    Predicate, decode_numeric, encode, iter_encode_online, query_mask,
+    to_bytes, verify, verify_online_segment,
+)
 
 
 def datasets(n: int = 4096):
@@ -59,6 +62,42 @@ def median_timed(call, repeats: int, warmups: int = 2):
         measurements.append((time.perf_counter() - start) * 1000)
     return result, statistics.median(measurements)
 
+
+def consume_online(values: list[float], predicate: Predicate, tolerance: float) -> tuple[int, int]:
+    """Consume online segments without retaining them; return segment and anchor counts."""
+    segment_count = 0
+    anchor_count = 0
+    for segment in iter_encode_online(values, [predicate], tolerance):
+        segment_count += 1
+        anchor_count += 1 if segment.sample_count == 1 else 2
+    return segment_count, anchor_count
+
+
+def verify_online(values: list[float], predicate: Predicate, tolerance: float) -> tuple[float, bool]:
+    """Verify each emitted segment and its non-overlapping mask coverage."""
+    expected_start = 0
+    numeric_coverage = 0
+    mask_coverage = 0
+    maximum_error = 0.0
+    for segment in iter_encode_online(values, [predicate], tolerance):
+        if segment.start_index != expected_start:
+            raise AssertionError("online segment numeric boundaries are not contiguous")
+        expected_mask_start = segment.start_index if segment.start_index == 0 else segment.start_index + 1
+        if segment.mask_start_index != expected_mask_start:
+            raise AssertionError("online predicate mask boundary is duplicated or missing")
+        original = values[segment.start_index : segment.end_index + 1]
+        report = verify_online_segment(segment, original)
+        if not report["passed"]:
+            raise AssertionError(f"online segment verification failed at {segment.start_index}: {report}")
+        maximum_error = max(maximum_error, report["numeric_max_error"])
+        numeric_coverage += segment.sample_count - (1 if segment.start_index else 0)
+        mask_coverage += len(segment.masks[0][1])
+        expected_start = segment.end_index
+    if numeric_coverage != len(values) or mask_coverage != len(values):
+        raise AssertionError(
+            f"online coverage mismatch: numeric={numeric_coverage}, masks={mask_coverage}, expected={len(values)}"
+        )
+    return maximum_error, True
 
 def peak_bytes(call):
     tracemalloc.start()
@@ -117,7 +156,9 @@ def main():
         "chimp128_peak_rss_median_bytes,chimp128_peak_rss_max_bytes,"
         "samplesieve_peak_rss_median_bytes,samplesieve_peak_rss_max_bytes,"
         "samplesieve_peak_tracemalloc_bytes,"
-        "numeric_max_error,registered_mask_exact"
+        "numeric_max_error,registered_mask_exact,online_segments,online_anchors,"
+        "online_encode_median_ms,online_samples_per_second,online_numeric_max_error,"
+        "online_numeric_bound_ok,online_registered_mask_exact"
     )
     for name, (values, tolerance) in datasets().items():
         raw = struct.pack(f">{len(values)}d", *values)
@@ -169,6 +210,13 @@ def main():
             raise AssertionError(f"SampleSieve error bound failed for {name}")
 
         sample_peak = peak_bytes(lambda: encode(values, [predicate], tolerance))
+        online_counts, online_encode_ms = median_timed(
+            lambda: consume_online(values, predicate, tolerance), args.repeats
+        )
+        online_error, online_verified = verify_online(values, predicate, tolerance)
+        online_rate = len(values) / (online_encode_ms / 1000.0) if online_encode_ms else 0.0
+        if not online_verified or online_error > tolerance:
+            raise AssertionError(f"online verification failed for {name}")
         rss = {
             codec: isolated_peak_rss(codec, values, tolerance, args.repeats)
             for codec in ("gorilla", "chimp", "chimp128", "samplesieve")
@@ -189,7 +237,9 @@ def main():
             f"{rss['chimp'][0]},{rss['chimp'][1]},"
             f"{rss['chimp128'][0]},{rss['chimp128'][1]},"
             f"{rss['samplesieve'][0]},{rss['samplesieve'][1]},"
-            f"{sample_peak},{observed_error:.12g},{mask_exact}"
+            f"{sample_peak},{observed_error:.12g},{mask_exact},"
+            f"{online_counts[0]},{online_counts[1]},{online_encode_ms:.3f},"
+            f"{online_rate:.3f},{online_error:.12g},True,True"
         )
 
 
