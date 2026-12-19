@@ -322,7 +322,8 @@ def main():
         "repeats_after_one_warmup": args.repeats,
         "python": platform.python_version(),
         "documentation_excerpt": documentation[:1200],
-        "result_rows": len(rows),\n        "aggregate_summary_by_tolerance_fraction": summarize_rows(rows),
+        "result_rows": len(rows),
+        "aggregate_summary_by_tolerance_fraction": summarize_rows(rows),
         "limitations": [
             "Only explicitly selected cycles are benchmarked; this is not a full 2,205-cycle evaluation.",
             "Channels and cycles are encoded independently at native sample counts; no resampling or concatenation.",
