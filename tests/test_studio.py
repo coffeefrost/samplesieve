@@ -114,3 +114,25 @@ def test_output_csv_neutralizes_formula_like_predicate_headers(name):
 def test_output_csv_rejects_misaligned_sample_arrays():
     with pytest.raises(ValueError, match="sample counts"):
         build_output_csv([1.0, 2.0], [1.0], {})
+
+
+def test_studio_main_enforces_streamlit_upload_limit_and_local_binding(monkeypatch):
+    import sys
+    import types
+
+    import semtrace.studio as studio
+
+    monkeypatch.setitem(sys.modules, "streamlit", types.ModuleType("streamlit"))
+    captured = {}
+
+    def fake_call(args):
+        captured["args"] = args
+        return 7
+
+    monkeypatch.setattr(studio.subprocess, "call", fake_call)
+    assert studio.main() == 7
+
+    args = captured["args"]
+    assert "--server.address=127.0.0.1" in args
+    assert f"--server.maxUploadSize={studio.MAX_UPLOAD_BYTES // (1024 * 1024)}" in args
+    assert "--browser.gatherUsageStats=false" in args
