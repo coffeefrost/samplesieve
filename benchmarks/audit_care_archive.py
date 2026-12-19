@@ -121,13 +121,13 @@ EXPECTED_FILES = [
 
 
 def _md5_file(path: Path, chunk_size: int = 8 * 1024 * 1024) -> str:
-    # MD5 is required only to match Zenodo's published archive checksum;\n    # it is not used for authentication or security decisions.\n    digest = hashlib.md5(usedforsecurity=False)
+    # MD5 is required only to match Zenodo's published archive checksum;
+    # it is not used for authentication or security decisions.
+    digest = hashlib.md5(usedforsecurity=False)
     with path.open("rb") as stream:
         for chunk in iter(lambda: stream.read(chunk_size), b""):
             digest.update(chunk)
     return digest.hexdigest()
-
-
 def audit_archive(
     archive_path: Path,
     *,
