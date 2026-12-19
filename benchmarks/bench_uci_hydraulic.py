@@ -189,8 +189,30 @@ def benchmark(data, profile, cycles, tolerances, repeats):
 
             for fraction in tolerances:
                 tolerance = channel_range * fraction
+                record_header = json.dumps(
+                    {
+                        "schema": "samplesieve-benchmark-record-v1",
+                        "channel": channel,
+                        "cycle_index": cycle,
+                        "sample_count": len(values),
+                        "dtype": "float64",
+                        "sampling_rate_hz": SAMPLE_RATES_HZ[len(values)],
+                        "physical_quantity": CHANNEL_PHYSICAL_QUANTITIES[channel],
+                        "unit": CHANNEL_UNITS[channel],
+                        "profile": list(profile[cycle]),
+                        "tolerance_fraction_of_sampled_channel_range": fraction,
+                        "absolute_tolerance": tolerance,
+                    },
+                    sort_keys=True,
+                    separators=(",", ":"),
+                ).encode("utf-8") + b"\\n"
+                zlib_raw_record = zlib.compress(record_header + raw)
+                zlib_gorilla_record = zlib.compress(record_header + gorilla["encoded"])
+                zlib_chimp_record = zlib.compress(record_header + chimp_blob)
+                zlib_chimp128_record = zlib.compress(record_header + chimp128_blob)
                 stream, ss_ms = median_timed(lambda: encode(values, (), tolerance), repeats)
                 payload = to_bytes(stream)
+                zlib_samplesieve_record = zlib.compress(record_header + payload)
                 report = verify(stream, values)
                 decoded = decode_numeric(stream)
                 if not report["passed"] or len(decoded) != len(values):
@@ -215,6 +237,12 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                     "chimp128_payload_bytes": len(chimp128_blob),
                     "samplesieve_container_bytes": len(payload),
                     "zlib_samplesieve_bytes": len(zlib.compress(payload)),
+                    "common_record_header_bytes": len(record_header),
+                    "zlib_framed_raw_bytes": len(zlib_raw_record),
+                    "zlib_framed_gorilla_bytes": len(zlib_gorilla_record),
+                    "zlib_framed_chimp_bytes": len(zlib_chimp_record),
+                    "zlib_framed_chimp128_bytes": len(zlib_chimp128_record),
+                    "zlib_framed_samplesieve_bytes": len(zlib_samplesieve_record),
                     "samplesieve_anchors": len(stream.anchors),
                     "samplesieve_observed_max_error": observed,
                     "samplesieve_verified": report["passed"],
@@ -247,8 +275,51 @@ def summarize_rows(rows):
             totals[1] += row["zlib_raw_bytes"]
         smaller = sum(samplesieve < raw for samplesieve, raw in by_channel.values())
         larger = sum(samplesieve > raw for samplesieve, raw in by_channel.values())
+        framed_codec_keys = {
+            "raw": "zlib_framed_raw_bytes",
+            "gorilla": "zlib_framed_gorilla_bytes",
+            "chimp": "zlib_framed_chimp_bytes",
+            "chimp128": "zlib_framed_chimp128_bytes",
+            "samplesieve": "zlib_framed_samplesieve_bytes",
+        }
+        framed_totals = {
+            codec: sum(row[key] for row in group)
+            for codec, key in framed_codec_keys.items()
+        }
+        raw_by_channel = {}
+        framed_by_channel = {codec: {} for codec in framed_codec_keys}
+        for row in group:
+            channel = row["channel"]
+            raw_by_channel[channel] = raw_by_channel.get(channel, 0) + row["zlib_framed_raw_bytes"]
+            for codec, key in framed_codec_keys.items():
+                framed_by_channel[codec][channel] = (
+                    framed_by_channel[codec].get(channel, 0) + row[key]
+                )
+        framed_channel_comparison = {}
+        framed_size_change = {}
+        for codec in framed_codec_keys:
+            smaller = sum(
+                framed_by_channel[codec][channel] < raw_by_channel[channel]
+                for channel in raw_by_channel
+            )
+            larger = sum(
+                framed_by_channel[codec][channel] > raw_by_channel[channel]
+                for channel in raw_by_channel
+            )
+            framed_channel_comparison[codec] = {
+                "smaller_than_raw_channels": smaller,
+                "equal_to_raw_channels": len(raw_by_channel) - smaller - larger,
+                "larger_than_raw_channels": larger,
+            }
+            framed_size_change[codec] = (
+                (framed_totals[codec] / framed_totals["raw"] - 1) * 100
+                if framed_totals["raw"] else None
+            )
         summary[str(fraction)] = {
             "result_rows": len(group),
+            "common_header_framed_record_bytes_total": framed_totals,
+            "common_header_framed_size_change_percent_vs_raw": framed_size_change,
+            "common_header_framed_channel_comparison_vs_raw": framed_channel_comparison,
             "verified_rows": sum(bool(row["samplesieve_verified"]) for row in group),
             "all_sampled_point_checks_passed": all(
                 bool(row["samplesieve_verified"]) for row in group
@@ -323,6 +394,12 @@ def main():
         "python": platform.python_version(),
         "documentation_excerpt": documentation[:1200],
         "result_rows": len(rows),
+        "common_record_header_fields": [
+            "schema", "channel", "cycle_index", "sample_count", "dtype",
+            "sampling_rate_hz", "physical_quantity", "unit", "profile",
+            "tolerance_fraction_of_sampled_channel_range", "absolute_tolerance",
+        ],
+        "common_record_header_note": "The same JSON metadata header is prepended to each raw or codec payload before zlib compression; no wall-clock timestamp or external historian envelope is available in this dataset.",
         "aggregate_summary_by_tolerance_fraction": summarize_rows(rows),
         "limitations": [
             "Only explicitly selected cycles are benchmarked; this is not a full 2,205-cycle evaluation.",
