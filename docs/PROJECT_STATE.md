@@ -65,6 +65,12 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 - PR #28: added event-fidelity analysis to the USGS benchmark and sample/event metric tests; squash-merged as `ca6792df9316eb81f424313f6448b36e0cbfc5ca`.
 - PR #29: documented a conservative first-v2 time/quality/predicate semantics profile; design only, no v2 implementation or wire-format decision. Exact head `0aa6ba8e8e0f626612cb8159ee0420b91addb125` passed all 18 test/fuzz/benchmark/dependency-audit jobs, CodeQL, and Workflow security; squash-merged as `f90f7c0c0ce765a3f3ef87cfed3c8c5e82480df5`.
 
+- **PR #30 (open):** aligns the paid pilot and commercialization language with actual v1 limits and refreshes this checkpoint. It changes documentation only; it is not merged.
+- **PR #31 (open):** adds initial floating-point edge-case regression tests, an STC1 v1 format description, and a fixed 151-byte golden compatibility vector. This is initial conformance coverage, not a complete cross-language standard.
+- **PR #32 (open):** aligns predicate threshold input validation with sample validation by rejecting booleans, strings, bytes, and bytearrays while retaining finite float-compatible numeric conversion. This is a deliberate tightening of the experimental 0.2.x API; STC1 is unchanged.
+- **PR #33 (open):** fixes an actual binary64 boundary case: subtraction can round an exact represented-value difference down to the configured maximum tolerance. The proposed change uses exact integer-ratio comparison only on the ambiguous equality path, in both encoding and verification. It is not merged or yet validated by passing CI.
+- **CI status at checkpoint:** latest main run #50442389640 (attempt 2) passed 15 of 18 test/benchmark/fuzz/audit jobs; the remaining Ubuntu 3.11, Ubuntu 3.12, and Windows 3.15 jobs had no step records or log URLs. On the current PR branches, recent test, CodeQL, and workflow-security runs have repeatedly failed with no recorded steps or logs across jobs. The underlying cause is unconfirmed. Do not describe these checks as code failures or successes, and do not merge PRs #30–#33 until checks on their exact heads complete successfully.
+
 - No package release or deployment has been made.
 
 ## Next work, in order
