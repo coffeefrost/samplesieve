@@ -20,7 +20,7 @@ For a current pending segment whose first value is a, propose a new endpoint b a
 
 using the same binary64 expression as the existing v1 interpolation routine. Compare the measured absolute error using the exact-ratio tie-break helper already used by v1. Accept b only if every interior sample is within tolerance. If any sample fails, emit the previously accepted segment and start the next segment at the previous segment's final sample plus b. Also emit when the configured segment sample cap is reached or input ends.
 
-The prototype defaults to a 64-sample segment cap and enforces a 50,000,000-comparison ceiling per iterator. Candidate checks scan the pending segment, giving O(N × max_samples) worst-case work. This is a deliberately simple correctness-first algorithm, not an anchor-minimizing algorithm.
+The prototype defaults to a 64-sample segment cap and permits a configurable cap up to 4,096 samples. Candidate checks scan the pending segment, giving O(N × max_samples) worst-case work and at most 4,095 geometric comparisons for one incoming sample. There is no cumulative comparison ceiling, so a long-lived source is not stopped merely because it has processed many samples. This is a deliberately simple correctness-first algorithm, not an anchor-minimizing algorithm.
 
 ## Correctness invariant and verification
 
@@ -36,7 +36,7 @@ This is an executable invariant and regression-tested design. It is not yet a ma
 
 - Retained algorithm state is limited to the current segment (up to `max_samples`) plus one candidate sample, its predicate bits, and small metadata. The upstream iterator and the caller may retain additional memory; no process-wide RSS bound is claimed.
 - A segment flushes when a candidate violates tolerance, the sample-count cap is reached, or input ends. There is no wall-clock flush timer.
-- Candidate validation can be O(max_samples) for each input value; the hard comparison cap makes total checking work finite but can stop a very long or difficult stream with an explicit `OnlineEncodingError`.
+- Candidate validation can be O(max_samples) for each input value. Since `max_samples` is capped at 4,096, this bounds geometric work per input sample; total work grows with stream length and there is no fixed lifetime input ceiling.
 - The iterator fixes predicates and tolerance at creation and accepts finite binary64 numeric samples only.
 - Invalid values and source failures preserve pending samples and mask bits in explicit exceptions, but the prototype does not automatically retry or persist them.
 
