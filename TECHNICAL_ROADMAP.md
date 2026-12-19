@@ -169,6 +169,7 @@ See [Chunked processing and local journal profile](docs/STREAMING_CHUNKED_PROFIL
 5. Reconcile the Bristol patent's endpoint choices with the strict sampled-point error metric, then prove a candidate bound before implementing a Swinging Door reference.
 6. [x] Draft the timestamped multi-channel v2 logical-model ADR; obtain review and resolve open schema decisions before implementation.
 7. [x] Prototype a bounded-state online approximation reference with executable sampled-point and predicate-mask checks; timestamped data, wall-clock flush, backpressure, durable sink, and restart semantics remain open.
-8. [x] Draft a scoped paid evaluation offer; run customer discovery and secure a paid design-partner pilot.
+8. [x] Draft a scoped paid evaluation offer.
+9. [ ] Conduct structured customer discovery, obtain permissioned representative telemetry, and secure a paid design-partner evaluation. No customer traction, paid pilot, or ROI has been validated yet.
 
 **No release or production claim is authorized by this roadmap.** SampleSieve remains an experimental research prototype until the applicable exit criteria are met.
