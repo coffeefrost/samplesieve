@@ -27,6 +27,21 @@ jobs:
           curl --fail --location --retry 3 \
             "https://zenodo.org/api/records/15846963" \
             --output care-zenodo-record.json
+      - name: Inspect Zenodo metadata shape
+        run: |
+          python - <<'PY'
+          import json
+          record = json.load(open("care-zenodo-record.json", encoding="utf-8"))
+          print("record keys:", sorted(record))
+          print("metadata keys:", sorted(record.get("metadata", {})))
+          print("root version:", record.get("version"))
+          print("metadata version:", record.get("metadata", {}).get("version"))
+          print("archive entries:", [
+              {key: item.get(key) for key in ("key", "size", "checksum")}
+              for item in record.get("files", [])
+              if item.get("key") == "CARE_To_Compare.zip"
+          ])
+          PY
       - name: Verify record identity, version, license, and archive checksum
         run: |
           python benchmarks/audit_care_record.py \
