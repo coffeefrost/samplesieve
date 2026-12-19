@@ -197,7 +197,7 @@ def _validate_online_segment(segment: OnlineSegment) -> None:
     if (
         isinstance(segment.sample_count, bool)
         or not isinstance(segment.sample_count, int)
-        or not 1 <= segment.sample_count <= _MAX_SAMPLES
+        or not 1 <= segment.sample_count <= _MAX_ONLINE_SEGMENT_SAMPLES
     ):
         raise ValueError("invalid online segment sample count")
     if not _is_finite_number(segment.first_value) or not _is_finite_number(segment.last_value):
