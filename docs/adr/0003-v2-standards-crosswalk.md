@@ -15,7 +15,7 @@ This crosswalk records implementation hazards and conformance requirements. It i
 
 ### OPC UA DataValue
 
-The current OPC UA Part 4 DataValue model includes a value, StatusCode, sourceTimestamp, sourcePicoseconds, serverTimestamp, and serverPicoseconds.
+The current OPC UA Part 4 DataValue model includes a value, StatusCode, sourceTimestamp, sourcePicoSeconds, serverTimestamp, and serverPicoSeconds.
 
 - The `sourceTimestamp` is applied by the source of the value and is not changed as that value instance passes through other OPC UA servers.
 - A `serverTimestamp` represents when a server received the value or knew it to be accurate. Each server in a chain may apply its own serverTimestamp.
@@ -26,7 +26,7 @@ The current OPC UA Part 4 DataValue model includes a value, StatusCode, sourceTi
 
 1. Do not map OPC UA `sourceTimestamp` and `serverTimestamp` into one field. They describe different clock events.
 2. Do not assume `serverTimestamp` is the first trusted gateway receipt time. It may be refreshed at every server hop. Preserve the relevant server identity and hop semantics if the profile carries more than one receipt timestamp.
-3. Do not silently round sourcePicoseconds to nanoseconds. ADR 0002's current seconds-plus-nanoseconds proposal is insufficient to preserve all OPC UA 10-picosecond timestamp information.
+3. Do not silently round sourcePicoSeconds to nanoseconds. ADR 0002's current seconds-plus-nanoseconds proposal is insufficient to preserve all OPC UA 10-picosecond timestamp information.
 4. A null sourceTimestamp is not permission to substitute serverTimestamp and call it event time. The v2 profile must decide whether an untimed sample is raw pass-through with an explicit unknown-time state or is rejected from the time-indexed lossy path.
 5. Preserve the raw StatusCode and its source mapping/version alongside normalized quality. Do not turn a Bad status with a null value into an ordinary MISSING measurement. Conversely, an absent status field cannot be treated as Good for every protocol; only a source adapter whose documented semantics say status is unsupported may apply that source's default.
 
@@ -58,7 +58,7 @@ The UCUM specification is intended to provide unambiguous electronic communicati
 2. Preserve the original source unit text/code and the source adapter's mapping/version. A unit identifier is not a license to silently normalize values.
 3. Do not infer a unit from a channel name, tag, or numeric range. Dimensionless must be explicit.
 4. No conversion between source and canonical units is allowed unless the exact conversion definition/version, rounding point, and resulting error budget are recorded.
-5. Non-ratio and arbitrary units require explicit treatment. In particular, do not assume that matching dimensions imply a zero-offset or multiplicative conversion.
+5. UCUM special units on non-ratio scales require their defined conversion functions; pH, for example, uses a logarithmic function, so it is not a multiplicative scale conversion. Arbitrary units are procedure-defined, have no general SI dimension, and are not comparable with other arbitrary units or terms. Do not compare or convert them merely because their labels look alike.
 
 Reference: [UCUM specification](https://ucum.org/ucum).
 
@@ -103,7 +103,7 @@ Before defining a wire format, add fixtures and tests for at least these cases:
 |---|---|---|
 | TIME-01 | OPC UA sourceTimestamp and serverTimestamp differ | Preserve as different logical time roles; never overwrite event_time with server time |
 | TIME-02 | Source timestamp absent but server timestamp present | Explicit unknown-time/raw-only or reject; never synthesize event_time |
-| TIME-03 | OPC UA 10-picosecond sourcePicoseconds adjustment | Round-trip exact precision or take explicit raw/reject path; no nanosecond rounding |
+| TIME-03 | OPC UA 10-picosecond sourcePicoSeconds adjustment | Round-trip exact precision or take explicit raw/reject path; no nanosecond rounding |
 | TIME-04 | Two distinct source instants within the same nanosecond | Ordering and equality use exact normalized precision |
 | TIME-05 | Negative Unix epoch fractional instant | Floor-based seconds and non-negative fraction round-trip exactly |
 | QUALITY-01 | Good, Uncertain, and Bad StatusCode values with raw subcodes | Preserve full source code and configured normalized mapping |
@@ -118,6 +118,7 @@ Before defining a wire format, add fixtures and tests for at least these cases:
 | QUALITY-04 | Unknown vendor quality subcode | Map to UNKNOWN unless a versioned mapping explicitly says otherwise |
 | MASK-01 | Predicate applied to BAD, UNCERTAIN, MISSING, NON_FINITE, INVALID, UNKNOWN | Return UNKNOWN, not FALSE |
 | UNIT-02 | No unit or incompatible unit with nonzero tolerance | Disable lossy mode or reject; no implicit conversion |
+| UNIT-03 | Two different UCUM arbitrary/procedure-defined units | Treat as non-comparable unless a separate source-specific conversion definition exists; never equate arbitrary terms by default |
 
 ## Decisions still open
 
