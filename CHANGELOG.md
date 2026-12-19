@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Documented the existing STC1 v1 byte layout and added a fixed 151-byte golden compatibility vector; this records current reference behavior and is not a finalized interoperability standard.
+
 - Added an adversarial floating-point regression corpus for subnormals, one-ULP tolerance boundaries, extreme finite magnitudes, threshold-adjacent comparisons, and signed-zero predicate semantics.
 
 - Added a reproducible USGS same-series benchmark comparison between SampleSieve v1 and a separate fixed-deviation previous-Snapshot historian reference, using common timestamp/value framing, zlib byte counts, maximum-error verification, and recorded limitations. No vendor-equivalence or production-performance claim.
