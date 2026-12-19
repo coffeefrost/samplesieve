@@ -68,6 +68,8 @@ Use USGS continuous streamflow or gage-height observations as an openly accessib
 
 USGS legacy WaterServices is scheduled to shut down on 2027-02-22. Do not build new acquisition tooling against that legacy endpoint.
 
+A second, more industrially relevant candidate is the CC BY 4.0 Kelmarsh wind-farm dataset (Zenodo DOI `10.5281/zenodo.16807551`): six turbines, 10-minute SCADA, and separate grid-meter/PMU data. Before benchmarking, pin one stable turbine/year file, inspect its signal mapping and valid-signal onset, preserve missing intervals and suspect-value flags, and use only a preregistered power-ramp definition. The 2026 provenance audit reports severe overlapping-block defects in the 2023–2024 turbine exports; never apply keep-last deduplication, and do not use those years without the separately deposited keep-first reconstruction and independent validation. The small 2022 aggregate-power sample (DOI `10.5281/zenodo.15799719`) is only a possible parser/time-axis starter; its own license statement and exact schema must be verified before reuse. Neither dataset has yet been acquired or benchmarked by this project. Sources: https://zenodo.org/records/16807551; https://wes.copernicus.org/preprints/wes-2026-166/; https://zenodo.org/records/23171808; https://zenodo.org/records/15799719.
+
 ## Workstream 2 — timestamped multi-channel data model
 
 **Exit criteria:** timestamp and channel semantics are explicit, tested, and losslessly round-trip.
