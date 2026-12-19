@@ -159,7 +159,7 @@ def audit_archive(
             path = PurePosixPath(name)
             has_windows_drive = bool(
                 path.parts
-                and len(path.parts[0]) == 2
+                and len(path.parts[0]) >= 2
                 and path.parts[0][0].isalpha()
                 and path.parts[0][1] == ":"
             )
