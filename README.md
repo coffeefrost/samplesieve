@@ -44,6 +44,26 @@ blob = to_bytes(stream)
 restored = from_bytes(blob)
 ```
 
+For bounded pull-based processing, iter_encode_chunks yields independently
+encoded chunks and does not read the next chunk until the consumer asks for it:
+
+```python
+from semtrace import Predicate, iter_encode_chunks
+
+for chunk in iter_encode_chunks(
+    sample_source(),
+    [Predicate("overheat", "ge", 85)],
+    tolerance=0.25,
+    max_samples=1024,
+):
+    send_or_store(chunk.to_bytes())
+```
+
+This is a finite chunk iterator over the batch encoder, not a complete edge
+agent. The caller remains responsible for durable writes, sequence metadata,
+acknowledgements, retries, restart recovery, and upstream backpressure. It
+bounds the source buffer by sample count, not total process memory.
+
 ## Guarantees
 
 - Numeric reconstruction is piecewise linear between retained anchors.
@@ -57,7 +77,7 @@ See [DESIGN.md](DESIGN.md) for the mathematical invariants, correctness argument
 
 - Unregistered predicates cannot be recovered exactly.
 - This is not lossless numeric compression and says nothing about unknown behavior between samples.
-- The prototype is in-memory, not a bounded-memory streaming codec.
+- The core encoder and STC1 parser are finite-batch and in-memory. The new pull-based chunk iterator bounds its source buffer by sample count, but it is not a durable streaming agent or timestamp-aware ingestion pipeline.
 - The reference implementation caps streams at 1,000,000 samples, 256 predicates, 4,000,000 total predicate-mask cells, 50,000,000 encoder sample comparisons per call, 1,024 characters per predicate name, 1 MiB of predicate metadata, and 64 MiB per serialized container.
 - No entropy coding is implemented.
 - High-entropy/noisy inputs can become larger than raw storage.
