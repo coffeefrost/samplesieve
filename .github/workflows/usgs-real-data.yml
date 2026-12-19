@@ -23,6 +23,10 @@ on:
         required: true
         default: "2024-01-07"
         type: string
+      time_series_id:
+        description: "Optional exact USGS time_series_id when the query returns multiple series"
+        required: false
+        type: string
 
 permissions:
   contents: read
