@@ -60,6 +60,68 @@ def read_small_csv(path: Path) -> dict:
     return {"columns": reader.fieldnames, "row_count": len(rows), "records": rows}
 
 
+def _inspect_csv_member(archive: zipfile.ZipFile, member: zipfile.ZipInfo) -> dict:
+    """Find the real delimited header after any Greenbyte export preamble."""
+    delimiters = {",": "comma", ";": "semicolon", "\\t": "tab"}
+    with archive.open(member) as binary:
+        text = io.TextIOWrapper(binary, encoding="utf-8-sig", newline="")
+        prefix = []
+        for _ in range(30):
+            line = text.readline()
+            if not line:
+                break
+            prefix.append(line)
+
+        candidates = []
+        for delimiter, label in delimiters.items():
+            parsed = list(csv.reader(prefix, delimiter=delimiter))
+            for index, header in enumerate(parsed):
+                if len(header) < 2 or any(not cell.strip() for cell in header):
+                    continue
+                preview = []
+                for row in parsed[index + 1:]:
+                    if not row or not any(cell.strip() for cell in row):
+                        continue
+                    preview.append(row)
+                    if len(preview) == 3:
+                        break
+                matching = sum(len(row) == len(header) for row in preview)
+                if preview and matching == len(preview):
+                    candidates.append((matching, len(header), -index, delimiter, label, header, preview, index))
+
+        if not candidates:
+            raise ValueError(
+                f"{member.filename}: could not identify a multi-column header and matching sample rows"
+            )
+        _, _, _, delimiter, label, header, preview, header_index = max(candidates)
+        if len(header) != len(set(header)):
+            raise ValueError(f"{member.filename}: duplicate CSV column names")
+
+        # Continue sampling after the prefix without copying measurement values.
+        widths = [len(row) for row in preview]
+        reader = csv.reader(text, delimiter=delimiter)
+        for row in reader:
+            if not row or not any(cell.strip() for cell in row):
+                continue
+            if len(widths) < 3:
+                widths.append(len(row))
+            if len(widths) == 3:
+                break
+
+    return {
+        "name": member.filename,
+        "bytes": member.file_size,
+        "compressed_bytes": member.compress_size,
+        "columns": header,
+        "column_count": len(header),
+        "delimiter": label,
+        "header_line_number": header_index + 1,
+        "preamble_lines_skipped": header_index,
+        "first_three_row_widths": widths,
+        "preview_widths_match_header": len(widths) > 0 and all(width == len(header) for width in widths),
+    }
+
+
 def inspect_archive(path: Path) -> dict:
     with zipfile.ZipFile(path) as archive:
         bad_member = archive.testzip()
@@ -77,26 +139,7 @@ def inspect_archive(path: Path) -> dict:
                     "bytes": member.file_size,
                 })
                 continue
-            with archive.open(member) as binary:
-                text = io.TextIOWrapper(binary, encoding="utf-8-sig", newline="")
-                reader = csv.reader(text)
-                header = next(reader, None)
-                if not header or len(header) != len(set(header)):
-                    raise ValueError(f"{member.filename}: missing or duplicate CSV headers")
-                preview_widths = []
-                for row in reader:
-                    preview_widths.append(len(row))
-                    if len(preview_widths) == 3:
-                        break
-            csv_members.append({
-                "name": member.filename,
-                "bytes": member.file_size,
-                "compressed_bytes": member.compress_size,
-                "columns": header,
-                "column_count": len(header),
-                "first_three_row_widths": preview_widths,
-                "preview_widths_match_header": all(width == len(header) for width in preview_widths),
-            })
+            csv_members.append(_inspect_csv_member(archive, member))
     if not csv_members:
         raise ValueError("SCADA archive contains no CSV members")
     return {
