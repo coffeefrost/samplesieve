@@ -15,7 +15,9 @@ cell budget.
 - Registered predicates remain exact within each chunk.
 - Chunk output is yielded in source order, and sample indices are local to each chunk.
 - The iterator does not read ahead into the next chunk until the consumer requests another result.
-- Empty input yields no chunks. A failing input or encode operation raises an exception; an incomplete chunk is not emitted.
+- Invalid input raises ChunkInputError with the already-buffered valid prefix and rejected value. The iterator stops reading immediately.
+- A source failure with buffered samples raises ChunkSourceError; an encoding failure raises ChunkEncodingError. Both expose uncommitted samples in pending_samples for explicit retry, raw storage, or rejection.
+- Empty input yields no chunks. An incomplete chunk is never emitted as a valid encoded result.
 
 ## What it does not guarantee
 

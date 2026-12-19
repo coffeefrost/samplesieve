@@ -1,6 +1,9 @@
 import pytest
 
 from semtrace import (
+    ChunkEncodingError,
+    ChunkInputError,
+    ChunkSourceError,
     Predicate,
     decode_numeric,
     from_bytes,
@@ -145,10 +148,12 @@ def test_iterator_rejects_invalid_sample_before_consuming_later_source_values():
         yield 3.0
 
     chunks = iter_encode_chunks(source(), max_samples=3)
-    with pytest.raises(ValueError, match="finite numbers"):
+    with pytest.raises(ChunkInputError, match="finite numbers") as error:
         next(chunks)
 
     assert consumed == ["first", "invalid"]
+    assert error.value.pending_samples == (1.0,)
+    assert error.value.rejected_value == "not-a-number"
 
 
 @pytest.mark.parametrize(
@@ -160,3 +165,38 @@ def test_iterator_validates_each_sample_with_batch_encoder_rules(invalid):
     expected = "finite numbers" if isinstance(invalid, (bool, str, bytes, bytearray)) or isinstance(invalid, int) else "finite"
     with pytest.raises(ValueError, match=expected):
         next(chunks)
+
+
+def test_source_failure_exposes_uncommitted_samples():
+    def source():
+        yield 1.0
+        yield 2.0
+        raise OSError("source disconnected")
+
+    chunks = iter_encode_chunks(source(), max_samples=3)
+    with pytest.raises(ChunkSourceError, match="pending_samples") as error:
+        next(chunks)
+
+    assert error.value.pending_samples == (1.0, 2.0)
+    assert isinstance(error.value.__cause__, OSError)
+
+
+def test_encoding_failure_exposes_complete_uncommitted_chunk(monkeypatch):
+    import semtrace.streaming as streaming
+
+    real_encode = streaming.encode
+
+    def fail_nonempty(values, predicates=(), tolerance=0.0):
+        values = list(values)
+        if values:
+            raise RuntimeError("synthetic encode failure")
+        return real_encode(values, predicates, tolerance)
+
+    monkeypatch.setattr(streaming, "encode", fail_nonempty)
+    chunks = iter_encode_chunks([1.0, 2.0], max_samples=2)
+
+    with pytest.raises(ChunkEncodingError, match="pending_samples") as error:
+        next(chunks)
+
+    assert error.value.pending_samples == (1.0, 2.0)
+    assert isinstance(error.value.__cause__, RuntimeError)

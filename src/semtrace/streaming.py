@@ -18,6 +18,41 @@ from .core import (
 )
 
 
+class ChunkInputError(ValueError):
+    """Invalid source sample; exposes the valid buffered prefix and rejected value."""
+
+    def __init__(self, message: str, *, pending_samples: tuple[float, ...], rejected_value: object) -> None:
+        super().__init__(message)
+        self.pending_samples = pending_samples
+        self.rejected_value = rejected_value
+
+
+class ChunkSourceError(RuntimeError):
+    """Source iterator failed; exposes samples consumed but not yet emitted."""
+
+    def __init__(self, message: str, *, pending_samples: tuple[float, ...]) -> None:
+        super().__init__(message)
+        self.pending_samples = pending_samples
+
+
+class ChunkEncodingError(RuntimeError):
+    """Chunk encoding failed; exposes the complete uncommitted input chunk."""
+
+    def __init__(self, message: str, *, pending_samples: tuple[float, ...]) -> None:
+        super().__init__(message)
+        self.pending_samples = pending_samples
+
+
+def _encode_chunk(chunk: list[float], predicates: tuple[Predicate, ...], tolerance: float) -> EncodedStream:
+    try:
+        return encode(chunk, predicates, tolerance)
+    except Exception as exc:
+        raise ChunkEncodingError(
+            "chunk encoding failed; inspect pending_samples before retrying",
+            pending_samples=tuple(chunk),
+        ) from exc
+
+
 def iter_encode_chunks(
     values: Iterable[float],
     predicates: Iterable[Predicate] = (),
@@ -65,14 +100,34 @@ def iter_encode_chunks(
     _check_mask_budget(max_samples, len(predicate_tuple))
 
     chunk: list[float] = []
-    for value in values:
-        # Reject bad input immediately; do not consume the rest of a chunk
-        # after the source has already supplied an invalid sample.
-        chunk.append(_normalize_sample(value))
+    source = iter(values)
+    while True:
+        try:
+            value = next(source)
+        except StopIteration:
+            break
+        except Exception as exc:
+            if chunk:
+                raise ChunkSourceError(
+                    "sample source failed; inspect pending_samples before retrying",
+                    pending_samples=tuple(chunk),
+                ) from exc
+            raise
+
+        try:
+            normalized = _normalize_sample(value)
+        except ValueError as exc:
+            raise ChunkInputError(
+                str(exc),
+                pending_samples=tuple(chunk),
+                rejected_value=value,
+            ) from exc
+
+        chunk.append(normalized)
         if len(chunk) == max_samples:
-            encoded = encode(chunk, predicate_tuple, tolerance)
+            encoded = _encode_chunk(chunk, predicate_tuple, tolerance)
             chunk = []
             yield encoded
 
     if chunk:
-        yield encode(chunk, predicate_tuple, tolerance)
+        yield _encode_chunk(chunk, predicate_tuple, tolerance)
