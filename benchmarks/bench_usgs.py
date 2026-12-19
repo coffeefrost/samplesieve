@@ -266,6 +266,25 @@ def load_series(csv_path: Path, manifest_path: Path):
     return manifest, values, times, intervals, next(iter(units))
 
 
+def validate_sweep(thresholds, tolerances):
+    """Validate explicit per-dataset predicate thresholds and error budgets."""
+    thresholds = tuple(thresholds)
+    tolerances = tuple(tolerances)
+    if (
+        not thresholds
+        or any(not math.isfinite(value) for value in thresholds)
+        or len({f"{value:g}" for value in thresholds}) != len(thresholds)
+    ):
+        raise ValueError("thresholds must be finite and unique")
+    if (
+        not tolerances
+        or any(not math.isfinite(value) or value <= 0 for value in tolerances)
+        or len(set(tolerances)) != len(tolerances)
+    ):
+        raise ValueError("tolerances must be finite, positive, and unique")
+    return thresholds, tolerances
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, required=True)
@@ -284,18 +303,10 @@ def main():
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be at least 1")
-    if (
-        not args.thresholds
-        or any(not math.isfinite(value) for value in args.thresholds)
-        or len({f"{value:g}" for value in args.thresholds}) != len(args.thresholds)
-    ):
-        parser.error("--thresholds must be finite and unique")
-    if (
-        not args.tolerances
-        or any(not math.isfinite(value) or value <= 0 for value in args.tolerances)
-        or len(set(args.tolerances)) != len(args.tolerances)
-    ):
-        parser.error("--tolerances must be finite, positive, and unique")
+    try:
+        thresholds, tolerances = validate_sweep(args.thresholds, args.tolerances)
+    except ValueError as exc:
+        parser.error(str(exc))
 
     from gorillacompression import ValuesDecoder, ValuesEncoder
     from floatbungler import chimp, chimp128
@@ -305,7 +316,6 @@ def main():
     if csv_digest != manifest["derived_csv"]["sha256"]:
         raise ValueError("derived CSV checksum does not match the manifest")
     raw = struct.pack(f">{len(values)}d", *values)
-    thresholds = tuple(args.thresholds)
     predicates = tuple(
         Predicate(f"discharge_ge_{threshold:g}", "ge", threshold)
         for threshold in thresholds
@@ -314,7 +324,6 @@ def main():
         predicate.name: tuple(predicate.evaluate(value) for value in values)
         for predicate in predicates
     }
-    tolerances = tuple(args.tolerances)
 
     # The SampleSieve v1 geometry uses sample index as its x-coordinate. A
     # direct comparison with timestamp-aware previous-Snapshot geometry is
