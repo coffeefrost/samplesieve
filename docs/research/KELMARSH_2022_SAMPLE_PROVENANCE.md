@@ -56,6 +56,8 @@ The matcher was subsequently tightened so all-blank sample rows do not inflate o
 1. This audit covers four 10-minute power statistics only. It does not establish raw telemetry, high-frequency behavior, or sub-10-minute event timing.
 2. It does not assign ramp labels or benchmark compression performance.
 3. Greenbyte mapping signal ID 5 remains ambiguous: its manufacturer description says “Actual value of active power”, while the mapping lists unit `kWh`. The turbine export's `Power (kW)` field does not by itself resolve the mapping semantics.
+
+   A separately published, independent analysis of the same 2022 turbine-1 source also records this exact mapping/header discrepancy and provisionally treats the measurement column as 10-minute mean kW. Its author reports an energy cross-check of 5,160,034 kWh from available power samples versus 5,165,695 kWh in the status-file header (about -0.11%). This is useful corroborating analysis, not an authoritative unit definition or a complete energy reconciliation; it does not resolve signal ID 5. See the [independent analysis README](https://github.com/abufanasa-dotcom/wind-turbine-performance#data-quality-and-screening).
 4. Before ramp benchmarking, preserve missing intervals and suspect-value flags, inspect signal onset and signal mapping, and preregister the ramp definition.
 5. Do not use the 2023–2024 turbine exports without the separately deposited keep-first reconstruction and independent validation; the 2026 provenance audit reports severe overlapping-block defects in those years. Never use keep-last deduplication for those files.
 
