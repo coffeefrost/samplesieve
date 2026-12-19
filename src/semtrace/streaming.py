@@ -202,6 +202,8 @@ def _validate_online_segment(segment: OnlineSegment) -> None:
         raise ValueError("invalid online segment sample count")
     if not _is_finite_number(segment.first_value) or not _is_finite_number(segment.last_value):
         raise ValueError("online segment anchors must be finite")
+    if not _is_finite_number(segment.tolerance) or segment.tolerance < 0:
+        raise ValueError("online segment tolerance must be finite and non-negative")
     if segment.sample_count == 1 and segment.first_value != segment.last_value:
         raise ValueError("single-sample online segment must have one anchor value")
     if (
