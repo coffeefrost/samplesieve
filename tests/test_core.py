@@ -106,9 +106,14 @@ def test_binary_rejects_bad_magic_and_nonzero_padding():
 
 
 def test_predicate_threshold_is_normalized_to_float():
-    p = Predicate("p", "gt", "3")
+    p = Predicate("p", "gt", 3)
     assert p.value == 3.0 and isinstance(p.value, float) and p.evaluate(4)
 
+
+@pytest.mark.parametrize("value", [True, False, "3", b"3", bytearray(b"3")])
+def test_predicate_rejects_boolean_or_textual_threshold(value):
+    with pytest.raises(ValueError, match="finite number"):
+        Predicate("p", "gt", value)
 
 
 def test_registered_spike_survives_when_numeric_waveform_smooths_it_away():

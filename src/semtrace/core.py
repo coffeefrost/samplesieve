@@ -59,7 +59,7 @@ class Predicate:
             raise ValueError("predicate name must be valid UTF-8 text") from exc
         if not isinstance(self.op, str) or self.op not in _OPS:
             raise ValueError(f"unsupported predicate operator: {self.op}")
-        if isinstance(self.value, bool):
+        if isinstance(self.value, (bool, str, bytes, bytearray)):
             raise ValueError("predicate threshold must be a finite number")
         try:
             threshold = float(self.value)

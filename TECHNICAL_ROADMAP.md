@@ -40,7 +40,7 @@ References:
 - [ ] Independent implementation or conformance vectors for the binary format.
 - [ ] Adversarial numeric corpus: subnormals, signed zero, extreme magnitudes, threshold equality, and interpolation boundaries.
 - [ ] Differential tests across supported Python versions and architectures.
-- [ ] Consistent numeric input and threshold coercion policy, documented and tested.
+- [x] Consistent numeric input and threshold coercion policy: samples and predicate thresholds both reject booleans/text/bytes, convert other float-compatible inputs to binary64, and reject non-finite results; tests cover both sides.
 
 ## Workstream 1 — evidence-grade benchmarking
 

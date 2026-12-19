@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Aligned predicate-threshold coercion with sample input validation: both now reject booleans and textual/byte inputs, convert supported numeric-like values to binary64, and reject non-finite values.
+
 - Added a reproducible USGS same-series benchmark comparison between SampleSieve v1 and a separate fixed-deviation previous-Snapshot historian reference, using common timestamp/value framing, zlib byte counts, maximum-error verification, and recorded limitations. No vendor-equivalence or production-performance claim.
 
 - Added a bounded, independently written previous-Snapshot archive reference for the PI/FactoryTalk-style fixed-deviation mode, with exact-rational maximum-error verification, timestamp-precision handling, and cross-platform regression/property tests. Research oracle only; no proprietary clone or production codec claim.
