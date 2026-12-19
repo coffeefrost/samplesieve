@@ -1,6 +1,9 @@
 name: USGS real-data acquisition
 
 on:
+  push:
+    branches:
+      - feature/event-fidelity-benchmark
   workflow_dispatch:
     inputs:
       site:
@@ -44,21 +47,21 @@ jobs:
           START_DATE: ${{ inputs.start || '2024-01-01' }}
           END_DATE: ${{ inputs.end || '2024-01-07' }}
         run: |
-          python benchmarks/fetch_usgs.py \
-            --site "$SITE" \
-            --parameter "$PARAMETER" \
-            --start "$START_DATE" \
-            --end "$END_DATE" \
+          python benchmarks/fetch_usgs.py \\
+            --site "$SITE" \\
+            --parameter "$PARAMETER" \\
+            --start "$START_DATE" \\
+            --end "$END_DATE" \\
             --output usgs-sample
       - name: Install benchmark dependencies
         run: python -m pip install -e '.[benchmark]'
       - name: Benchmark captured USGS series
         run: |
-          python benchmarks/bench_usgs.py \
-            --input usgs-sample/observations.csv \
-            --manifest usgs-sample/manifest.json \
-            --output usgs-sample/benchmark.csv \
-            --json-output usgs-sample/benchmark.json \
+          python benchmarks/bench_usgs.py \\
+            --input usgs-sample/observations.csv \\
+            --manifest usgs-sample/manifest.json \\
+            --output usgs-sample/benchmark.csv \\
+            --json-output usgs-sample/benchmark.json \\
             --repeats 5
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:

@@ -88,3 +88,38 @@ def test_metrics_reject_misaligned_or_non_boolean_masks():
         compare_masks([True], [True, False])
     with pytest.raises(ValueError, match="only Boolean"):
         compare_masks([1, False], [True, False])
+
+
+def test_event_matching_is_maximum_cardinality_for_all_masks_up_to_six_samples():
+    from functools import lru_cache
+    from itertools import product
+
+    for sample_count in range(7):
+        masks = tuple(product((False, True), repeat=sample_count))
+        for reference in masks:
+            reference_events = event_runs(reference)
+            for observed in masks:
+                observed_events = event_runs(observed)
+
+                @lru_cache(maxsize=None)
+                def maximum_matching(left, right):
+                    if left == len(reference_events) or right == len(observed_events):
+                        return 0
+
+                    best = max(
+                        maximum_matching(left + 1, right),
+                        maximum_matching(left, right + 1),
+                    )
+                    ref_start, ref_stop = reference_events[left]
+                    obs_start, obs_stop = observed_events[right]
+                    if max(ref_start, obs_start) < min(ref_stop, obs_stop):
+                        best = max(
+                            best,
+                            1 + maximum_matching(left + 1, right + 1),
+                        )
+                    return best
+
+                actual = event_metrics(reference, observed)["matched_event_count"]
+                assert actual == maximum_matching(0, 0), (
+                    f"non-maximum matching for {reference=} {observed=}"
+                )
