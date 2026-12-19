@@ -71,9 +71,11 @@ Every sample carries a normalized quality/value state and, where supplied, the o
 | `UNCERTAIN` | Source marks the measurement uncertain or suspect | Preserve raw; do not interpolate through it |
 | `BAD` | Source declares the measurement invalid for ordinary use | Preserve raw/source flags; do not interpolate through it |
 | `MISSING` | No measurement value was supplied | Null value; no numeric encoding |
+| `NON_FINITE` | Source supplied NaN or positive/negative infinity | Preserve source representation; no numeric encoding or predicate evaluation |
 | `INVALID` | Supplied representation cannot be interpreted under the declared type/profile | Preserve bounded original representation when available; do not coerce into the numeric path |
+| `UNKNOWN` | Source quality code cannot be mapped by the configured source/channel mapping | Preserve raw code/flags; do not approximate or infer `GOOD` |
 
-Unknown vendor quality codes map to an explicit unknown/unsupported state, never to `GOOD` by default. The original vendor code and flags remain attached to the sample.
+Unknown vendor quality codes map to `UNKNOWN`, never to `GOOD` or `BAD` by default. The original vendor code and flags remain attached to the sample. A configured, versioned source/channel mapping is required to map vendor-specific quality to `GOOD`, `UNCERTAIN`, or `BAD`.
 
 Only finite `GOOD` values may enter the lossy numeric path in this first profile. Other states are pass-through boundaries. An encoder must not bridge across them. If it cannot preserve the source representation and quality metadata, it must reject the batch or invoke the caller's explicit raw-data fallback; it must not silently discard the sample.
 
@@ -89,7 +91,7 @@ For every lossy channel, the reported bound is in the channel's declared unit an
 
 ### 7. Non-finite values and signed zero
 
-NaN and positive/negative infinity do not enter the interpolation or predicate numeric path in the first profile. Preserve their source representation where available and mark them `INVALID` or a separately defined non-finite subtype. Do not treat NaN as an ordinary false predicate result.
+NaN and positive/negative infinity do not enter the interpolation or predicate numeric path in the first profile. Mark them `NON_FINITE` and preserve their source bit representation when available, including NaN payload/sign bits. They are not malformed input, and NaN must not be treated as an ordinary false predicate result.
 
 The raw path must preserve the sign bit of negative zero and, for binary floating-point inputs, the original NaN payload/sign bits when those bits are actually available from the source representation. Lossy segments must not cross a negative-zero or non-finite pass-through point. This conservative rule avoids erasing potentially significant source-level distinctions.
 
@@ -105,9 +107,9 @@ A predicate is stateless and channel-scoped in the first profile. Its canonical 
 
 The canonical bytes and a cryptographic digest of the definition are recorded with the mask. The digest identifies the definition; it is not a substitute for storing the definition or authenticating the container.
 
-Predicates are evaluated on the original source values before approximation, never on reconstructed values. A unit mismatch, unsupported type, invalid threshold, or unknown comparison rule rejects predicate registration rather than silently converting.
+Predicates are evaluated on the original source values before approximation, never on reconstructed values. The threshold must use the channel's declared numeric type; no implicit numeric promotion, rounding, or unit conversion is permitted. The first profile defines exact signed/unsigned integer comparisons and IEEE-754 binary32/binary64 ordered comparisons. Decimal/fixed-point and opaque types may be stored raw but cannot register predicates until their comparison semantics are separately specified. `EQ` means source-type numeric equality (so positive and negative zero compare equal); it is not a bitwise-representation test. A unit mismatch, unsupported type, invalid threshold, or unknown comparison rule rejects predicate registration rather than silently converting.
 
-The logical result is three-state: `TRUE`, `FALSE`, or `UNKNOWN`. `UNKNOWN` applies to `UNCERTAIN`, `BAD`, `MISSING`, `INVALID`, or unsupported quality states. It must not be collapsed to `FALSE`. The eventual bit-level representation may use a truth bit plus a validity bit, two-bit codes, or another representation, but round-trip semantics must preserve all three states.
+The logical result is three-state: `TRUE`, `FALSE`, or `UNKNOWN`. `UNKNOWN` applies to `UNCERTAIN`, `BAD`, `MISSING`, `NON_FINITE`, `INVALID`, and `UNKNOWN` sample states. It must not be collapsed to `FALSE`. The eventual bit-level representation may use a truth bit plus a validity bit, two-bit codes, or another representation, but round-trip semantics must preserve all three states.
 
 Every mask is bound to one channel, one predicate-definition digest, and the exact ordered sample sequence in that channel. It cannot be detached and applied to another channel or a reordered/filtered sequence. Sample indices are channel-local positions within the batch; timestamps remain the durable sample identity. Hysteresis, dwell time, edge detection, windows, and other stateful predicates are out of scope for the first profile.
 
@@ -128,7 +130,7 @@ The logical schema and test vectors must cover, at minimum:
 5. Duplicate, decreasing, and late timestamps; verify there is no hidden sorting or deduplication.
 6. Irregular cadence, explicit gaps, source resets, and no interpolation across segment boundaries.
 7. Every quality state, unknown vendor codes, missing values, and invalid raw representations.
-8. Binary32, signed/unsigned integers above 2^53, decimal values, infinities, NaN payloads, positive and negative zero.
+8. Binary32, signed/unsigned integers above 2^53, decimal values, infinities, NaN payloads, positive and negative zero; verify raw preservation and source-native predicate equality where supported.
 9. Per-channel units, missing units, incompatible units, and tolerance equality/boundary cases.
 10. Predicate digest stability, three-state masks, channel/sample-sequence binding, and stateless-only behavior.
 11. Raw fallback on every unsupported or failed path, including crash/partial-write fault injection.
