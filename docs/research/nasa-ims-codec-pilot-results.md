@@ -84,3 +84,35 @@ public source archive, validates the ZIP, extracts the nested experiments in an
 ephemeral runner, performs the structural audit and representative pilot, and
 uploads only small provenance/structure/results reports. The raw vibration
 files are not committed or uploaded.
+
+## Independent rerun and reproducibility check
+
+A second run completed successfully on the report-only commit
+`7f50ca8966e3b37cedb4ab41c76d398c98071598`:
+[workflow run 50471957128](https://github.com/coffeefrost/samplesieve/actions/runs/50471957128).
+It independently downloaded and revalidated the same source archive, repeated the
+representative extraction/structure checks, and reran the 144-row codec comparison.
+The second artifact is
+[`nasa-ims-acquisition-audit-58acfb2ed0d7634216122860d3c16c70f01f10d0`](https://github.com/coffeefrost/samplesieve/actions/runs/50471957128),
+SHA-256 `46bd8bdf3c0fb2e35dd90dbf29cbb7ed0585658ef166ecebe94674243a5b865d`.
+
+The original and duplicate artifacts were downloaded and compared locally. The
+archive checksum, archive manifest, structure audit, and machine-readable benchmark
+JSON are byte-identical. The benchmark CSV has identical values for every
+non-timing column across all 144 rows; only the eight encode/decode timing columns
+differ, as expected on separate hosted-runner executions. Recomputed size ratios
+and counts are identical:
+
+| Tolerance | Median zlib(SampleSieve)/zlib(raw) | Rows smaller than zlib(raw) |
+|---|---:|---:|
+| 0.1% | 2.192× | 0/48 |
+| 1% | 1.999× | 0/48 |
+| 5% | 1.360× | 1/48 |
+
+The second run's median SampleSieve encode/decode times were 133.66/16.36 ms,
+131.85/14.91 ms, and 127.07/10.20 ms at the respective tolerances. These timing
+differences reinforce why the size/error findings are more reproducible than
+single-run latency numbers. Both runs independently passed all 144 sampled-point
+error-bound checks. This is a successful reproducibility check for the bounded
+representative pilot, not a full archive-wide validation or proof of production
+performance.
