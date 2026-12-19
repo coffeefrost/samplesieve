@@ -14,9 +14,51 @@ Two useful later technical descriptions are available:
 - Mah, Tamhane, Tung, and Patel (1995), *Process Trending with Piecewise Linear Smoothing*, describes the SDT attributed to Bristol (1990). It says the doors open monotonically until they reach the parallel condition. It also distinguishes an unshifted/shared-endpoint mode from a separate next-interval start offset by half the maximum allowed error. This is a secondary description, not a complete source-code specification of Bristol's 1990 implementation.
 - Arias Correa et al. (2019), *Swinging Door Trending Compression Algorithm for IoT Environments*, reproduces a fixed-deviation SDT pseudocode with upper/lower slope limits, explicit synthetic crossover formulas, and a new-window transition that retains the triggering input point. It cites both Bristol's 1990 paper and the 1987 patent.
 
-**Chosen reference variant for future work:** **bristol-1987-preferred-crossover-half-E**.
+**Candidate under investigation (not approved for implementation):** **bristol-1987-preferred-crossover-half-E**.
 
-This name denotes the patent's preferred synthetic crossover endpoint, with the value shifted half the error amount toward the interior of the corridor. It deliberately avoids the potentially misleading word "centreline": the formula is specified exactly, and the geometric error proof remains an open requirement. Do not shorten the variant name to "canonical SDT" or assert compatibility with the 1990 ISA paper, OSIsoft PI, AVEVA, or another historian.
+This label records the patent construction that the current document transcribes: a synthetic crossover endpoint whose value is shifted by $E/2$ from the crossed boundary toward the corridor interior. It is not a selected or validated reference variant. A rational fixture below shows that this written interpretation does not satisfy the intended sampled-point error bound when $E$ is treated as the maximum absolute deviation and the initial pivots are at $+E$ and $-E$. Do not implement it as an $E$-bounded codec until the source ambiguity is resolved.
+
+Do not shorten the variant name to "canonical SDT" or assert compatibility with the 1990 ISA paper, OSIsoft PI, AVEVA, or another historian.
+
+## Unresolved endpoint geometry: implementation blocked
+
+The current half-\(E\) transcription has a small rational counterexample. Use fixed \(E=1\) and the four original observations:
+
+\[
+A=(0,0),\quad B=(1,0),\quad C=(2,3),\quad D=(3,6).
+\]
+
+Start the corridor at \(A\), giving pivots \(U=(0,1)\) and \(L=(0,-1)\). At \(B\), the upper and lower door slopes are \(-1\) and \(1\). At \(C\), they are \(1\) and \(2\), so the tightest upper and lower slope limits both equal \(1\): the doors are parallel. \(D\) then causes an upper-door crossing.
+
+For the documented crossover construction, the last in-bounds point is \(G=C\), the triggering point is \(H=D\), and the segment slope is \(s_o=3\). With \(S_L^{min}=1\) and \(U=(0,1)\), the current formula gives:
+
+\[
+t_O=\frac{u_y-y_G+s_o t_G-S_L^{min}u_x}{s_o-S_L^{min}}
+=\frac{1-3+3\cdot2-1\cdot0}{3-1}=2,
+\]
+
+so \(O=(2,3)\). Applying the documented half-\(E\) offset gives:
+
+\[
+C_2=\left(t_O,\ u_y+S_L^{min}(t_O-u_x)-\frac{E}{2}\right)
+=\left(2,\frac{5}{2}\right).
+\]
+
+The reconstructed line from \(A=(0,0)\) to \(C_2=(2,5/2)\) estimates \(5/4\) at \(t=1\), while the original \(B\) value is \(0\). The sampled-point absolute error is therefore \(5/4>E\).
+
+Using the midpoint of the upper and lower bounds instead would put the endpoint at \((2,2)\) in this fixture, giving error exactly \(E\) at \(B\). That is a distinct endpoint construction, not a permissible silent replacement for the half-\(E\) formula.
+
+The patent's detailed description is transcribed here as an \(E/2\) inward offset from the crossed boundary, while claim 7 describes an endpoint halfway between the upper and lower bounds at the crossover coordinate. With pivots separated by \(2E\), those readings do not yield the same point under the current notation. This is a source/specification discrepancy to investigate, not proof that Bristol's original method is incorrect: the patent's notation, figure geometry, and tolerance convention may have been misread, and the 1990 ISA paper has not been directly inspected.
+
+**Required before implementation:**
+
+1. Reconcile the patent's definitions, figures, equations, and claim 7 using the original document, with the exact meaning of \(E\) recorded.
+2. Obtain and cross-check Bristol's 1990 ISA paper if possible.
+3. Treat a centerline/midpoint endpoint as a separately named candidate and prove its own sampled-point bound; do not relabel it as the half-\(E\) variant.
+4. Add exact-rational tests for this fixture, boundary equality, near-parallel slopes, endpoint transitions, and end-of-stream behavior.
+5. Keep the existing previous-Snapshot reference separate. It models a different original-point archival state machine and does not resolve or validate the synthetic-crossover variant.
+
+Until those steps pass independent review, the half-\(E\) candidate remains research-only and must not be used in product claims or benchmark winner comparisons.
 
 ## Fixed-deviation geometry and state
 

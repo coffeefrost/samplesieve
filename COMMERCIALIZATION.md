@@ -38,9 +38,18 @@ Do not assume compression is the buyer's top pain. Discovery must establish whet
 
 ## 3. Product shape
 
-### Free / open core
+### Licensing and distribution boundary
 
-Keep the reference codec and reproducible research harness public under the existing MIT license. This builds trust, enables independent review, and reduces adoption friction. Do not quietly change the license or imply that public code is proprietary.
+The repository is currently private. The existing `LICENSE` remains MIT. The project was publicly visible earlier in development; changing the repository to private changes current visibility, but it does not withdraw permissions already granted under the MIT license to people who obtained copies while it was public. Do not describe the existing v0.2.x reference codec as exclusive or proprietary, and do not treat repository privacy as a substitute for an IP strategy.
+
+The previous blanket recommendation to keep the reference codec publicly hosted is no longer the current distribution decision. The future distribution model is deliberately unresolved pending an ownership and licensing review:
+
+- Preserve the existing MIT license and required notices for any distribution or reuse of code covered by it.
+- Do not remove the MIT license, claim exclusive rights over previously distributed MIT copies, or relicense the existing code without confirming copyright/contributor ownership and obtaining qualified legal advice.
+- Build future paid differentiation in clearly scoped components such as edge deployment, customer integrations, configuration and operational tooling, validation, deployment assistance, and support. Keep authorship, dependencies, and source provenance documented. Whether a component can be licensed separately depends on its actual code and dependency boundaries; obtain legal review before calling it proprietary.
+- Do not infer customer demand or ROI from the fact that the repository is private or from GitHub traffic statistics.
+
+The private repository is a development-access choice, not evidence that the existing MIT-licensed codec is exclusive. The commercial model remains an evidence-gated hypothesis.
 
 ### Paid offerings to test
 
