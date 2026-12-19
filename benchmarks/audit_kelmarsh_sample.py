@@ -85,7 +85,7 @@ def audit(path: Path, expected_md5: str = EXPECTED_MD5) -> dict:
     timestamp_candidates = []
     for name, values in timestamp_samples.items():
         valid = timestamp_valid[name]
-        if valid < max(10, math.ceil(row_count * 0.95)):
+        if valid < max(1, math.ceil(row_count * 0.95)):
             continue
         deltas = [(right - left).total_seconds() for left, right in zip(values, values[1:])]
         positive = [delta for delta in deltas if delta > 0]
