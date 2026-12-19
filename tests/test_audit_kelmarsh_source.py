@@ -1,15 +1,9 @@
-import hashlib
 import json
 import zipfile
 
 import pytest
 
 from benchmarks.audit_kelmarsh_source import audit, inspect_archive, load_record
-
-
-def _write(path, content):
-    path.write_bytes(content)
-    return hashlib.md5(content).hexdigest()
 
 
 def test_source_audit_checks_checksums_license_and_metadata(tmp_path, monkeypatch):
@@ -57,7 +51,7 @@ def test_source_audit_rejects_wrong_zenodo_record(tmp_path):
         load_record(record)
 
 
-def test_source_audit_rejects_bad_zip_crc(tmp_path):
+def test_source_audit_accepts_valid_zip_crc(tmp_path):
     archive = tmp_path / "source.zip"
     with zipfile.ZipFile(archive, "w") as output:
         output.writestr("data.csv", "time,power\n2022-01-01,1\n")
