@@ -502,3 +502,22 @@ def test_online_segment_decoder_rejects_oversized_manual_segment():
     )
     with pytest.raises(ValueError, match="sample count"):
         decode_online_segment(segment)
+
+
+
+@pytest.mark.parametrize("bad_tolerance", [True, -1.0, float("nan"), float("inf"), "1.0"])
+def test_online_segment_validation_rejects_invalid_tolerance(bad_tolerance):
+    from semtrace import OnlineSegment
+
+    segment = OnlineSegment(
+        start_index=0,
+        sample_count=2,
+        first_value=1.0,
+        last_value=2.0,
+        tolerance=bad_tolerance,
+        predicates=(),
+        masks=(),
+        mask_start_index=0,
+    )
+    with pytest.raises(ValueError, match="tolerance"):
+        decode_online_segment(segment)
