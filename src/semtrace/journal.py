@@ -7,6 +7,7 @@ or production historian.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import errno
 import os
 from pathlib import Path
 import struct
@@ -24,6 +25,10 @@ _MAX_PAYLOAD_BYTES = 64 * 1024 * 1024
 
 class JournalError(Exception):
     """Base class for journal format, recovery, and write failures."""
+
+
+class JournalLockError(JournalError):
+    """Another cooperating process already owns the journal writer lock."""
 
 
 class JournalCorruptionError(JournalError):
@@ -79,6 +84,64 @@ class JournalRecord:
     stream: EncodedStream
     offset: int
     payload_size: int
+
+
+def _acquire_process_lock(lock_path: Path) -> BinaryIO:
+    """Acquire an exclusive OS-level lock on a persistent sibling lock file."""
+    lock_file = open(lock_path, "a+b")
+    try:
+        # Windows byte-range locking requires a byte in the locked region.
+        # Keep this file permanently: deleting it while a process is holding
+        # the lock could let another process lock a different inode.
+        lock_file.seek(0, os.SEEK_END)
+        if lock_file.tell() == 0:
+            lock_file.write(b"\\x00")
+            lock_file.flush()
+            os.fsync(lock_file.fileno())
+        lock_file.seek(0)
+
+        if os.name == "nt":
+            import msvcrt
+
+            try:
+                msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise JournalLockError(
+                    f"another ChunkJournal writer already holds {lock_path}"
+                ) from exc
+        elif os.name == "posix":
+            import fcntl
+
+            try:
+                fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                if exc.errno in (errno.EACCES, errno.EAGAIN):
+                    raise JournalLockError(
+                        f"another ChunkJournal writer already holds {lock_path}"
+                    ) from exc
+                raise JournalError(f"could not acquire journal process lock {lock_path}") from exc
+        else:
+            raise JournalError(f"journal process locking is unsupported on os.name={os.name!r}")
+        return lock_file
+    except Exception:
+        lock_file.close()
+        raise
+
+
+def _release_process_lock(lock_file: BinaryIO) -> None:
+    """Release a process lock acquired by _acquire_process_lock."""
+    try:
+        lock_file.seek(0)
+        if os.name == "nt":
+            import msvcrt
+
+            msvcrt.locking(lock_file.fileno(), msvcrt.LK_UNLCK, 1)
+        elif os.name == "posix":
+            import fcntl
+
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+    finally:
+        lock_file.close()
 
 
 def _validate_payload_limit(max_payload_bytes: int) -> int:
@@ -220,42 +283,55 @@ class ChunkJournal:
             raise ValueError("repair_trailing_partial must be a boolean")
 
         self._lock = Lock()
-        self._file = open(self.path, "a+b")
+        # Resolve aliases/symlinks before deriving the sibling lock path so
+        # cooperating writers using the same target path share one lock file.
+        resolved_path = self.path.resolve()
+        self.lock_path = Path(os.path.normcase(str(resolved_path)) + ".lock")
+        self._process_lock_file = _acquire_process_lock(self.lock_path)
+        self._file: BinaryIO | None = None
         self._closed = False
         self._failed = False
         self._next_sequence = 0
         self._valid_end_offset = 0
 
         try:
+            self._file = open(self.path, "a+b")
             self._file.seek(0)
             for record in _iter_records(self._file, self.max_payload_bytes):
                 self._next_sequence = record.sequence + 1
                 self._valid_end_offset = self._file.tell()
+
+            self._file.seek(0, os.SEEK_END)
+            if self._file.tell() != self._valid_end_offset:
+                raise JournalError("journal scan did not end at the file boundary")
         except IncompleteJournalError as exc:
             if not repair_trailing_partial:
-                self._file.close()
-                self._closed = True
+                self._cleanup_failed_open()
                 raise
             try:
+                assert self._file is not None
                 self._file.truncate(exc.valid_end_offset)
                 self._file.flush()
                 os.fsync(self._file.fileno())
                 self._valid_end_offset = exc.valid_end_offset
                 self._next_sequence = exc.frame_sequence
+                self._file.seek(0, os.SEEK_END)
             except OSError as repair_error:
-                self._file.close()
-                self._closed = True
+                self._cleanup_failed_open()
                 raise JournalError("failed to repair incomplete trailing journal frame") from repair_error
         except Exception:
-            self._file.close()
-            self._closed = True
+            self._cleanup_failed_open()
             raise
 
-        self._file.seek(0, os.SEEK_END)
-        if self._file.tell() != self._valid_end_offset:
+    def _cleanup_failed_open(self) -> None:
+        self._closed = True
+        if self._file is not None:
             self._file.close()
-            self._closed = True
-            raise JournalError("journal scan did not end at the file boundary")
+            self._file = None
+        lock_file = self._process_lock_file
+        self._process_lock_file = None
+        if lock_file is not None:
+            _release_process_lock(lock_file)
 
     @property
     def next_sequence(self) -> int:
@@ -295,6 +371,7 @@ class ChunkJournal:
         frame = header + payload + checksum
 
         try:
+            assert self._file is not None
             self._file.seek(0, os.SEEK_END)
             frame_offset = self._file.tell()
             written = self._file.write(frame)
@@ -322,8 +399,16 @@ class ChunkJournal:
     def close(self) -> None:
         with self._lock:
             if not self._closed:
-                self._file.close()
                 self._closed = True
+                try:
+                    if self._file is not None:
+                        self._file.close()
+                        self._file = None
+                finally:
+                    lock_file = self._process_lock_file
+                    self._process_lock_file = None
+                    if lock_file is not None:
+                        _release_process_lock(lock_file)
 
     def __enter__(self) -> ChunkJournal:
         with self._lock:

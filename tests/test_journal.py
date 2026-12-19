@@ -1,4 +1,7 @@
 from concurrent.futures import ThreadPoolExecutor
+import os
+import subprocess
+import sys
 import struct
 import zlib
 
@@ -9,6 +12,7 @@ from semtrace import (
     IncompleteJournalError,
     JournalCorruptionError,
     JournalError,
+    JournalLockError,
     JournalWriteError,
     Predicate,
     encode,
@@ -245,3 +249,60 @@ def test_concurrent_appends_on_one_journal_instance_are_serialized(tmp_path):
     persisted = list(iter_journal_records(path))
     assert [record.sequence for record in persisted] == list(range(12))
     assert [record.stream.length for record in persisted] == [1] * 12
+
+
+
+def test_journal_excludes_a_second_process_until_writer_closes(tmp_path):
+    path = tmp_path / "process-lock.ssj"
+    source_root = str(__import__("pathlib").Path(__file__).resolve().parents[1] / "src")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = source_root + os.pathsep + env.get("PYTHONPATH", "")
+
+    script = """
+import sys
+from semtrace import ChunkJournal, JournalLockError
+
+try:
+    with ChunkJournal(sys.argv[1]):
+        print("OPENED")
+except JournalLockError:
+    print("LOCKED")
+"""
+
+    with ChunkJournal(path) as journal:
+        journal.append(_stream([1.0]))
+        blocked = subprocess.run(
+            [sys.executable, "-c", script, str(path)],
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=15,
+            check=False,
+        )
+        assert blocked.returncode == 0, blocked.stderr
+        assert blocked.stdout.strip() == "LOCKED"
+
+    opened = subprocess.run(
+        [sys.executable, "-c", script, str(path)],
+        capture_output=True,
+        text=True,
+        env=env,
+        timeout=15,
+        check=False,
+    )
+    assert opened.returncode == 0, opened.stderr
+    assert opened.stdout.strip() == "OPENED"
+
+    assert [record.sequence for record in iter_journal_records(path)] == [0]
+
+
+def test_process_lock_file_is_persistent_and_normalizes_path_aliases(tmp_path):
+    path = tmp_path / "canonical.ssj"
+    alias = tmp_path / "." / "canonical.ssj"
+
+    with ChunkJournal(path) as journal:
+        lock_path = journal.lock_path
+        assert lock_path.exists()
+        assert journal.lock_path == alias.resolve().with_name(alias.resolve().name + ".lock")
+
+    assert lock_path.exists()
