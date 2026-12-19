@@ -93,9 +93,9 @@ jobs:
                   "members": entries,
                   "important_scope_note": "Inventory only. No nested archives extracted, no waveform files interpreted, and no codec benchmark performed by this workflow.",
               }
-          manifest_path.write_text(json.dumps(manifest, indent=2) + "\\n", encoding="utf-8")
+          manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
           Path("nasa-ims-audit/member-list.txt").write_text(
-              "\\n".join(x["name"] for x in entries) + "\\n", encoding="utf-8"
+              "\n".join(x["name"] for x in entries) + "\n", encoding="utf-8"
           )
           print(json.dumps({k: v for k, v in manifest.items() if k != "members"}, indent=2))
           PY
