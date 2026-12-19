@@ -39,6 +39,8 @@ def test_match_audit_identifies_exact_turbine_row_match(tmp_path, monkeypatch):
 
     candidate = audit(archive, sample)["comparison"]["candidates"][0]
     assert candidate["complete_match_within_tolerance"] is True
+    assert candidate["observed_values_match_within_tolerance"] is True
+    assert candidate["observed_row_matches"] == 2
     assert candidate["timestamp_matches"] == 2
     assert candidate["complete_row_matches"] == 2
     assert candidate["fields"]["Power (kW)"]["exact_matches"] == 2
@@ -111,3 +113,38 @@ def test_match_audit_rejects_two_missing_timestamps(tmp_path, monkeypatch):
     assert candidate["timestamp_mismatches"] == 1
     assert candidate["complete_row_matches"] == 0
     assert candidate["complete_match_within_tolerance"] is False
+
+def test_match_audit_accepts_sample_blanks_but_reports_the_missingness_gap(tmp_path, monkeypatch):
+    sample = tmp_path / "sample.csv"
+    turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
+    sample_rows = [["2022-01-01 00:00:00", "", "", "", ""]]
+    turbine_rows = [["2022-01-01 00:00:00", "10", "1", "8", "12"]]
+    make_sample(sample, sample_rows, monkeypatch)
+
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        write_turbine_member(output, turbine.name, turbine_rows)
+
+    candidate = audit(archive, sample)["comparison"]["candidates"][0]
+    assert candidate["observed_values_match_within_tolerance"] is True
+    assert candidate["observed_row_matches"] == 1
+    assert candidate["complete_match_within_tolerance"] is False
+    assert candidate["sample_all_blank_turbine_all_present_rows"] == 1
+    assert candidate["fields"]["Power (kW)"]["sample_missing_turbine_present"] == 1
+
+
+def test_match_audit_rejects_sample_value_when_turbine_value_is_missing(tmp_path, monkeypatch):
+    sample = tmp_path / "sample.csv"
+    turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
+    sample_rows = [["2022-01-01 00:00:00", "10", "1", "8", "12"]]
+    turbine_rows = [["2022-01-01 00:00:00", "", "", "", ""]]
+    make_sample(sample, sample_rows, monkeypatch)
+
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        write_turbine_member(output, turbine.name, turbine_rows)
+
+    candidate = audit(archive, sample)["comparison"]["candidates"][0]
+    assert candidate["observed_values_match_within_tolerance"] is False
+    assert candidate["observed_row_matches"] == 0
+    assert candidate["fields"]["Power (kW)"]["turbine_missing_sample_present"] == 1
