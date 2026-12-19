@@ -54,7 +54,7 @@ See [JOURNAL_V1.md](JOURNAL_V1.md) for the exact format and parser/recovery beha
 - The journal refuses an incomplete tail by default. `repair_trailing_partial=True` explicitly truncates only that final incomplete frame to the last fully validated frame boundary.
 - Bad magic, sequence gaps, checksum mismatch, over-limit payloads, and invalid embedded STC1 payloads are corruption errors. The repair flag never truncates complete corruption.
 - A write or fsync failure raises `JournalWriteError` and makes that writer instance unusable. Its persistence outcome is uncertain; reopen and scan before deciding whether to retry, to avoid duplicate sequence records.
-- Appends made through the same `ChunkJournal` instance are serialized across threads. Do not open multiple writer instances or processes for the same path; inter-process locking is not implemented.
+- Appends made through the same `ChunkJournal` instance are serialized across threads. A persistent sibling lock file uses OS advisory locking to reject a second cooperating writer instance or process for the same resolved path. The lock file is intentionally retained after close. Read-only scans do not acquire the writer lock and may report an incomplete final frame if they race an append.
 
 The journal stores encoded STC1 payloads, not a lossless copy of the original input samples. It is not a raw fallback mechanism.
 
@@ -63,7 +63,7 @@ The journal stores encoded STC1 payloads, not a lossless copy of the original in
 - The chunk adapter defaults to 1,024 samples and cannot exceed the codec's existing one-million-sample ceiling. The existing predicate-mask cell budget also applies.
 - SSJ1 payloads are capped at 64 MiB by default.
 - The iterator bounds its own input-sample buffer by count, not total process RSS. Python object overhead, source-generator internals, decoded masks, and caller-retained results still consume memory.
-- The journal is local and single-writer. There is no cross-process lock, replication, network transport, external sink acknowledgement, or distributed replay protocol.
+- The journal is local and single-writer among cooperating processes. The advisory lock is intended for local filesystems; direct external writes or filesystems with unreliable locking semantics remain outside the guarantee. There is no replication, network transport, external sink acknowledgement, or distributed replay protocol.
 - Successful append flushes and fsyncs the file. It does not claim directory-entry durability for a newly created file or power-loss guarantees beyond the host filesystem's fsync contract.
 - CRC-32 detects accidental corruption; it is not cryptographic authentication.
 - No timestamp, channel/source identity, unit, quality flag, irregular-cadence, late/duplicate record, or stateful-predicate semantics are added.

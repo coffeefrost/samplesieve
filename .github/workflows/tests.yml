@@ -44,6 +44,26 @@ jobs:
       - run: python -m build
       - run: python -m twine check dist/*
 
+  journal-platform:
+    name: Journal tests (${{ matrix.os }}, Python 3.14)
+    if: github.event_name == 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e '.[dev]'
+      - run: python -m pytest -q tests/test_journal.py
+
   compatibility:
     name: Full compatibility (${{ matrix.os }}, Python ${{ matrix.python-version }})
     if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
