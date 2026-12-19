@@ -66,6 +66,10 @@ A true event is a maximal contiguous run of true samples; one false sample
 separates events. Event matches are one-to-one and require at least one shared
 original sample index. The report includes confusion counts and sample-wise
 precision/recall/F1/accuracy, plus event counts and event precision/recall/F1.
+Chronological one-to-one overlap matching is used; the ordered interval sweep
+maximizes the number of matched pairs, but does not optimize IoU or assert
+semantic equivalence. For matched pairs, onset, offset, and duration errors
+are absolute sample-index differences, not elapsed-time values.
 The JSON report stores these metrics under each tolerance's
 `predicate_fidelity` field; the CSV carries the same object as a JSON string
 in its `predicate_fidelity` column.
@@ -77,6 +81,8 @@ registered before encoding. The checked-in unit test also includes a
 deterministic one-sample spike where the numeric reconstruction misses the
 threshold crossing while the registered mask retains it; this is a designed
 mechanism test, not field-performance evidence.
+
+For each one-to-one overlap-matched event pair, the event report also records absolute onset, offset, and duration differences in sample indices, plus temporal intersection-over-union (IoU). Aggregate means are reported across matched pairs, alongside the explicit pair intervals. Unmatched events remain reflected in event precision/recall/F1 and are not assigned fabricated timing errors. These timing values are sample-index offsets, not elapsed seconds; convert them to time only when a verified uniform cadence is available. The deterministic matching policy pairs overlapping runs in chronological order and maximizes the number of one-to-one matches; it does not claim that overlap alone establishes semantic event equivalence.
 
 ## Scope still open
 

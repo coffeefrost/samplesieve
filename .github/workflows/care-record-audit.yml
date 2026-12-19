@@ -1,0 +1,51 @@
+name: CARE dataset metadata audit
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/care-record-audit.yml"
+      - ".github/workflows/care-full-archive-audit.yml"
+      - "benchmarks/audit_care_record.py"
+      - "tests/test_audit_care_record.py"
+      - "benchmarks/audit_care_archive.py"
+      - "tests/test_audit_care_archive.py"
+      - "benchmarks/inspect_care_schema.py"
+      - "tests/test_inspect_care_schema.py"
+      - "benchmarks/audit_care_recordings.py"
+      - "tests/test_audit_care_recordings.py"
+      - "docs/research/CARE_TO_COMPARE_FEASIBILITY.md"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Install test runner and verify audit tooling
+        run: |
+          python -m pip install pytest
+          python -m pytest -q tests/test_audit_care_record.py tests/test_audit_care_archive.py tests/test_inspect_care_schema.py tests/test_audit_care_recordings.py
+      - name: Fetch pinned Zenodo record metadata
+        run: |
+          curl --fail --location --retry 3 \
+            "https://zenodo.org/api/records/15846963" \
+            --output care-zenodo-record.json
+      - name: Verify record identity, version, license, and archive checksum
+        run: |
+          python benchmarks/audit_care_record.py \
+            --input care-zenodo-record.json \
+            --output care-audit/record-audit.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: care-record-metadata-${{ github.run_id }}
+          path: care-audit/record-audit.json
+          if-no-files-found: error
+          retention-days: 30

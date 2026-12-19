@@ -69,13 +69,15 @@ def sample_metrics(
 
 def event_metrics(
     reference: Iterable[bool], observed: Iterable[bool]
-) -> dict[str, int | float | None]:
-    """Compare contiguous events with one-to-one matching on sample overlap.
+) -> dict[str, object]:
+    """Compare event counts and timing for one-to-one overlap matches.
 
-    Each event is a maximal contiguous run of true samples. Two events match
-    when their half-open sample-index intervals overlap. Because events within
-    either mask are disjoint and ordered, the two-pointer sweep yields a
-    maximum-cardinality one-to-one overlap matching.
+    Events are maximal true runs represented as half-open sample-index
+    intervals. A pair matches only when the intervals share at least one
+    sample. The ordered two-pointer sweep produces a maximum-cardinality
+    one-to-one matching. Timing errors are absolute sample-index differences;
+    they are not elapsed-time errors unless the caller separately establishes
+    a uniform cadence.
     """
     expected = _coerce_mask(reference, "reference")
     actual = _coerce_mask(observed, "observed")
@@ -84,7 +86,8 @@ def event_metrics(
 
     reference_runs = event_runs(expected)
     observed_runs = event_runs(actual)
-    left = right = matched = 0
+    left = right = 0
+    matched_pairs: list[dict[str, int | float]] = []
 
     while left < len(reference_runs) and right < len(observed_runs):
         reference_start, reference_stop = reference_runs[left]
@@ -95,12 +98,41 @@ def event_metrics(
         elif observed_stop <= reference_start:
             right += 1
         else:
-            matched += 1
+            intersection = min(reference_stop, observed_stop) - max(
+                reference_start, observed_start
+            )
+            union = max(reference_stop, observed_stop) - min(
+                reference_start, observed_start
+            )
+            matched_pairs.append({
+                "reference_start": reference_start,
+                "reference_stop": reference_stop,
+                "observed_start": observed_start,
+                "observed_stop": observed_stop,
+                "absolute_onset_error_samples": abs(
+                    observed_start - reference_start
+                ),
+                "absolute_offset_error_samples": abs(
+                    observed_stop - reference_stop
+                ),
+                "absolute_duration_error_samples": abs(
+                    (observed_stop - observed_start)
+                    - (reference_stop - reference_start)
+                ),
+                "temporal_iou": intersection / union,
+            })
             left += 1
             right += 1
 
     reference_count = len(reference_runs)
     observed_count = len(observed_runs)
+    matched = len(matched_pairs)
+
+    def mean_pair_metric(name: str) -> float | None:
+        if not matched_pairs:
+            return None
+        return sum(float(pair[name]) for pair in matched_pairs) / matched
+
     return {
         "reference_event_count": reference_count,
         "observed_event_count": observed_count,
@@ -112,12 +144,23 @@ def event_metrics(
             if reference_count + observed_count
             else None
         ),
+        "mean_absolute_onset_error_samples": mean_pair_metric(
+            "absolute_onset_error_samples"
+        ),
+        "mean_absolute_offset_error_samples": mean_pair_metric(
+            "absolute_offset_error_samples"
+        ),
+        "mean_absolute_duration_error_samples": mean_pair_metric(
+            "absolute_duration_error_samples"
+        ),
+        "mean_temporal_iou": mean_pair_metric("temporal_iou"),
+        "matched_event_details": matched_pairs,
     }
 
 
 def compare_masks(
     reference: Iterable[bool], observed: Iterable[bool]
-) -> dict[str, dict[str, int | float | None]]:
+) -> dict[str, dict[str, object]]:
     """Return sample-wise and contiguous-event fidelity metrics."""
     expected = _coerce_mask(reference, "reference")
     actual = _coerce_mask(observed, "observed")

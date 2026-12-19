@@ -503,7 +503,15 @@ def main():
             "event_fidelity_method": {
                 "sample_metrics": "TP/FP/FN/TN, precision, recall, F1, and accuracy over original sample indices",
                 "event_definition": "a maximal contiguous run of true samples; one false sample separates events",
-                "event_match": "one-to-one match when two events share at least one original sample index",
+                "event_interval_convention": "maximal contiguous true runs represented as half-open sample-index intervals",
+                "event_match": "chronological one-to-one overlap matching; maximum cardinality, with no claim of semantic equivalence",
+                "event_metrics": [
+                    "event counts, matched count, precision, recall, and F1",
+                    "absolute onset, offset, and duration errors in sample indices",
+                    "temporal intersection-over-union (IoU)",
+                    "explicit matched interval pairs",
+                ],
+                "timing_units": "sample indices, not elapsed time; convert only with verified uniform cadence",
                 "comparison": "original predicate truth versus the exact registered mask, and versus the same predicate applied to decoded approximate numeric values",
                 "scope": "sampled-point classification only; no claim about event behavior between observations",
             },
