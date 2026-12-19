@@ -1,3 +1,4 @@
+import csv
 import hashlib
 
 import pytest
@@ -75,15 +76,16 @@ def test_record_metadata_requires_exact_dataset_and_reports_license(tmp_path):
 
 def test_audit_reports_contiguous_missing_runs_and_shared_missing_rows(tmp_path):
     source = tmp_path / "sample.csv"
-    source.write_text(
-        ",power_a,power_b\\n"
-        "2022-01-01T00:00:00Z,1,2\\n"
-        "2022-01-01T00:10:00Z,,\\n"
-        "2022-01-01T00:20:00Z,,\\n"
-        "2022-01-01T00:30:00Z,4,5\\n"
-        "2022-01-01T00:40:00Z,,6\\n",
-        encoding="utf-8",
-    )
+    with source.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["", "power_a", "power_b"])
+        writer.writerows([
+            ["2022-01-01T00:00:00Z", "1", "2"],
+            ["2022-01-01T00:10:00Z", "", ""],
+            ["2022-01-01T00:20:00Z", "", ""],
+            ["2022-01-01T00:30:00Z", "4", "5"],
+            ["2022-01-01T00:40:00Z", "", "6"],
+        ])
     expected_md5 = hashlib.md5(source.read_bytes()).hexdigest()
 
     result = audit(source, expected_md5)
@@ -100,3 +102,4 @@ def test_audit_reports_contiguous_missing_runs_and_shared_missing_rows(tmp_path)
         "all_columns_missing_row_count": 2,
         "identical_missing_row_sets": False,
     }
+
