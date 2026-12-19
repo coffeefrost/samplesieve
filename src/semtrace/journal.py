@@ -95,7 +95,7 @@ def _acquire_process_lock(lock_path: Path) -> BinaryIO:
         # the lock could let another process lock a different inode.
         lock_file.seek(0, os.SEEK_END)
         if lock_file.tell() == 0:
-            lock_file.write(b"\\x00")
+            lock_file.write(b"\x00")
             lock_file.flush()
             os.fsync(lock_file.fileno())
         lock_file.seek(0)

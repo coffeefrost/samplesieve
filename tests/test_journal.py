@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
 import sys
+from pathlib import Path
 import struct
 import zlib
 
@@ -254,7 +255,7 @@ def test_concurrent_appends_on_one_journal_instance_are_serialized(tmp_path):
 
 def test_journal_excludes_a_second_process_until_writer_closes(tmp_path):
     path = tmp_path / "process-lock.ssj"
-    source_root = str(__import__("pathlib").Path(__file__).resolve().parents[1] / "src")
+    source_root = str(Path(__file__).resolve().parents[1] / "src")
     env = os.environ.copy()
     env["PYTHONPATH"] = source_root + os.pathsep + env.get("PYTHONPATH", "")
 
@@ -303,6 +304,7 @@ def test_process_lock_file_is_persistent_and_normalizes_path_aliases(tmp_path):
     with ChunkJournal(path) as journal:
         lock_path = journal.lock_path
         assert lock_path.exists()
+        assert lock_path.stat().st_size == 1
         assert journal.lock_path == alias.resolve().with_name(alias.resolve().name + ".lock")
 
     assert lock_path.exists()
