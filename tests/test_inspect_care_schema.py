@@ -121,7 +121,6 @@ def test_inspector_flags_event_recording_coverage_mismatch(tmp_path):
         for item in source.infolist():
             data = source.read(item.filename)
             if item.filename.endswith("event_info.csv") and "Wind Farm A" in item.filename:
-                data = data.replace(b"event_id;asset;event_label", b"event_id;asset;event_label")
                 data = data.replace(b"0;1;anomaly", b"99;1;anomaly")
             target.writestr(item.filename, data)
 
