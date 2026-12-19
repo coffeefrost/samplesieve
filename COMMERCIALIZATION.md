@@ -138,7 +138,7 @@ This combination must be evaluated against native deadband features and establis
 
 ## 10. Current known blockers
 
-- The core encoder remains finite-batch and in-memory. `iter_encode_chunks` adds pull-based sample-count-bounded chunking, but it is experimental and does not provide durable frames, timestamps, acknowledgements, replay, restart recovery, or a production sink.
+- The core STC1 encoder remains finite-batch and in-memory. `iter_encode_chunks` is a pull-based adapter that invokes it per chunk. A separate `iter_encode_online` greedy segmentation prototype now demonstrates bounded pending-segment state and sampled-point checks, but emits non-serialized `OnlineSegment` objects and is not connected to SSJ1. Neither prototype supplies timestamp/quality/channel semantics, end-to-end backpressure, a durable remote sink, raw fallback, acknowledgements, replay, or restart recovery.
 - Current data model is sample-index based and does not preserve timestamps or irregular sampling.
 - Current benchmarks are synthetic; Chimp/Chimp128 have been added, but canonical implementation conformance is not independently verified.
 - No completed independently implemented Swing/Swinging Door comparison.
