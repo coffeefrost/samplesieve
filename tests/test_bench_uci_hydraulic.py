@@ -1,5 +1,6 @@
 """Focused tests for the UCI hydraulic benchmark's input validation."""
 import importlib.util
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -43,3 +44,67 @@ def test_channel_units_and_physical_quantities_cover_every_channel():
     assert MODULE.CHANNEL_UNITS["FS1"] == "l/min"
     assert MODULE.CHANNEL_UNITS["TS1"] == "°C"
     assert MODULE.CHANNEL_UNITS["VS1"] == "mm/s"
+
+
+
+def _small_archive(path, *, ce=b"1.0\\t2.0\\n", cp=b"3.0\\t4.0\\t5.0\\n"):
+    with zipfile.ZipFile(path, "w", compression=zipfile.ZIP_DEFLATED) as archive:
+        archive.writestr("CE.txt", ce)
+        archive.writestr("CP.txt", cp)
+        archive.writestr("profile.txt", "1 2 3 4 5\\n")
+        archive.writestr("description.txt", "test fixture")
+        archive.writestr("documentation.txt", "test fixture")
+
+
+def _configure_small_archive(monkeypatch):
+    monkeypatch.setattr(MODULE, "CYCLE_COUNT", 1)
+    monkeypatch.setattr(MODULE, "CHANNEL_WIDTHS", {"CE": 2, "CP": 3})
+    monkeypatch.setattr(MODULE, "SAMPLE_RATES_HZ", {2: 1, 3: 1})
+    monkeypatch.setattr(MODULE, "CHANNEL_PHYSICAL_QUANTITIES", {
+        "CE": "Cooling efficiency", "CP": "Cooling power",
+    })
+    monkeypatch.setattr(MODULE, "CHANNEL_UNITS", {"CE": "%", "CP": "kW"})
+
+
+def test_load_selected_cycles_accepts_valid_native_width_archive(tmp_path, monkeypatch):
+    _configure_small_archive(monkeypatch)
+    path = tmp_path / "valid.zip"
+    _small_archive(path)
+
+    with zipfile.ZipFile(path) as archive:
+        profile, data, audit = MODULE.load_selected_cycles(archive, (0,))
+
+    assert profile == [(1, 2, 3, 4, 5)]
+    assert data == {"CE": {0: [1.0, 2.0]}, "CP": {0: [3.0, 4.0, 5.0]}}
+    assert audit["CE"]["sampling_rate_hz"] == 1
+    assert audit["CP"]["unit"] == "kW"
+
+
+def test_load_selected_cycles_rejects_wrong_native_width(tmp_path, monkeypatch):
+    _configure_small_archive(monkeypatch)
+    path = tmp_path / "wrong-width.zip"
+    _small_archive(path, ce=b"1.0\\t2.0\\t3.0\\n")
+
+    with zipfile.ZipFile(path) as archive:
+        with pytest.raises(ValueError, match="width 3 != expected 2"):
+            MODULE.load_selected_cycles(archive, (0,))
+
+
+def test_load_selected_cycles_rejects_non_finite_selected_values(tmp_path, monkeypatch):
+    _configure_small_archive(monkeypatch)
+    path = tmp_path / "non-finite.zip"
+    _small_archive(path, ce=b"1.0\\tnan\\n")
+
+    with zipfile.ZipFile(path) as archive:
+        with pytest.raises(ValueError, match="non-finite"):
+            MODULE.load_selected_cycles(archive, (0,))
+
+
+def test_load_selected_cycles_rejects_empty_channel_file_cleanly(tmp_path, monkeypatch):
+    _configure_small_archive(monkeypatch)
+    path = tmp_path / "empty.zip"
+    _small_archive(path, ce=b"")
+
+    with zipfile.ZipFile(path) as archive:
+        with pytest.raises(ValueError, match="row count 0 != expected 1"):
+            MODULE.load_selected_cycles(archive, (0,))
