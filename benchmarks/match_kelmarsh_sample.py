@@ -77,6 +77,8 @@ def compare_rows(
         name: {
             "paired_numeric": 0,
             "both_missing": 0,
+            "sample_missing_turbine_present": 0,
+            "turbine_missing_sample_present": 0,
             "missingness_mismatch": 0,
             "non_numeric": 0,
             "exact_matches": 0,
@@ -88,6 +90,8 @@ def compare_rows(
     timestamp_matches = 0
     timestamp_mismatches = 0
     row_matches = 0
+    observed_row_matches = 0
+    sample_all_blank_turbine_all_present_rows = 0
     turbine_count = 0
 
     for index, turbine in enumerate(turbine_rows):
@@ -106,25 +110,38 @@ def compare_rows(
         timestamp_matches += int(timestamp_ok)
         timestamp_mismatches += int(not timestamp_ok)
         all_values_ok = True
+        observed_values_ok = True
+        sample_all_fields_blank = True
+        turbine_all_fields_present = True
 
         for name in VALUE_COLUMNS:
             raw_left = sample.get(name)
             raw_right = turbine.get(name)
             left_blank = raw_left is None or not raw_left.strip()
             right_blank = raw_right is None or not raw_right.strip()
+            sample_all_fields_blank = sample_all_fields_blank and left_blank
+            turbine_all_fields_present = turbine_all_fields_present and not right_blank
             stats = field_stats[name]
             if left_blank and right_blank:
                 stats["both_missing"] += 1
                 continue
-            if left_blank or right_blank:
+            if left_blank:
+                stats["sample_missing_turbine_present"] += 1
                 stats["missingness_mismatch"] += 1
                 all_values_ok = False
+                continue
+            if right_blank:
+                stats["turbine_missing_sample_present"] += 1
+                stats["missingness_mismatch"] += 1
+                all_values_ok = False
+                observed_values_ok = False
                 continue
             left = parse_number(raw_left)
             right = parse_number(raw_right)
             if left is None or right is None:
                 stats["non_numeric"] += 1
                 all_values_ok = False
+                observed_values_ok = False
                 continue
             stats["paired_numeric"] += 1
             difference = abs(left - right)
@@ -135,8 +152,13 @@ def compare_rows(
             close = difference <= tolerance
             stats["within_tolerance_matches"] += int(close)
             all_values_ok = all_values_ok and close
+            observed_values_ok = observed_values_ok and close
 
         row_matches += int(timestamp_ok and all_values_ok)
+        observed_row_matches += int(timestamp_ok and observed_values_ok)
+        sample_all_blank_turbine_all_present_rows += int(
+            sample_all_fields_blank and turbine_all_fields_present
+        )
 
     sample_count = len(sample_rows)
     complete = (
@@ -144,6 +166,16 @@ def compare_rows(
         and timestamp_mismatches == 0
         and row_matches == sample_count
         and all(stats["missingness_mismatch"] == 0 for stats in field_stats.values())
+    )
+    observed_values_match = (
+        sample_count == turbine_count
+        and timestamp_mismatches == 0
+        and observed_row_matches == sample_count
+        and all(
+            stats["turbine_missing_sample_present"] == 0
+            and stats["non_numeric"] == 0
+            for stats in field_stats.values()
+        )
     )
     return {
         "sample_rows": sample_count,
@@ -153,6 +185,9 @@ def compare_rows(
         "timestamp_mismatches": timestamp_mismatches,
         "complete_row_matches": row_matches,
         "complete_match_within_tolerance": complete,
+        "observed_row_matches": observed_row_matches,
+        "observed_values_match_within_tolerance": observed_values_match,
+        "sample_all_blank_turbine_all_present_rows": sample_all_blank_turbine_all_present_rows,
         "fields": field_stats,
     }
 
@@ -210,6 +245,7 @@ def audit(archive_path: Path, sample_path: Path, tolerance: float = 1e-6) -> dic
         },
         "interpretation_limits": [
             "A complete row match identifies the matching turbine export as the numerical source of the sample rows; it does not prove how the sample was selected or described by its publisher.",
+            "An observed-values match permits sample blanks where the candidate export has values; it does not explain why the sample omitted those values.",
             "A non-match does not prove site aggregation; other source releases, transformations, rounding, or timestamp semantics may explain differences.",
             "This comparison is limited to the four published 10-minute power statistics and does not create event labels or validate sub-10-minute behavior.",
             "No raw measurement values are copied into this report.",
@@ -237,6 +273,8 @@ def main() -> None:
                 "member": item["member"],
                 "rows_compared": item["turbine_rows_compared"],
                 "row_matches": item["complete_row_matches"],
+                "observed_row_matches": item["observed_row_matches"],
+                "observed_values_match": item["observed_values_match_within_tolerance"],
                 "complete_match": item["complete_match_within_tolerance"],
             }
             for item in result["comparison"]["candidates"]
