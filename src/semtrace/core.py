@@ -32,8 +32,8 @@ _CRC = struct.Struct(">I")
 _OPS = {"gt", "ge", "lt", "le", "eq"}
 
 
-def _absolute_error_upper_bound(left: float, right: float, tolerance: float) -> float:
-    """Return a safe comparison value for a sampled absolute error.
+def _error_for_tolerance_check(left: float, right: float, tolerance: float) -> float:
+    """Return a comparison value that cannot falsely pass the supplied tolerance.
 
     Subtraction of two finite binary64 values can round down to a tolerance
     even when their exact represented-value difference is slightly larger.
@@ -201,7 +201,7 @@ def encode(values: Iterable[float], predicates: Iterable[Predicate] = (), tolera
                 )
             fraction = (i - left) / (right - left)
             estimate = a * (1.0 - fraction) + b * fraction
-            err = _absolute_error_upper_bound(xs[i], estimate, tolerance)
+            err = _error_for_tolerance_check(xs[i], estimate, tolerance)
             if err > worst_err:
                 worst_i, worst_err = i, err
         if worst_err > tolerance:
@@ -251,7 +251,7 @@ def verify(stream: EncodedStream, original: Sequence[float]) -> dict:
     reconstructed = decode_numeric(stream)
     max_error = max(
         (
-            _absolute_error_upper_bound(a, b, stream.max_error_bound)
+            _error_for_tolerance_check(a, b, stream.max_error_bound)
             for a, b in zip(xs, reconstructed)
         ),
         default=0.0,
