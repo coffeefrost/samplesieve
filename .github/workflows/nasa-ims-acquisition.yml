@@ -274,7 +274,22 @@ jobs:
           print(json.dumps(report, indent=2))
           PY
 
-      - name: Upload small provenance report only
+      - name: Install benchmark dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -e ".[benchmark]"
+
+      - name: Run representative snapshot codec comparison
+        shell: bash
+        timeout-minutes: 35
+        run: |
+          set -euo pipefail
+          .venv/bin/python benchmarks/bench_nasa_ims.py --root nasa-ims-audit/experiments --archive nasa-ims-audit/4-bearings.zip --output nasa-ims-audit/nasa-ims-codec-results.csv --json-output nasa-ims-audit/nasa-ims-codec-results.json --repeats 3
+
+      - name: Upload provenance, structure, and codec results only
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: nasa-ims-acquisition-audit-${{ github.sha }}
@@ -286,4 +301,6 @@ jobs:
             nasa-ims-audit/member-list.txt
             nasa-ims-audit/readme.txt
             nasa-ims-audit/structure-audit.json
+            nasa-ims-audit/nasa-ims-codec-results.csv
+            nasa-ims-audit/nasa-ims-codec-results.json
           retention-days: 90
