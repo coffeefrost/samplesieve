@@ -1,6 +1,6 @@
 # Kelmarsh 2022 sample provenance audit
 
-**Status:** reproducible source comparison completed; corrected matcher report regeneration in progress.  
+**Status:** reproducible source comparison and corrected full-archive matcher report completed successfully in [GitHub Actions run 50476987115](https://github.com/coffeefrost/samplesieve/actions/runs/50476987115).  
 **Scope:** determine whether the public 10-minute Kelmarsh power-statistics sample numerically matches one of the six 2022 turbine exports. This is a source-provenance audit, not a codec benchmark or event-labeling exercise.
 
 ## Sources
@@ -49,7 +49,7 @@ The first complete row-level comparison is recorded in [GitHub Actions run 50475
 
 This is strong evidence that the sample's observed values were derived from turbine 1. It is not proof of the publisher's selection process, complete file identity, or the reason for the sample's 550 all-statistics-blank rows. The sample must not be described as a site aggregate based on its broad “Kelmarsh Wind Farm” description.
 
-The matcher was subsequently tightened so all-blank sample rows do not inflate observed-row match counts. It reports observed sample rows separately from strict missingness identity, records missingness direction, rejects absent timestamps as evidence of row identity, and emits only counts and error summaries—never raw measurement values. The corrected full-archive output is being regenerated in [run 50476987115](https://github.com/coffeefrost/samplesieve/actions/runs/50476987115); inspect that artifact before treating the revised observed-row counters as final.
+The matcher was subsequently tightened so all-blank sample rows do not inflate observed-row match counts. The corrected full-archive output in [run 50476987115](https://github.com/coffeefrost/samplesieve/actions/runs/50476987115) confirms 52,010 observed sample rows and 52,010 observed-row matches for turbine 1; the remaining 550 rows are all-statistics blank in the sample while turbine 1 has all four values. The candidate's strict complete/missingness match remains false, as it should. Turbines 2–6 do not have comparable observed-value matches. The matcher reports observed sample rows separately from strict missingness identity, records missingness direction, rejects absent timestamps as evidence of row identity, and emits only counts and error summaries—never raw measurement values.
 
 ## Interpretation limits and next work
 
