@@ -32,14 +32,21 @@ Issues = "https://github.com/coffeefrost/samplesieve/issues"
 dev = ["pytest>=8", "hypothesis>=6.100"]
 benchmark = ["gorillacompression==1.0.2", "floatbungler==0.1.2"]
 fuzz = ["atheris>=2.3.0"]
+studio = ["streamlit>=1.40"]
+
 [project.scripts]
 samplesieve-demo = "semtrace.demo:main"
 semtrace-demo = "semtrace.demo:main"
+samplesieve-studio = "semtrace.studio:main"
+
 [tool.setuptools]
 package-dir = {"" = "src"}
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
 [tool.setuptools.package-data]
 semtrace = ["py.typed"]
+
 [tool.pytest.ini_options]
 pythonpath = ["src"]

@@ -21,6 +21,15 @@ python -m pytest -q
 samplesieve-demo  # semtrace-demo remains available as a compatibility alias
 ```
 
+## Local evaluation workbench
+
+An optional browser-based CSV workbench is available for offline, single-column experiments.
+Install it with `python -m pip install -e ".[studio]"`, then run `samplesieve-studio`.
+It binds to localhost, processes the selected CSV locally, and exports a row-aligned
+verification CSV plus a JSON report. It is an experimental evaluation aid, not a
+production application. See [the Studio guide](docs/LOCAL_STUDIO.md) for its workflow
+and limitations.
+
 ## Minimal API
 
 ```python
