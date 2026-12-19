@@ -2,6 +2,7 @@ from concurrent.futures import ThreadPoolExecutor
 import os
 import subprocess
 import sys
+import time
 from pathlib import Path
 import struct
 import zlib
@@ -311,3 +312,61 @@ def test_process_lock_file_is_persistent_and_normalizes_path_aliases(tmp_path):
         assert journal.lock_path == expected_lock_path
 
     assert lock_path.exists()
+
+
+def test_simultaneous_first_open_keeps_one_byte_lock_file(tmp_path):
+    source_root = str(Path(__file__).resolve().parents[1] / "src")
+    env = os.environ.copy()
+    env["PYTHONPATH"] = source_root + os.pathsep + env.get("PYTHONPATH", "")
+    script = """
+import sys
+import time
+from pathlib import Path
+from semtrace import ChunkJournal, JournalLockError
+
+journal_path, barrier, label = sys.argv[1:4]
+Path(barrier + "." + label + ".ready").touch()
+while not Path(barrier + ".go").exists():
+    time.sleep(0.001)
+try:
+    with ChunkJournal(journal_path):
+        print("OPENED", flush=True)
+        time.sleep(0.15)
+except JournalLockError:
+    print("LOCKED", flush=True)
+"""
+    for attempt in range(8):
+        path = tmp_path / f"first-open-{attempt}.ssj"
+        barrier = tmp_path / f"barrier-{attempt}"
+        processes = [
+            subprocess.Popen(
+                [sys.executable, "-c", script, str(path), str(barrier), label],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                text=True,
+                env=env,
+            )
+            for label in ("a", "b")
+        ]
+        try:
+            deadline = time.monotonic() + 10
+            while not all(
+                Path(str(barrier) + f".{label}.ready").exists()
+                for label in ("a", "b")
+            ):
+                if time.monotonic() > deadline:
+                    raise AssertionError("child processes did not reach the barrier")
+                time.sleep(0.005)
+
+            Path(str(barrier) + ".go").touch()
+            outputs = [process.communicate(timeout=15) for process in processes]
+            assert all(process.returncode == 0 for process in processes), outputs
+            outcomes = sorted(stdout.strip() for stdout, _ in outputs)
+            assert outcomes == ["LOCKED", "OPENED"]
+            lock_path = Path(str(path.resolve()) + ".lock")
+            assert lock_path.read_bytes() == b"\x00"
+        finally:
+            for process in processes:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait(timeout=5)
