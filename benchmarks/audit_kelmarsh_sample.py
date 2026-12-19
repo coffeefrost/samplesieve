@@ -184,6 +184,22 @@ def audit(
             "max_consecutive_missing_rows": max(
                 (end - start + 1 for start, end in runs), default=0
             ),
+            "missing_runs": [
+                {
+                    "start_row_1based": start + 1,
+                    "end_row_1based": end + 1,
+                    "row_count": end - start + 1,
+                    "start_timestamp": (
+                        timestamp_values[start].isoformat()
+                        if timestamp_column is not None and timestamp_values[start] is not None else None
+                    ),
+                    "end_timestamp": (
+                        timestamp_values[end].isoformat()
+                        if timestamp_column is not None and timestamp_values[end] is not None else None
+                    ),
+                }
+                for start, end in runs
+            ],
             "first_missing_timestamp": (
                 timestamp_values[first_index].isoformat()
                 if timestamp_column is not None and timestamp_values[first_index] is not None else None
