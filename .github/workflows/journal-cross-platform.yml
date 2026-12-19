@@ -1,11 +1,6 @@
 name: Journal cross-platform
 
 on:
-  pull_request:
-    paths:
-      - "src/semtrace/journal.py"
-      - "tests/test_journal.py"
-      - ".github/workflows/journal-cross-platform.yml"
   push:
     branches: [main]
     paths:
