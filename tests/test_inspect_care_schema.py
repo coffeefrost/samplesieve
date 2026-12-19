@@ -87,23 +87,16 @@ def test_inspector_reports_mismatched_avg_feature_header(tmp_path):
 
 def test_inspector_rejects_duplicate_recording_headers(tmp_path):
     archive = tmp_path / "care.zip"
-    with ZipFile(archive, "w") as zipped:
-        for farm in ("A", "B", "C"):
-            prefix = f"CARE_To_Compare/Wind Farm {farm}/"
-            write_table(zipped, prefix + "event_info.csv", ["event_id", "event_label"], [["0", "normal"]])
-            write_table(zipped, prefix + "feature_description.csv", ["sensor_name", "statistics_type"], [["sensor_0", "average"]])
-            zipped.writestr(
-                prefix + "datasets/0.csv",
-                "time_stamp;asset_id;id;train_test;status_type_id;sensor_0_avg;sensor_0_avg\n",
-            )
-    members = [
-        f"CARE_To_Compare/Wind Farm {farm}/{name}"
-        for farm in ("A", "B", "C")
-        for name in ("event_info.csv", "feature_description.csv", "datasets/0.csv")
-    ]
+    members = make_fixture_archive(archive)
+    rewritten = tmp_path / "rewritten.zip"
+    with ZipFile(archive) as source, ZipFile(rewritten, "w") as target:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            if item.filename.endswith("datasets/0.csv"):
+                data = data.replace(b"sensor_0_avg;sensor_1_max", b"sensor_0_avg;sensor_0_avg")
+            target.writestr(item.filename, data)
     with pytest.raises(ValueError, match="duplicate recording header"):
-        inspect_archive(archive, expected_files=members)
-
+        inspect_archive(rewritten, expected_files=members)
 
 def test_inspector_rejects_missing_or_unexpected_archive_members(tmp_path):
     archive = tmp_path / "care.zip"
