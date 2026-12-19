@@ -202,8 +202,9 @@ class ChunkJournal:
     that final incomplete frame is truncated to the last fully validated
     frame boundary and fsynced. Complete corruption is never auto-repaired.
 
-    Use one writer instance/process per path. Cross-process locking is not
-    implemented. Each append flushes and fsyncs the file before returning.
+    Use one writer instance per path. Appends through that instance are
+    serialized across threads; cross-process locking is not implemented.
+    Each append flushes and fsyncs the file before returning.
     """
 
     def __init__(
