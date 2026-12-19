@@ -186,7 +186,7 @@ def download(
             if document.get("type") != "FeatureCollection" or not isinstance(document.get("features"), list):
                 raise ValueError(f"USGS page {page_number} is not a GeoJSON FeatureCollection")
             page_features = document["features"]
-            if observation_count + len(page_features) > MAX_FEATURES:
+            if source_observation_count + len(page_features) > MAX_FEATURES:
                 raise ValueError(f"dataset exceeds maximum {MAX_FEATURES} observations")
             for feature in page_features:
                 if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
