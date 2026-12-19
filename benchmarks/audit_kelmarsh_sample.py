@@ -64,6 +64,20 @@ def load_record_metadata(path: Path) -> dict:
     }
 
 
+def _contiguous_runs(indices: list[int]) -> list[tuple[int, int]]:
+    if not indices:
+        return []
+    runs = []
+    start = previous = indices[0]
+    for index in indices[1:]:
+        if index != previous + 1:
+            runs.append((start, previous))
+            start = index
+        previous = index
+    runs.append((start, previous))
+    return runs
+
+
 def audit(
     path: Path,
     expected_md5: str = EXPECTED_MD5,
@@ -84,6 +98,8 @@ def audit(
             for name in columns
         }
         timestamp_samples = {name: [] for name in columns}
+        timestamp_rows = {name: [] for name in columns}
+        missing_row_indices = {name: [] for name in columns}
         timestamp_valid = Counter()
         row_count = 0
 
@@ -93,11 +109,14 @@ def audit(
                 value = (row.get(name) or "").strip()
                 if not value:
                     numeric[name]["missing"] += 1
-                    continue
-                parsed_time = parse_timestamp(value)
+                    missing_row_indices[name].append(row_count - 1)
+                parsed_time = parse_timestamp(value) if value else None
+                timestamp_rows[name].append(parsed_time)
                 if parsed_time is not None:
                     timestamp_valid[name] += 1
                     timestamp_samples[name].append(parsed_time)
+                if not value:
+                    continue
                 try:
                     number = float(value)
                 except (TypeError, ValueError, OverflowError):
@@ -149,6 +168,48 @@ def audit(
             "gap_count_over_10_minutes": sum(delta > 600 for delta in positive) if timezone_consistent else None,
         })
 
+    timestamp_column = (
+        timestamp_candidates[0]["column"] if timestamp_candidates else None
+    )
+    missingness_by_column = {}
+    for name, indices in missing_row_indices.items():
+        if name in {item["column"] for item in timestamp_candidates} or not indices:
+            continue
+        runs = _contiguous_runs(indices)
+        timestamp_values = timestamp_rows[timestamp_column] if timestamp_column else []
+        first_index, last_index = indices[0], indices[-1]
+        missingness_by_column[name] = {
+            "missing_row_count": len(indices),
+            "contiguous_run_count": len(runs),
+            "max_consecutive_missing_rows": max(
+                (end - start + 1 for start, end in runs), default=0
+            ),
+            "first_missing_timestamp": (
+                timestamp_values[first_index].isoformat()
+                if timestamp_column and timestamp_values[first_index] is not None else None
+            ),
+            "last_missing_timestamp": (
+                timestamp_values[last_index].isoformat()
+                if timestamp_column and timestamp_values[last_index] is not None else None
+            ),
+        }
+
+    columns_with_missing = list(missingness_by_column)
+    missing_sets = [set(missing_row_indices[name]) for name in columns_with_missing]
+    shared_missing_rows = {
+        "columns": columns_with_missing,
+        "any_column_missing_row_count": (
+            len(set.union(*missing_sets)) if missing_sets else 0
+        ),
+        "all_columns_missing_row_count": (
+            len(set.intersection(*missing_sets)) if missing_sets else 0
+        ),
+        "identical_missing_row_sets": (
+            all(values == missing_sets[0] for values in missing_sets[1:])
+            if missing_sets else True
+        ),
+    }
+
     record_metadata = (
         load_record_metadata(record_metadata_path)
         if record_metadata_path is not None else None
@@ -177,6 +238,8 @@ def audit(
                 if name not in {item["column"] for item in timestamp_candidates}
             },
             "timestamp_candidates": timestamp_candidates,
+            "missingness_by_column": missingness_by_column,
+            "shared_missing_rows": shared_missing_rows,
         },
         "interpretation_limits": [
             "This is a 10-minute power-statistics sample, not raw turbine telemetry; turbine-versus-site aggregation semantics are not inferred.",
