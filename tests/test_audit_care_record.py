@@ -11,7 +11,8 @@ def valid_record():
 def test_care_record_audit_pins_version_license_and_archive():
     report = audit_record(valid_record())
     assert report["record_id"] == EXPECTED_RECORD_ID
-    assert report["version"] == "6"
+    assert report["version"] == "v6 (pinned by version-specific record ID and DOI)"
+    assert report["version_metadata_field_present"] is True
     assert report["license_id"] == EXPECTED_LICENSE
     assert report["archive"]["checksum"] == f"md5:{EXPECTED_MD5}"
     assert report["archive_downloaded"] is False
@@ -35,3 +36,12 @@ def test_care_record_audit_rejects_missing_archive():
     record["files"] = []
     with pytest.raises(ValueError, match="exactly one"):
         audit_record(record)
+
+def test_care_record_audit_accepts_immutable_record_when_version_field_is_absent():
+    record = valid_record()
+    record["metadata"].pop("version")
+
+    report = audit_record(record)
+
+    assert report["version_metadata_field_present"] is False
+    assert report["version"].startswith("v6 (pinned by version-specific record ID and DOI)")
