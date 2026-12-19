@@ -23,57 +23,63 @@ MAX_SAMPLES = 1_000_000
 MAX_PREDICATES = 8
 
 
-def parse_csv(data: bytes) -> tuple[list[str], list[dict[str, str | None]]]:
-    """Parse a bounded UTF-8 CSV without silently changing its rows."""
+def _csv_text(data: bytes) -> str:
     if not isinstance(data, bytes):
         raise TypeError("CSV input must be bytes")
     if len(data) > MAX_UPLOAD_BYTES:
         raise ValueError(f"CSV exceeds the {MAX_UPLOAD_BYTES // (1024 * 1024)} MiB upload limit")
     try:
-        source = data.decode("utf-8-sig")
+        return data.decode("utf-8-sig")
     except UnicodeDecodeError as exc:
         raise ValueError("CSV must be UTF-8 encoded") from exc
+
+
+def _validate_headers(headers: list[str] | None) -> list[str]:
+    if not headers or any(not isinstance(name, str) or not name.strip() for name in headers):
+        raise ValueError("CSV must contain non-empty column headers")
+    if len(set(headers)) != len(headers):
+        raise ValueError("CSV contains duplicate column headers")
+    return list(headers)
+
+
+def parse_csv_headers(data: bytes) -> list[str]:
+    """Read and validate only the CSV header; do not materialize data rows."""
     try:
-        reader = csv.DictReader(io.StringIO(source, newline=""))
-        headers = reader.fieldnames
-        if not headers or any(not isinstance(name, str) or not name.strip() for name in headers):
-            raise ValueError("CSV must contain non-empty column headers")
-        if len(set(headers)) != len(headers):
-            raise ValueError("CSV contains duplicate column headers")
-        rows: list[dict[str, str | None]] = []
+        reader = csv.reader(io.StringIO(_csv_text(data), newline=""))
+        return _validate_headers(next(reader, None))
+    except csv.Error as exc:
+        raise ValueError(f"Invalid CSV: {exc}") from exc
+
+
+def parse_numeric_column(data: bytes, column: str) -> list[float]:
+    """Stream-parse one selected numeric column, retaining only its float values."""
+    try:
+        reader = csv.DictReader(io.StringIO(_csv_text(data), newline=""))
+        headers = _validate_headers(reader.fieldnames)
+        if column not in headers:
+            raise ValueError(f"CSV does not contain column {column!r}")
+        values: list[float] = []
         for row_number, row in enumerate(reader, start=2):
             if row_number > MAX_SAMPLES + 1:
                 raise ValueError(f"CSV exceeds the {MAX_SAMPLES:,}-row sample limit")
             if None in row:
                 raise ValueError(f"CSV row {row_number} has more fields than the header")
-            rows.append(row)
+            raw = row.get(column)
+            if raw is None or not raw.strip():
+                raise ValueError(f"Column {column!r} is blank at CSV row {row_number}")
+            try:
+                value = float(raw)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise ValueError(
+                    f"Column {column!r} is not numeric at CSV row {row_number}: {raw!r}"
+                ) from exc
+            if not math.isfinite(value):
+                raise ValueError(f"Column {column!r} is non-finite at CSV row {row_number}")
+            values.append(value)
     except csv.Error as exc:
         raise ValueError(f"Invalid CSV: {exc}") from exc
-    if not rows:
-        raise ValueError("CSV contains a header but no data rows")
-    return list(headers), rows
-
-
-def parse_numeric_column(
-    rows: Sequence[dict[str, str | None]], column: str
-) -> list[float]:
-    """Parse one column strictly; blank, malformed, and non-finite rows fail closed."""
-    values: list[float] = []
-    for row_number, row in enumerate(rows, start=2):
-        raw = row.get(column)
-        if raw is None or not raw.strip():
-            raise ValueError(f"Column {column!r} is blank at CSV row {row_number}")
-        try:
-            value = float(raw)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise ValueError(
-                f"Column {column!r} is not numeric at CSV row {row_number}: {raw!r}"
-            ) from exc
-        if not math.isfinite(value):
-            raise ValueError(f"Column {column!r} is non-finite at CSV row {row_number}")
-        values.append(value)
     if not values:
-        raise ValueError(f"Column {column!r} contains no samples")
+        raise ValueError("CSV contains a header but no data rows")
     return values
 
 
@@ -168,7 +174,7 @@ def run_app() -> None:
         return
 
     try:
-        headers, rows = parse_csv(uploaded.getvalue())
+        csv_data = uploaded.getvalue()\n        headers = parse_csv_headers(csv_data)
     except (TypeError, ValueError) as exc:
         st.error(str(exc))
         return
