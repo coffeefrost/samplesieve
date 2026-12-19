@@ -102,8 +102,8 @@ def test_output_csv_rejects_headers_that_collide_or_are_ambiguous():
     "name",
     [
         " =HYPERLINK(\\\"https://example.invalid\\\")",
-        "\\t=SUM(1,1)",
-        "\\r\\n@malicious",
+        chr(9) + "=SUM(1,1)",
+        chr(13) + chr(10) + "@malicious",
     ],
 )
 def test_output_csv_neutralizes_formula_like_predicate_headers(name):
