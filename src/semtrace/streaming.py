@@ -1,0 +1,75 @@
+"""Pull-based finite chunking over the existing SampleSieve batch encoder.
+
+This helper bounds the source-sample buffer per yielded chunk. It is not a
+timestamped ingestion pipeline, durable sink, or restart/recovery protocol.
+"""
+from __future__ import annotations
+
+from typing import Iterable, Iterator
+
+from .core import (
+    _MAX_PREDICATES,
+    _MAX_SAMPLES,
+    _check_mask_budget,
+    EncodedStream,
+    Predicate,
+    encode,
+)
+
+
+def iter_encode_chunks(
+    values: Iterable[float],
+    predicates: Iterable[Predicate] = (),
+    tolerance: float = 0.0,
+    *,
+    max_samples: int = 1024,
+) -> Iterator[EncodedStream]:
+    """Yield independently encoded chunks without reading ahead.
+
+    Each result contains at most max_samples samples and uses the same
+    finite-batch encoder, numeric error bound, and exact registered predicate
+    masks as semtrace.encode.
+
+    The iterator is pull-based: it does not request samples for the next chunk
+    until the consumer asks for the next result. Empty input yields no chunks.
+    A source or encoding error is raised; an incomplete final chunk is never
+    yielded as if it had been encoded successfully.
+
+    This bounds the input-sample buffer, not total process RSS or memory held
+    by results retained by the caller. The consumer owns persistence,
+    sequencing, acknowledgements, and retry/recovery behavior. Chunk-local
+    sample indices restart at zero, and no interpolation crosses boundaries.
+    """
+    if (
+        isinstance(max_samples, bool)
+        or not isinstance(max_samples, int)
+        or not 1 <= max_samples <= _MAX_SAMPLES
+    ):
+        raise ValueError(
+            f"max_samples must be an integer between 1 and {_MAX_SAMPLES}"
+        )
+
+    predicate_list: list[Predicate] = []
+    for predicate in predicates:
+        if len(predicate_list) >= _MAX_PREDICATES:
+            raise ValueError(
+                f"predicate count exceeds maximum {_MAX_PREDICATES}"
+            )
+        predicate_list.append(predicate)
+    predicate_tuple = tuple(predicate_list)
+
+    # Validate configuration even when the source is empty, and reject a
+    # chunk/predicate combination that could exceed the decoder's mask budget.
+    encode((), predicate_tuple, tolerance)
+    _check_mask_budget(max_samples, len(predicate_tuple))
+
+    chunk: list[float] = []
+    for value in values:
+        chunk.append(value)
+        if len(chunk) == max_samples:
+            encoded = encode(chunk, predicate_tuple, tolerance)
+            chunk = []
+            yield encoded
+
+    if chunk:
+        yield encode(chunk, predicate_tuple, tolerance)

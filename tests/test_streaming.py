@@ -1,0 +1,133 @@
+import pytest
+
+from semtrace import (
+    Predicate,
+    decode_numeric,
+    from_bytes,
+    iter_encode_chunks,
+    query_mask,
+    to_bytes,
+    verify,
+)
+
+
+def test_chunks_preserve_numeric_bound_and_exact_predicate_masks():
+    values = [0.0, 5.0, 20.0, 0.0, -3.0, 8.0, 0.0]
+    predicates = [
+        Predicate("spike", "ge", 20.0),
+        Predicate("negative", "lt", 0.0),
+    ]
+
+    chunks = list(
+        iter_encode_chunks(values, predicates, tolerance=0.5, max_samples=3)
+    )
+
+    assert [chunk.length for chunk in chunks] == [3, 3, 1]
+    offset = 0
+    for chunk in chunks:
+        original = values[offset : offset + chunk.length]
+        report = verify(chunk, original)
+        assert report["passed"]
+        assert report["numeric_bound_ok"]
+        assert report["predicate_masks_exact"]
+        assert query_mask(chunk, "spike") == tuple(x >= 20.0 for x in original)
+        assert query_mask(chunk, "negative") == tuple(x < 0.0 for x in original)
+
+        restored = from_bytes(to_bytes(chunk))
+        assert verify(restored, original)["passed"]
+        assert decode_numeric(restored) == decode_numeric(chunk)
+        offset += chunk.length
+    assert offset == len(values)
+
+
+def test_chunk_iterator_is_pull_based_and_does_not_read_ahead():
+    consumed = []
+
+    def source():
+        for value in range(5):
+            consumed.append(value)
+            yield float(value)
+
+    chunks = iter_encode_chunks(source(), max_samples=2)
+
+    first = next(chunks)
+    assert first.length == 2
+    assert consumed == [0, 1]
+
+    second = next(chunks)
+    assert second.length == 2
+    assert consumed == [0, 1, 2, 3]
+
+    third = next(chunks)
+    assert third.length == 1
+    assert consumed == [0, 1, 2, 3, 4]
+
+    with pytest.raises(StopIteration):
+        next(chunks)
+    assert consumed == [0, 1, 2, 3, 4]
+
+
+def test_predicate_generator_is_consumed_once_and_reused_for_each_chunk():
+    predicates = (
+        predicate
+        for predicate in [Predicate("positive", "gt", 0.0)]
+    )
+    chunks = list(
+        iter_encode_chunks([-1.0, 1.0, -2.0, 2.0], predicates, max_samples=2)
+    )
+
+    assert len(chunks) == 2
+    assert query_mask(chunks[0], "positive") == (False, True)
+    assert query_mask(chunks[1], "positive") == (False, True)
+
+
+def test_empty_input_yields_no_empty_chunk():
+    assert list(iter_encode_chunks([], max_samples=2)) == []
+
+
+@pytest.mark.parametrize("max_samples", [0, -1, True, False, 1.5, "2", 1_000_001])
+def test_invalid_chunk_size_is_rejected_before_consuming_source(max_samples):
+    consumed = []
+
+    def source():
+        consumed.append(True)
+        yield 1.0
+
+    chunks = iter_encode_chunks(source(), max_samples=max_samples)
+    with pytest.raises(ValueError, match="max_samples"):
+        next(chunks)
+    assert consumed == []
+
+
+def test_empty_input_still_validates_tolerance_and_predicates():
+    with pytest.raises(ValueError, match="tolerance"):
+        list(iter_encode_chunks([], tolerance=-1.0))
+
+    with pytest.raises(ValueError, match="unique"):
+        list(
+            iter_encode_chunks(
+                [],
+                [Predicate("duplicate", "gt", 0), Predicate("duplicate", "lt", 5)],
+            )
+        )
+
+
+def test_failed_chunk_is_not_emitted_as_a_valid_partial_result():
+    chunks = iter_encode_chunks([1.0, 2.0, "not-a-number"], max_samples=2)
+
+    first = next(chunks)
+    assert first.length == 2
+    with pytest.raises(ValueError, match="finite numbers"):
+        next(chunks)
+
+
+def test_chunk_and_predicate_mask_resource_budget_is_checked_up_front():
+    too_many_masks = [Predicate(f"p{i}", "gt", 0.0) for i in range(5)]
+    with pytest.raises(ValueError, match="total predicate mask cells"):
+        next(
+            iter_encode_chunks(
+                iter(()),
+                too_many_masks,
+                max_samples=1_000_000,
+            )
+        )
