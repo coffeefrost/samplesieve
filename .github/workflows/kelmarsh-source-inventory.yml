@@ -6,7 +6,10 @@ on:
     branches:
       - docs/refresh-project-state-dec-19
     paths:
+      - .github/workflows/kelmarsh-source-inventory.yml
       - benchmarks/audit_kelmarsh_source.py
+      - benchmarks/match_kelmarsh_sample.py
+      - tests/test_match_kelmarsh_sample.py
 
 permissions:
   contents: read
@@ -38,6 +41,9 @@ jobs:
           curl --fail --location --retry 3 \
             "https://zenodo.org/records/16807551/files/Kelmarsh_WT_static.csv?download=1" \
             --output Kelmarsh_WT_static.csv
+          curl --fail --location --retry 3 \
+            "https://zenodo.org/records/15799719/files/km_scada_sample_2022.csv?download=1" \
+            --output km_scada_sample_2022.csv
       - name: Verify checksums, archive integrity, and source schemas
         run: |
           python benchmarks/audit_kelmarsh_source.py \
@@ -46,9 +52,13 @@ jobs:
             --static Kelmarsh_WT_static.csv \
             --record-metadata zenodo-record-metadata.json \
             --output kelmarsh-source-audit/source-inventory.json
+          python benchmarks/match_kelmarsh_sample.py \
+            --archive Kelmarsh_SCADA_2022_4457.zip \
+            --sample km_scada_sample_2022.csv \
+            --output kelmarsh-source-audit/sample-turbine-match.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: kelmarsh-2022-source-inventory-${{ github.run_id }}
-          path: kelmarsh-source-audit/source-inventory.json
+          path: kelmarsh-source-audit/*.json
           if-no-files-found: error
           retention-days: 30
