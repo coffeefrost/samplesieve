@@ -91,6 +91,7 @@ def compare_rows(
     timestamp_mismatches = 0
     row_matches = 0
     observed_row_matches = 0
+    sample_observed_rows = 0
     sample_all_blank_turbine_all_present_rows = 0
     turbine_count = 0
 
@@ -154,8 +155,12 @@ def compare_rows(
             all_values_ok = all_values_ok and close
             observed_values_ok = observed_values_ok and close
 
+        sample_has_observed_value = not sample_all_fields_blank
         row_matches += int(timestamp_ok and all_values_ok)
-        observed_row_matches += int(timestamp_ok and observed_values_ok)
+        sample_observed_rows += int(sample_has_observed_value)
+        observed_row_matches += int(
+            timestamp_ok and sample_has_observed_value and observed_values_ok
+        )
         sample_all_blank_turbine_all_present_rows += int(
             sample_all_fields_blank and turbine_all_fields_present
         )
@@ -170,7 +175,8 @@ def compare_rows(
     observed_values_match = (
         sample_count == turbine_count
         and timestamp_mismatches == 0
-        and observed_row_matches == sample_count
+        and sample_observed_rows > 0
+        and observed_row_matches == sample_observed_rows
         and all(
             stats["turbine_missing_sample_present"] == 0
             and stats["non_numeric"] == 0
@@ -185,6 +191,7 @@ def compare_rows(
         "timestamp_mismatches": timestamp_mismatches,
         "complete_row_matches": row_matches,
         "complete_match_within_tolerance": complete,
+        "sample_observed_rows": sample_observed_rows,
         "observed_row_matches": observed_row_matches,
         "observed_values_match_within_tolerance": observed_values_match,
         "sample_all_blank_turbine_all_present_rows": sample_all_blank_turbine_all_present_rows,
@@ -273,6 +280,7 @@ def main() -> None:
                 "member": item["member"],
                 "rows_compared": item["turbine_rows_compared"],
                 "row_matches": item["complete_row_matches"],
+                "sample_observed_rows": item["sample_observed_rows"],
                 "observed_row_matches": item["observed_row_matches"],
                 "observed_values_match": item["observed_values_match_within_tolerance"],
                 "complete_match": item["complete_match_within_tolerance"],
