@@ -7,13 +7,13 @@
 
 The Fraunhofer CARE to Compare collection is a substantially broader industrial validation candidate than the single-site Kelmarsh sample. The latest identified release is Zenodo version 6, DOI [10.5281/zenodo.15846963](https://doi.org/10.5281/zenodo.15846963), published 2025-07-09 and modified 2026-12-18. Its archive is listed as 5.5 GB with MD5 `2547b58c21ac8c242d13232860cf500c`. Zenodo describes 95 datasets from 36 turbines across three wind farms, with 45 anomaly-labelled and 50 normal datasets in this version. The license is Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
 
-The source paper reports 10-minute SCADA observations, one year of training data plus 4–98 days of prediction data per dataset, and farm-specific feature counts of 86, 257, and 957. The paper's earlier dataset snapshot reported 44 anomaly and 51 normal datasets; the latest v6 record reports 45/50. Use v6 metadata and verify its actual archive contents before treating counts as fixed.
+The source paper reports 10-minute SCADA observations, one year of training data plus 4–98 days of prediction data per dataset, and raw file widths of 86, 257, and 957 columns across farms A/B/C. A separate public loader/inventory implementation independently maps those to 81, 252, and 952 sensor-statistic columns after excluding timestamp, asset/event IDs, split, and status fields. It inventories 22, 15, and 58 recordings respectively (95 total), plus two top-level README files and six farm-level event/feature tables (103 files total). Treat these counts as a cross-check until the archive itself is audited. The paper's earlier dataset snapshot reported 44 anomaly and 51 normal datasets; the latest v6 record reports 45/50.
 
 ## Why it is useful for SampleSieve
 
 - Multiple turbines and three farms provide a meaningful cross-asset generalization test.
 - 10-minute SCADA creates a different regime from high-frequency vibration data and Kelmarsh power-only samples.
-- The collection includes both normal and anomaly-labelled prediction windows, plus point-level turbine status information.
+- The collection includes both normal and anomaly-labelled prediction windows, plus point-level turbine status information. An independent public loader reports semicolon-delimited CSVs and recommends average (Avg) signals; Min, Max, and Std contain known inconsistencies, especially in Farm B. The first SampleSieve benchmark should therefore use documented Avg channels only, and treat summary-statistic channels as a separate data-quality investigation.
 - The dataset can support multi-channel compression tests and a separate, carefully scoped analysis of whether lossy reconstruction changes registered status/event masks.
 
 ## Version-specific corrections to account for
@@ -34,10 +34,10 @@ The v6 record also states that Farm A's `status_type_id` values are intended for
 
 ## Staged plan
 
-### Stage 1 — metadata and archive inventory (no full extraction)
-- Query the Zenodo v6 record metadata and pin record ID, DOI, version, publication/modification dates, license, archive filename, byte size, and published checksum.
-- Download only the archive if required for local inventory; verify checksum before reading it.
-- List ZIP members without extracting the whole archive; report file count, member names, uncompressed sizes, compression methods, and CRC integrity.
+### Stage 1 — metadata and archive inventory (no extraction)
+- Query the Zenodo v6 record metadata and pin record ID, DOI, publication/modification dates, license, archive filename, byte size, and published checksum. The Zenodo version-specific API omits a human-facing version field; pin the immutable record ID and DOI instead.
+- An opt-in local verifier is implemented at `benchmarks/audit_care_archive.py`. It checks the complete archive MD5, exact 103-member manifest, duplicate/unsafe paths, ZIP CRCs, recording counts by farm, and uncompressed size without extracting the archive. It requires the user to supply the 5.5 GB archive; no automatic download is performed.
+- The expected 103 paths are pinned from a separately maintained public loader's v6 metadata manifest and must be checked against the actual archive before this manifest is treated as confirmed.
 - Do not upload source data or large artifacts to GitHub.
 
 ### Stage 2 — schema and representative-file audit
@@ -63,3 +63,4 @@ Proceed to full evaluation only if the archive checksum, license, schemas, and l
 - Zenodo v6 record: https://doi.org/10.5281/zenodo.15846963
 - Dataset paper: Gück, Roelofs, and Faulstich (2024), *CARE to Compare: A Real-World Benchmark Dataset for Early Fault Detection in Wind Turbine Data*, Data 9(12), 138. https://doi.org/10.3390/data9120138
 - Open paper text: https://arxiv.org/abs/2404.10320
+- Independent public v6 loader, file manifest, feature-count interpretation, Avg-channel recommendation, and local verification method (secondary evidence; not the dataset publisher): https://github.com/kokikwbt/predictive-maintenance/tree/main/pdmdata/datasets/care
