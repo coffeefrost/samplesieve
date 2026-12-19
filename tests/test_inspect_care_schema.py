@@ -57,6 +57,7 @@ def test_inspector_reports_event_labels_and_avg_header_match(tmp_path):
     report = inspect_archive(archive, expected_files=members)
 
     assert report["recording_count"] == 3
+    assert report["validation_errors"] == []
     assert report["farm_count"] == 3
     for farm in ("A", "B", "C"):
         details = report["farms"][farm]
@@ -109,3 +110,59 @@ def test_inspector_rejects_missing_or_unexpected_archive_members(tmp_path):
     members = make_fixture_archive(archive)
     with pytest.raises(ValueError, match="inventory mismatch"):
         inspect_archive(archive, expected_files=members[:-1])
+
+
+
+def test_inspector_flags_event_recording_coverage_mismatch(tmp_path):
+    archive = tmp_path / "care.zip"
+    members = make_fixture_archive(archive)
+    rewritten = tmp_path / "rewritten.zip"
+    with ZipFile(archive) as source, ZipFile(rewritten, "w") as target:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            if item.filename.endswith("event_info.csv") and "Wind Farm A" in item.filename:
+                data = data.replace(b"event_id;asset;event_label", b"event_id;asset;event_label")
+                data = data.replace(b"0;1;anomaly", b"99;1;anomaly")
+            target.writestr(item.filename, data)
+
+    report = inspect_archive(rewritten, expected_files=members)
+    assert report["validation_error_count"] == 1
+    error = report["validation_errors"][0]
+    assert error["check"] == "event_recording_coverage"
+    assert error["event_ids_without_recording"] == ["99"]
+    assert error["recordings_without_event_row"] == ["0"]
+
+
+def test_inspector_rejects_duplicate_event_ids(tmp_path):
+    archive = tmp_path / "care.zip"
+    members = make_fixture_archive(archive)
+    rewritten = tmp_path / "rewritten.zip"
+    with ZipFile(archive) as source, ZipFile(rewritten, "w") as target:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            if item.filename.endswith("event_info.csv") and "Wind Farm A" in item.filename:
+                data = data.replace(
+                    b"0;1;anomaly;2023-01-01 00:00:00;2023-01-02 00:00:00",
+                    b"0;1;anomaly;2023-01-01 00:00:00;2023-01-02 00:00:00\\n"
+                    b"0;2;normal;2023-01-03 00:00:00;2023-01-04 00:00:00",
+                )
+            target.writestr(item.filename, data)
+
+    with pytest.raises(ValueError, match="duplicate event_id"):
+        inspect_archive(rewritten, expected_files=members)
+
+
+def test_inspector_flags_unexpected_event_label(tmp_path):
+    archive = tmp_path / "care.zip"
+    members = make_fixture_archive(archive)
+    rewritten = tmp_path / "rewritten.zip"
+    with ZipFile(archive) as source, ZipFile(rewritten, "w") as target:
+        for item in source.infolist():
+            data = source.read(item.filename)
+            if item.filename.endswith("event_info.csv") and "Wind Farm A" in item.filename:
+                data = data.replace(b";anomaly;", b";fault;")
+            target.writestr(item.filename, data)
+
+    report = inspect_archive(rewritten, expected_files=members)
+    assert report["validation_errors"][0]["check"] == "event_label_values"
+    assert report["validation_errors"][0]["unexpected_values"] == ["fault"]
