@@ -3,6 +3,7 @@ name: NASA IMS acquisition audit
 on:
   push:
     branches: [research/nasa-ims-acquisition]
+  pull_request:
   workflow_dispatch:
 
 permissions:
