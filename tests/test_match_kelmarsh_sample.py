@@ -89,3 +89,30 @@ def test_match_audit_detects_extra_turbine_rows(tmp_path, monkeypatch):
     candidate = result["comparison"]["candidates"][0]
     assert candidate["row_count_equal"] is False
     assert candidate["complete_match_within_tolerance"] is False
+
+
+def test_match_audit_does_not_treat_non_numeric_as_missing(tmp_path, monkeypatch):
+    import benchmarks.match_kelmarsh_sample as module
+
+    sample = tmp_path / "sample.csv"
+    turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
+    with sample.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["", *VALUE_COLUMNS])
+        writer.writerow(["2022-01-01 00:00:00", "invalid", "1", "8", "12"])
+    monkeypatch.setattr(module, "EXPECTED_SAMPLE_MD5", hashlib.md5(sample.read_bytes()).hexdigest())
+
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        output.writestr(
+            turbine.name,
+            "# export note\\n"
+            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\\n"
+            + "2022-01-01 00:00:00,invalid,1,8,12\\n",
+        )
+
+    result = audit(archive, sample)
+    field = result["comparison"]["candidates"][0]["fields"]["Power (kW)"]
+    assert field["both_missing"] == 0
+    assert field["non_numeric"] == 1
+    assert result["comparison"]["candidates"][0]["complete_match_within_tolerance"] is False
