@@ -33,7 +33,7 @@ The supported operators are `gt`, `ge`, `lt`, `le`, and `eq`. Names are non-empt
 
 The v1 writer emits compact JSON with entries in registration order and keys in the order `name`, `op`, `value`. Readers parse JSON and validate the required fields; JSON whitespace is not part of the semantic value. This is not a general canonical-JSON standard.
 
-For (N) samples, each predicate occupies (lceil N/8ceil) bytes. Predicate masks are concatenated in metadata order. Sample zero is the most significant bit of the first byte; sample (i) is bit (7-(i\bmod 8)) of byte (\lfloor i/8\rfloor). Unused low-order bits in the final byte must be zero. The section length must equal predicate_count × (lceil N/8ceil). For an empty stream, each predicate has a zero-byte mask.
+For N samples, each predicate occupies ceil(N/8) bytes. Predicate masks are concatenated in metadata order. Sample zero is the most significant bit of the first byte; sample i is bit (7 - (i mod 8)) of byte floor(i/8). Unused low-order bits in the final byte must be zero. The section length must equal predicate_count multiplied by ceil(N/8). For an empty stream, each predicate has a zero-byte mask.
 
 CRC-32 detects accidental corruption only. It does not authenticate the data or protect against a malicious replacement.
 
