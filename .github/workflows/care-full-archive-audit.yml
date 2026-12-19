@@ -1,0 +1,45 @@
+name: CARE full archive integrity audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: care-full-archive-audit
+  cancel-in-progress: false
+
+jobs:
+  archive-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.11"
+      - name: Download pinned CARE v6 archive
+        env:
+          ARCHIVE_URL: https://zenodo.org/records/15846963/files/CARE_To_Compare.zip?download=1
+        run: |
+          set -euo pipefail
+          archive="$RUNNER_TEMP/CARE_To_Compare.zip"
+          curl --fail --location --retry 5 --retry-all-errors \
+            --connect-timeout 30 --output "$archive" "$ARCHIVE_URL"
+          echo "CARE_ARCHIVE=$archive" >> "$GITHUB_ENV"
+          df -h "$RUNNER_TEMP"
+          ls -lh "$archive"
+      - name: Verify publisher checksum, exact member manifest, and every ZIP CRC
+        run: |
+          python benchmarks/audit_care_archive.py \
+            --archive "$CARE_ARCHIVE" \
+            --output care-archive-audit/archive-audit.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: care-v6-full-archive-audit-${{ github.run_id }}
+          path: care-archive-audit/archive-audit.json
+          if-no-files-found: error
+          retention-days: 90
