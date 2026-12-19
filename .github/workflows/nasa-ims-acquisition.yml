@@ -155,7 +155,7 @@ jobs:
           from pathlib import Path
 
           root = Path("nasa-ims-audit/experiments")
-          timestamp_re = re.compile(r"^(\d{4})\\.(\d{2})\\.(\d{2})\\.(\d{2})\\.(\d{2})\\.(\d{2})$")
+          timestamp_re = re.compile(r"^(\d{4})\.(\d{2})\.(\d{2})\.(\d{2})\.(\d{2})\.(\d{2})$")
           report = {
               "scope": "Structural audit of extracted IMS vibration snapshots; no files concatenated.",
               "experiments": {},
