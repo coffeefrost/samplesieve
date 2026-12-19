@@ -103,6 +103,10 @@ def build_output_csv(
     values: Sequence[float], reconstructed: Sequence[float], masks: dict[str, Sequence[bool]]
 ) -> bytes:
     """Create a row-aligned verification export."""
+    if len(values) != len(reconstructed):
+        raise ValueError("original and reconstructed sample counts must match")
+    if any(len(mask) != len(values) for mask in masks.values()):
+        raise ValueError("every predicate mask must match the sample count")
     output = io.StringIO(newline="")
     writer = csv.writer(output)
     writer.writerow(["sample_index", "original", "reconstructed", "absolute_error", *masks])
