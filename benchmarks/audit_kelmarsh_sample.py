@@ -1,4 +1,4 @@
-"""Audit the public Kelmarsh 2022 aggregate-power sample without redistributing it.
+"""Audit the public Kelmarsh 2022 power-statistics sample without redistributing it.
 
 The report is metadata-only: source checksum, CSV schema, row count, numeric
 summaries, and candidate timestamp cadence. It does not assign ramp labels or
@@ -179,7 +179,7 @@ def audit(
             "timestamp_candidates": timestamp_candidates,
         },
         "interpretation_limits": [
-            "This is an aggregate 10-minute power-statistics sample, not raw turbine telemetry.",
+            "This is a 10-minute power-statistics sample, not raw turbine telemetry; turbine-versus-site aggregation semantics are not inferred.",
             "No event or ramp labels are inferred by this audit.",
             "A 10-minute series cannot support sub-10-minute timing claims.",
             "A candidate timestamp column is not accepted as authoritative until its source semantics are verified.",
