@@ -16,6 +16,12 @@ The source paper reports 10-minute SCADA observations, one year of training data
 - The collection includes both normal and anomaly-labelled prediction windows, plus point-level turbine status information.
 - The dataset can support multi-channel compression tests and a separate, carefully scoped analysis of whether lossy reconstruction changes registered status/event masks.
 
+## Version-specific corrections to account for
+
+The v6 record's change log says v6 corrected the units of `sensor_40` and `sensor_61` in Farm C from bar to hPa and edited event descriptions for events 34, 7, 19, 44, and 47. The v4-to-v5 change log corrected Farm A labels: missing `status_type_id=4` labels were added, event 51 was reclassified as anomalous, and Farm A `status_type_id=5` values were changed to normal because those flags were analysis-derived rather than fixed ground truth. The v6 release must be treated as the pinned source; older snapshots are not interchangeable.
+
+The v6 record also states that Farm A's `status_type_id` values are intended for filtering training data and should be ignored when evaluating prediction-time fault events with CARE-style metrics. Preserve this distinction in any SampleSieve mask study. Do not treat all status labels as uniformly authoritative across farms.
+
 ## Material caveats
 
 1. **Do not confuse this with a codec benchmark.** CARE is an anomaly-detection dataset and publishes its own CARE scoring method. SampleSieve must report compression, reconstruction error, exact registered-mask fidelity, and downstream re-thresholding effects separately. It must not claim to beat CARE anomaly-detection methods.
