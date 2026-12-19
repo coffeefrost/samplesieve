@@ -3,7 +3,7 @@
 **Project:** SampleSieve  
 **Repository:** https://github.com/coffeefrost/samplesieve  
 **Checkpoint reviewed:** 2026-12-19  
-**Main commit at checkpoint:** `804da6b959ae9353ea03dbb9385cc2893b9f7c98` (PR #45; cross-process journal lock merged; main post-merge validation is running)  
+**Main commit at checkpoint:** `74de6ffa30408e4ce46a0c6bbbdc71539238b457` (PR #48; simultaneous lock-file initialization race fix merged; main-branch validation passed)  
 **Product maturity:** experimental Python reference codec; not production-ready.
 
 This file is the continuity record for future engineering sessions. Update it whenever a material decision, verified result, or project status changes. The repository and its tests are the source of truth; never infer completion from this checkpoint alone.
