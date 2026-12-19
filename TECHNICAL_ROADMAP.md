@@ -1,6 +1,6 @@
 # Technical roadmap and engineering standards
 
-**Last reviewed:** 2026-12-18  
+**Last reviewed:** 2026-12-19  
 **Maturity:** experimental Python reference codec; not production software.  
 **Purpose:** keep technical decisions traceable and prevent planned capabilities from being mistaken for validated features.
 
@@ -8,7 +8,7 @@
 
 The candidate product is an edge-side telemetry preprocessing component. Its narrow differentiator is bounded-error numeric reconstruction at original sample indices plus exact Boolean masks for predicates registered before encoding.
 
-The masks do not detect unregistered events, infer behavior between samples, or guarantee downstream event detection. The current v1 format is sample-index based; it does not yet model timestamps, irregular sampling, or multi-channel records. Do not position this prototype as a safety controller, alarm system, historian replacement, or certified component.
+The masks do not detect unregistered events, infer behavior between samples, or guarantee downstream event detection. The current v1 format is sample-index based; it does not model timestamps, irregular sampling, or multi-channel records. The package now has an experimental pull-based chunk adapter and local SSJ1 journal, but still does not provide a production timestamp-aware streaming service. Do not position this prototype as a safety controller, alarm system, historian replacement, or certified component.
 
 ## Current technology and standards watch
 
@@ -37,7 +37,7 @@ References:
 - [x] Resource ceilings for sample count, predicate count, mask cells, metadata, container size, and encoder work.
 - [x] Property-based round-trip tests and malformed-container regression tests.
 - [x] Explicit documentation that CRC-32 is not authentication.
-- [ ] Independent implementation or conformance vectors for the binary format.
+- [x] Fixed 151-byte STC1 v1 golden vector and independent test-side layout reader; independent cross-language conformance review remains open.
 - [x] Adversarial numeric corpus: subnormals, signed zero, extreme magnitudes, threshold equality, and interpolation boundaries, with regression tests.
 - [ ] Differential tests across supported Python versions and architectures.
 - [x] Consistent numeric input and threshold coercion policy: samples and predicate thresholds reject booleans/text/bytes, convert supported numeric-like values to binary64, and reject non-finite results; tests cover both.
@@ -93,15 +93,26 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 
 **Exit criteria:** a long-running edge process handles backpressure, restart, and resource limits without violating numeric or mask guarantees.
 
-- [ ] Design a bounded-memory online approximation algorithm; the current offline subdivision algorithm is not assumed to be streamable.
-- [ ] Prove or exhaustively validate the sampled-point error bound under floating-point arithmetic.
-- [ ] Define chunk/window boundaries and whether guarantees reset at each boundary.
-- [ ] Preserve exact registered masks over the same sample sequence and define buffering/flush rules.
-- [ ] Set maximum buffer bytes, samples, predicates, queue depth, and processing time.
-- [ ] Define backpressure, cancellation, timeout, partial writes, and idempotent retry.
-- [ ] Provide raw-data fallback when validation fails, limits are exceeded, or encoding crashes.
-- [ ] Add restart/recovery and fault-injection tests.
-- [ ] Benchmark throughput and p50/p95/p99 latency under sustained and bursty loads.
+### Implemented experimental building blocks
+
+- [x] Pull-based sample-count chunk adapter over the finite-batch v1 encoder (`iter_encode_chunks`, default 1,024 samples; merged PR #36). It does not turn the underlying subdivision algorithm into an online encoder or guarantee a total-process-RSS ceiling.
+- [x] Specify per-chunk v1 semantics: sample indices restart within each chunk, each chunk is independently decoded, no interpolation crosses chunk boundaries, and registered masks are exact within each chunk.
+- [x] Add the local SSJ1 append-only journal (merged PR #41): contiguous record sequence, bounded STC1 payload size, CRC-32 frame validation, fsync per successful append, strict corruption handling, and explicit opt-in repair of an incomplete final frame.
+- [x] Serialize append/close/sequence reads across threads within one journal instance (merged PR #42). Separate writer instances/processes sharing a path are still unsupported.
+- [x] Test iterator-to-journal integration, journal reopen/sequence continuation, checksum and sequence corruption, partial header/payload/checksum recovery, simulated fsync failure, and concurrent appends.
+
+### Remaining production work
+
+- [ ] Design a true bounded-memory online approximation algorithm; the current offline subdivision algorithm is not assumed to be streamable.
+- [ ] Prove or exhaustively validate the sampled-point error bound under floating-point arithmetic for any online algorithm.
+- [ ] Set and measure maximum buffer bytes, queue depth, total process RSS, encoder CPU/work, and flush duration. The current chunk adapter bounds input samples, not total memory.
+- [ ] Define end-to-end backpressure, cancellation, timeout, source-pause/reject semantics, and wall-clock flush policy. A synchronous caller can request chunks one at a time, but there is no asynchronous source/queue protocol.
+- [ ] Define external sink acknowledgements, retry/idempotency, replay, multi-process writer ownership, and restart recovery for an actual integration. SSJ1 is local and single-writer only.
+- [ ] Provide a lossless/raw fallback path when validation fails, limits are exceeded, or encoding crashes. SSJ1 stores STC1 payloads, not original raw values.
+- [ ] Add timestamp/channel/quality/predicate identity to a separately reviewed v2 model; do not retrofit these into STC1.
+- [ ] Run sustained-load and fault-injection tests on supported platforms; benchmark throughput and p50/p95/p99 latency under bursty and slow-sink conditions.
+
+See [Chunked processing and local journal profile](docs/STREAMING_CHUNKED_PROFILE.md) for the implemented boundaries and remaining design decisions.
 
 ## Workstream 4 — integration and observability
 
