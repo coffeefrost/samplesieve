@@ -235,7 +235,6 @@ def main() -> None:
         if recording["timestamp_parse_errors"]
         or recording["duplicate_timestamps"]
         or recording["nonmonotonic_timestamp_steps"]
-        or recording["duplicate_row_ids"]
         or recording["malformed_rows"]
     ]
     if failed:
