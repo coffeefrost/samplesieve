@@ -1,37 +1,43 @@
 import csv
 import hashlib
+import io
 import zipfile
 
 from benchmarks.match_kelmarsh_sample import VALUE_COLUMNS, audit
 
 
-def test_match_audit_identifies_exact_turbine_row_match(tmp_path, monkeypatch):
-    import benchmarks.match_kelmarsh_sample as module
+def write_turbine_member(archive, filename, rows):
+    buffer = io.StringIO(newline="")
+    writer = csv.writer(buffer)
+    writer.writerow(["# export note"])
+    writer.writerow(["# Date and time", *VALUE_COLUMNS])
+    writer.writerows(rows)
+    archive.writestr(filename, buffer.getvalue())
 
+
+def make_sample(path, rows, monkeypatch):
+    with path.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["", *VALUE_COLUMNS])
+        writer.writerows(rows)
+    import benchmarks.match_kelmarsh_sample as module
+    monkeypatch.setattr(module, "EXPECTED_SAMPLE_MD5", hashlib.md5(path.read_bytes()).hexdigest())
+
+
+def test_match_audit_identifies_exact_turbine_row_match(tmp_path, monkeypatch):
     sample = tmp_path / "sample.csv"
     turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
-    headers = ["", *VALUE_COLUMNS]
     rows = [
         ["2022-01-01 00:00:00", "10", "1", "8", "12"],
         ["2022-01-01 00:10:00", "11", "1.5", "9", "13"],
     ]
-    with sample.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream)
-        writer.writerow(headers)
-        writer.writerows(rows)
-    monkeypatch.setattr(module, "EXPECTED_SAMPLE_MD5", hashlib.md5(sample.read_bytes()).hexdigest())
+    make_sample(sample, rows, monkeypatch)
 
     archive = tmp_path / "archive.zip"
     with zipfile.ZipFile(archive, "w") as output:
-        output.writestr(
-            turbine.name,
-            "# export note\n# export note\n"
-            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\n"
-            + "\n".join(",".join(row) for row in rows) + "\n",
-        )
+        write_turbine_member(output, turbine.name, rows)
 
-    result = audit(archive, sample)
-    candidate = result["comparison"]["candidates"][0]
+    candidate = audit(archive, sample)["comparison"]["candidates"][0]
     assert candidate["complete_match_within_tolerance"] is True
     assert candidate["timestamp_matches"] == 2
     assert candidate["complete_row_matches"] == 2
@@ -39,24 +45,15 @@ def test_match_audit_identifies_exact_turbine_row_match(tmp_path, monkeypatch):
 
 
 def test_match_audit_does_not_call_nonmatch_aggregation(tmp_path, monkeypatch):
-    import benchmarks.match_kelmarsh_sample as module
-
     sample = tmp_path / "sample.csv"
     turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
-    with sample.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream)
-        writer.writerow(["", *VALUE_COLUMNS])
-        writer.writerow(["2022-01-01 00:00:00", "10", "1", "8", "12"])
-    monkeypatch.setattr(module, "EXPECTED_SAMPLE_MD5", hashlib.md5(sample.read_bytes()).hexdigest())
+    sample_rows = [["2022-01-01 00:00:00", "10", "1", "8", "12"]]
+    turbine_rows = [["2022-01-01 00:00:00", "9", "1", "7", "11"]]
+    make_sample(sample, sample_rows, monkeypatch)
 
     archive = tmp_path / "archive.zip"
     with zipfile.ZipFile(archive, "w") as output:
-        output.writestr(
-            turbine.name,
-            "# export note\n"
-            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\n"
-            + "2022-01-01 00:00:00,9,1,7,11\n",
-        )
+        write_turbine_member(output, turbine.name, turbine_rows)
 
     result = audit(archive, sample)
     candidate = result["comparison"]["candidates"][0]
@@ -65,54 +62,36 @@ def test_match_audit_does_not_call_nonmatch_aggregation(tmp_path, monkeypatch):
 
 
 def test_match_audit_detects_extra_turbine_rows(tmp_path, monkeypatch):
-    import benchmarks.match_kelmarsh_sample as module
-
     sample = tmp_path / "sample.csv"
     turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
-    with sample.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream)
-        writer.writerow(["", *VALUE_COLUMNS])
-        writer.writerow(["2022-01-01 00:00:00", "10", "1", "8", "12"])
-    monkeypatch.setattr(module, "EXPECTED_SAMPLE_MD5", hashlib.md5(sample.read_bytes()).hexdigest())
+    sample_rows = [["2022-01-01 00:00:00", "10", "1", "8", "12"]]
+    turbine_rows = [
+        ["2022-01-01 00:00:00", "10", "1", "8", "12"],
+        ["2022-01-01 00:10:00", "11", "1", "9", "13"],
+    ]
+    make_sample(sample, sample_rows, monkeypatch)
 
     archive = tmp_path / "archive.zip"
     with zipfile.ZipFile(archive, "w") as output:
-        output.writestr(
-            turbine.name,
-            "# export note\n"
-            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\n"
-            + "2022-01-01 00:00:00,10,1,8,12\n"
-            + "2022-01-01 00:10:00,11,1,9,13\n",
-        )
+        write_turbine_member(output, turbine.name, turbine_rows)
 
-    result = audit(archive, sample)
-    candidate = result["comparison"]["candidates"][0]
+    candidate = audit(archive, sample)["comparison"]["candidates"][0]
     assert candidate["row_count_equal"] is False
     assert candidate["complete_match_within_tolerance"] is False
 
 
 def test_match_audit_does_not_treat_non_numeric_as_missing(tmp_path, monkeypatch):
-    import benchmarks.match_kelmarsh_sample as module
-
     sample = tmp_path / "sample.csv"
     turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
-    with sample.open("w", newline="", encoding="utf-8") as stream:
-        writer = csv.writer(stream)
-        writer.writerow(["", *VALUE_COLUMNS])
-        writer.writerow(["2022-01-01 00:00:00", "invalid", "1", "8", "12"])
-    monkeypatch.setattr(module, "EXPECTED_SAMPLE_MD5", hashlib.md5(sample.read_bytes()).hexdigest())
+    rows = [["2022-01-01 00:00:00", "invalid", "1", "8", "12"]]
+    make_sample(sample, rows, monkeypatch)
 
     archive = tmp_path / "archive.zip"
     with zipfile.ZipFile(archive, "w") as output:
-        output.writestr(
-            turbine.name,
-            "# export note\n"
-            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\n"
-            + "2022-01-01 00:00:00,invalid,1,8,12\n",
-        )
+        write_turbine_member(output, turbine.name, rows)
 
-    result = audit(archive, sample)
-    field = result["comparison"]["candidates"][0]["fields"]["Power (kW)"]
+    candidate = audit(archive, sample)["comparison"]["candidates"][0]
+    field = candidate["fields"]["Power (kW)"]
     assert field["both_missing"] == 0
     assert field["non_numeric"] == 1
-    assert result["comparison"]["candidates"][0]["complete_match_within_tolerance"] is False
+    assert candidate["complete_match_within_tolerance"] is False
