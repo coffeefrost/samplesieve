@@ -64,6 +64,20 @@ agent. The caller remains responsible for durable writes, sequence metadata,
 acknowledgements, retries, restart recovery, and upstream backpressure. It
 bounds the source buffer by sample count, not total process memory.
 
+## Local chunk journal
+
+An experimental local append-only journal is available through `ChunkJournal`:
+
+```python
+from semtrace import ChunkJournal, iter_encode_chunks
+
+with ChunkJournal("telemetry.ssj") as journal:
+    for chunk in iter_encode_chunks(sample_source(), max_samples=1024):
+        journal.append(chunk)
+```
+
+Each journal frame contains a sequence number, a complete STC1 payload, and CRC-32. Appends flush and fsync before returning. Incomplete final writes are rejected unless the caller explicitly opts into truncating only the final partial frame. See [SSJ1 journal documentation](docs/JOURNAL_V1.md) for recovery and single-writer limitations. This remains an experimental local persistence primitive, not a production streaming agent.
+
 ## Guarantees
 
 - Numeric reconstruction is piecewise linear between retained anchors.

@@ -12,6 +12,15 @@ from .streaming import (
     ChunkSourceError,
     iter_encode_chunks,
 )
+from .journal import (
+    ChunkJournal,
+    IncompleteJournalError,
+    JournalCorruptionError,
+    JournalError,
+    JournalRecord,
+    JournalWriteError,
+    iter_journal_records,
+)
 
 __all__ = [
     "EncodedStream",
@@ -26,4 +35,11 @@ __all__ = [
     "ChunkInputError",
     "ChunkSourceError",
     "ChunkEncodingError",
+    "ChunkJournal",
+    "JournalRecord",
+    "JournalError",
+    "JournalCorruptionError",
+    "IncompleteJournalError",
+    "JournalWriteError",
+    "iter_journal_records",
 ]
