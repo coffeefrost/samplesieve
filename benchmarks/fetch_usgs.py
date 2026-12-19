@@ -124,11 +124,16 @@ def _sha256_file(path: Path) -> str:
     return digest.hexdigest()
 
 
-def download(site: str, parameter: str, start: date, end: date, output: Path) -> dict:
+def download(
+    site: str, parameter: str, start: date, end: date, output: Path,
+    time_series_id: str | None = None,
+) -> dict:
     if not site.startswith("USGS-") or not site[5:].isdigit():
         raise ValueError("site must look like USGS-01646500")
     if len(parameter) != 5 or not parameter.isdigit():
         raise ValueError("parameter code must contain exactly five digits")
+    if time_series_id is not None and (not isinstance(time_series_id, str) or not time_series_id.strip()):
+        raise ValueError("time_series_id must be a non-empty string when provided")
     if not _within_three_years(start, end):
         raise ValueError("USGS continuous queries must cover no more than three years")
     if output.exists():
@@ -151,6 +156,8 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
     pages: list[dict] = []
     timestamps_by_series: dict[str, list[int]] = {}
     last_timestamp_by_series: dict[str, int] = {}
+    series_observation_counts: dict[str, int] = {}
+    source_observation_count = 0
     out_of_order_count = 0
     missing_values = 0
     observation_count = 0
@@ -179,7 +186,7 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
             if document.get("type") != "FeatureCollection" or not isinstance(document.get("features"), list):
                 raise ValueError(f"USGS page {page_number} is not a GeoJSON FeatureCollection")
             page_features = document["features"]
-            if observation_count + len(page_features) > MAX_FEATURES:
+            if source_observation_count + len(page_features) > MAX_FEATURES:
                 raise ValueError(f"dataset exceeds maximum {MAX_FEATURES} observations")
             for feature in page_features:
                 if not isinstance(feature, dict) or not isinstance(feature.get("properties"), dict):
@@ -195,6 +202,10 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
                         "USGS observation must include a non-empty time_series_id"
                     )
                 series_id = series_id_value
+                source_observation_count += 1
+                series_observation_counts[series_id] = series_observation_counts.get(series_id, 0) + 1
+                if time_series_id is not None and series_id != time_series_id:
+                    continue
                 try:
                     timestamp = datetime.fromisoformat(
                         str(properties["time"]).replace("Z", "+00:00")
@@ -238,6 +249,9 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
             current_url = _safe_next_url(next_links[0], api_key)
         else:
             raise ValueError(f"USGS pagination exceeded maximum {MAX_PAGES} pages")
+
+    if time_series_id is not None and observation_count == 0:
+        raise ValueError(f"requested time series {time_series_id!r} has no observations in this query")
 
     interval_us: list[int] = []
     duplicates = 0
@@ -289,6 +303,9 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
         "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
         "pages": pages,
         "observation_count": observation_count,
+        "source_observation_count": source_observation_count,
+        "time_series_observation_counts": dict(sorted(series_observation_counts.items())),
+        "selected_time_series_id": time_series_id,
         "missing_value_count": missing_values,
         "duplicate_time_series_timestamp_count": duplicates,
         "out_of_order_observation_count_in_api_response": out_of_order_count,
@@ -320,9 +337,10 @@ def main() -> None:
     parser.add_argument("--parameter", required=True, help="Five-digit USGS parameter code, e.g. 00060")
     parser.add_argument("--start", required=True, type=_parse_date, help="Start date (YYYY-MM-DD)")
     parser.add_argument("--end", required=True, type=_parse_date, help="End date (YYYY-MM-DD)")
+    parser.add_argument("--time-series-id", help="Optional exact USGS time_series_id; raw pages retain all returned series")
     parser.add_argument("--output", required=True, type=Path, help="New output directory; must not exist")
     args = parser.parse_args()
-    manifest = download(args.site, args.parameter, args.start, args.end, args.output)
+    manifest = download(args.site, args.parameter, args.start, args.end, args.output, args.time_series_id)
     print(json.dumps({
         "output": str(args.output),
         "observations": manifest["observation_count"],

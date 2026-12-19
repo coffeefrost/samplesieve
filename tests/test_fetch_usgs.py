@@ -160,3 +160,48 @@ def test_redirect_handler_rejects_off_host_redirects():
         handler.redirect_request(
             None, None, 302, "Found", {}, "https://example.com/collect?api_key=secret"
         )
+
+
+
+def test_download_can_select_one_series_while_preserving_all_raw_features(tmp_path, monkeypatch):
+    first = _feature()
+    second = _feature("2024-01-01T00:00:00Z", "999.0")
+    second["properties"]["time_series_id"] = "series-2"
+    raw_page = _page([first, second])
+    monkeypatch.setattr(fetch_usgs, "_fetch", lambda _url: raw_page)
+
+    output = tmp_path / "selected-series"
+    manifest = fetch_usgs.download(
+        "USGS-01646500",
+        "00060",
+        date(2024, 1, 1),
+        date(2024, 1, 2),
+        output,
+        time_series_id="series-2",
+    )
+
+    assert manifest["source_observation_count"] == 2
+    assert manifest["observation_count"] == 1
+    assert manifest["time_series_observation_counts"] == {
+        "series-1": 1,
+        "series-2": 1,
+    }
+    assert manifest["selected_time_series_id"] == "series-2"
+    assert (output / "raw-pages" / "page-0001.geojson").read_bytes() == raw_page
+    with (output / "observations.csv").open(encoding="utf-8", newline="") as handle:
+        rows = list(__import__("csv").DictReader(handle))
+    assert len(rows) == 1
+    assert rows[0]["time_series_id"] == "series-2"
+
+
+def test_download_rejects_requested_series_not_returned(tmp_path, monkeypatch):
+    monkeypatch.setattr(fetch_usgs, "_fetch", lambda _url: _page([_feature()]))
+    with pytest.raises(ValueError, match="no observations"):
+        fetch_usgs.download(
+            "USGS-01646500",
+            "00060",
+            date(2024, 1, 1),
+            date(2024, 1, 2),
+            tmp_path / "missing-series",
+            time_series_id="not-present",
+        )
