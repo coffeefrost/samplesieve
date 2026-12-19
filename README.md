@@ -64,6 +64,30 @@ agent. The caller remains responsible for durable writes, sequence metadata,
 acknowledgements, retries, restart recovery, and upstream backpressure. It
 bounds the source buffer by sample count, not total process memory.
 
+A separate `iter_encode_online` prototype uses a greedy bounded-state strategy rather than calling the finite-batch STC1 encoder:
+
+```python
+from semtrace import (
+    Predicate,
+    decode_online_segment,
+    iter_encode_online,
+    verify_online_segment,
+)
+
+samples = [65, 66, 67, 92, 67, 66]
+for segment in iter_encode_online(
+    iter(samples),
+    [Predicate("overheat", "ge", 85)],
+    tolerance=1,
+    max_samples=64,
+):
+    original_segment = samples[segment.start_index : segment.end_index + 1]
+    assert verify_online_segment(segment, original_segment)["passed"]
+    approximate = decode_online_segment(segment)
+```
+
+This experimental API emits `OnlineSegment` objects with global sample indices and exact registered masks. Adjacent numeric segments share one endpoint; later segments' masks omit that already-owned boundary, with `mask_start_index` identifying mask ownership. Its default segment cap is 64 samples (maximum 4,096), which bounds candidate-scan work per new sample without imposing a lifetime input limit. It uses a sample-count flush, not a wall-clock latency flush. It has no stable binary format, is not compatible with STC1 or `ChunkJournal`, and does not add timestamps, gaps, async backpressure, durable delivery, raw fallback, or restart recovery. It is a research prototype, not a production ingestion path.
+
 ## Local chunk journal
 
 An experimental local append-only journal is available through `ChunkJournal`:
@@ -91,7 +115,7 @@ See [DESIGN.md](DESIGN.md) for the mathematical invariants, correctness argument
 
 - Unregistered predicates cannot be recovered exactly.
 - This is not lossless numeric compression and says nothing about unknown behavior between samples.
-- The core encoder and STC1 parser are finite-batch and in-memory. The new pull-based chunk iterator bounds its source buffer by sample count, but it is not a durable streaming agent or timestamp-aware ingestion pipeline.
+- The core encoder and STC1 parser are finite-batch and in-memory. `iter_encode_chunks` still calls that batch encoder per chunk. `iter_encode_online` is a separate experimental sample-index prototype with no stable serialization or journal integration; neither API provides a production timestamp-aware ingestion pipeline, end-to-end backpressure, durable delivery, or total process-RSS limits.
 - The reference implementation caps streams at 1,000,000 samples, 256 predicates, 4,000,000 total predicate-mask cells, 50,000,000 encoder sample comparisons per call, 1,024 characters per predicate name, 1 MiB of predicate metadata, and 64 MiB per serialized container.
 - No entropy coding is implemented.
 - High-entropy/noisy inputs can become larger than raw storage.
@@ -149,7 +173,8 @@ See [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) for the detailed, current engin
 - [x] Bit-packed masks and checksummed binary container
 - [x] Deterministic serialization round-trip and corruption tests
 - [x] Reproducible synthetic benchmark against raw float64, zlib, Gorilla, Chimp, and Chimp128
-- [ ] Bounded-memory streaming encoder
+- [x] Experimental bounded-state online segmentation reference
+- [ ] Production timestamp-aware ingestion with backpressure, durable sink acknowledgements, raw fallback, and restart recovery
 - [ ] Stateful predicates (hysteresis, dwell time, rate-of-change)
 - [ ] Independently implemented bounded-error Swinging Door baseline and real-database native compression/deadband comparisons
 - [x] Property-based round-trip tests and malformed-metadata regression cases
