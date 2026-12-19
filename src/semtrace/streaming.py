@@ -1,12 +1,11 @@
-"""Pull-based finite chunking over the existing SampleSieve batch encoder.
+"""Experimental bounded chunk and online encoders for numeric sample streams.
 
-This helper bounds the source-sample buffer per yielded chunk. It is not a
-timestamped ingestion pipeline, durable sink, or restart/recovery protocol.
+Neither API is a timestamped ingestion pipeline, durable sink, or full
+restart/recovery protocol.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass
-import math
 from typing import Iterable, Iterator, Sequence
 
 from .core import (
