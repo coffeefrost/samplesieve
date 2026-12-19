@@ -36,6 +36,8 @@ Reference: [OPC UA Part 4, section 7.11 — DataValue](https://reference.opcfoun
 
 Sparkplug 3.0 distinguishes the payload timestamp from each metric timestamp. The payload timestamp denotes message publication time; a metric timestamp denotes the timestamp associated with that metric's data acquisition. The metric also carries a datatype and can explicitly indicate a null value.
 
+The metric timestamp is required for NBIRTH, DBIRTH, NDATA, and DDATA metric entries; it is optional for NCMD and DCMD metric entries. Sparkplug's standard `Quality` property is optional when quality is GOOD and required when it is not GOOD. The defined codes are BAD (0), GOOD (192), and STALE (500), encoded as a signed 32-bit integer property value.
+
 Sparkplug's Edge Node sequence field is not a durable unbounded counter. The specification requires values in the range 0 through 255 and requires the next sequence to wrap to zero after 255.
 
 **Design implications:**
@@ -45,6 +47,7 @@ Sparkplug's Edge Node sequence field is not a durable unbounded counter. The spe
 3. Preserve the metric datatype and explicit null indicator; do not coerce a typed value or null into a generic binary64 sample without an explicit conversion policy.
 4. Store Sparkplug sequence values as protocol-scoped provenance. Namespace them by Edge Node and the relevant birth/session epoch, and preserve their wrap policy. Do not use the 0–255 field as a global ordering key, durable journal sequence, or cross-device tie-break.
 5. A consumer must distinguish a metric timestamp from the envelope timestamp even when a sample happens to copy the same value into both.
+6. Preserve the raw Sparkplug Quality code and its protocol/version provenance. An absent Quality property means GOOD under Sparkplug's defined optionality; do not apply that inference to other source protocols. Keep STALE distinct from BAD, MISSING, and SampleSieve's other normalized states.
 
 References: [Eclipse Sparkplug specification project and version history](https://sparkplug.eclipse.org/specification/); [Sparkplug 3.0 payload metric and sequence requirements](https://sparkplug.eclipse.org/specification/version/3.0/documents/sparkplug-specification-3.0.0.pdf).
 
@@ -116,6 +119,7 @@ Before defining a wire format, add fixtures and tests for at least these cases:
 | SEQ-02 | Same source sequence value from two Edge Nodes | Do not collide or infer cross-device order |
 | CHANNEL-01 | Two channels with different sample counts and cadences | Independent channel sequences; no implicit row alignment |
 | QUALITY-04 | Unknown vendor quality subcode | Map to UNKNOWN unless a versioned mapping explicitly says otherwise |
+| QUALITY-05 | Sparkplug Quality property absent, BAD (0), GOOD (192), and STALE (500) | Interpret absence as GOOD only for Sparkplug; preserve the raw standardized code and keep STALE distinct from BAD/MISSING |
 | MASK-01 | Predicate applied to BAD, UNCERTAIN, MISSING, NON_FINITE, INVALID, UNKNOWN | Return UNKNOWN, not FALSE |
 | UNIT-02 | No unit or incompatible unit with nonzero tolerance | Disable lossy mode or reject; no implicit conversion |
 | UNIT-03 | Two different UCUM arbitrary/procedure-defined units | Treat as non-comparable unless a separate source-specific conversion definition exists; never equate arbitrary terms by default |
