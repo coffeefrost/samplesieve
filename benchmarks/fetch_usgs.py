@@ -189,7 +189,12 @@ def download(site: str, parameter: str, start: date, end: date, output: Path) ->
                     raise ValueError("USGS response contains an unexpected monitoring location")
                 if properties.get("parameter_code") != parameter:
                     raise ValueError("USGS response contains an unexpected parameter code")
-                series_id = str(properties["time_series_id"])
+                series_id_value = properties.get("time_series_id")
+                if not isinstance(series_id_value, str) or not series_id_value.strip():
+                    raise ValueError(
+                        "USGS observation must include a non-empty time_series_id"
+                    )
+                series_id = series_id_value
                 try:
                     timestamp = datetime.fromisoformat(
                         str(properties["time"]).replace("Z", "+00:00")
