@@ -399,3 +399,65 @@ def test_online_encoder_randomized_small_sequences_preserve_guarantees():
             )
         )
         _assert_online_mask_coverage(values, segments, predicates)
+
+
+
+def test_online_encoder_handles_extreme_float_shapes_and_exact_tolerance_tie():
+    import math
+    import sys
+
+    smallest_subnormal = math.ulp(0.0)
+    maximum = sys.float_info.max
+    above_one = math.nextafter(1.0, math.inf)
+
+    cases = [
+        ([0.0, 1.0, 0.0], 1.0),
+        ([0.0, above_one, 0.0], 1.0),
+        ([0.0, smallest_subnormal, 2 * smallest_subnormal], smallest_subnormal),
+        ([-maximum, 0.0, maximum], 0.0),
+        ([maximum, maximum, maximum, maximum], 0.0),
+        ([-0.0, 0.0, -0.0], 0.0),
+        ([maximum, 0.0, -maximum], 0.0),
+    ]
+    predicate = Predicate("nonnegative", "ge", 0.0)
+
+    for values, tolerance in cases:
+        segments = list(
+            iter_encode_online(
+                values, [predicate], tolerance=tolerance, max_samples=8
+            )
+        )
+        assert segments
+        _assert_online_mask_coverage(values, segments, (predicate,))
+        assert all(segment.sample_count <= 8 for segment in segments)
+
+    exact_tie = list(iter_encode_online([0.0, 1.0, 0.0], tolerance=1.0))
+    above_tie = list(iter_encode_online([0.0, above_one, 0.0], tolerance=1.0))
+    assert len(exact_tie) == 1
+    assert len(above_tie) == 2
+
+
+def test_online_source_error_after_emission_preserves_next_segment_mask_ownership():
+    predicate = Predicate("at_least_two", "ge", 2.0)
+
+    def source():
+        yield 0.0
+        yield 1.0
+        yield 2.0
+        yield 100.0
+        raise OSError("source disconnected after first segment")
+
+    segments = iter_encode_online(
+        source(), [predicate], tolerance=0.1, max_samples=8
+    )
+    first = next(segments)
+    assert (first.start_index, first.end_index) == (0, 2)
+    assert first.masks == (("at_least_two", (False, False, True)),)
+
+    with pytest.raises(OnlineSourceError) as error:
+        next(segments)
+
+    assert error.value.pending_samples == (2.0, 100.0)
+    assert error.value.pending_start_index == 2
+    assert error.value.pending_mask_start_index == 3
+    assert error.value.pending_masks == (("at_least_two", (True,)),)
