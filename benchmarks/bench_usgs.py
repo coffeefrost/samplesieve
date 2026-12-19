@@ -21,6 +21,11 @@ from importlib.metadata import version
 
 from semtrace import Predicate, decode_numeric, encode, query_mask, to_bytes, verify
 
+if __package__:
+    from benchmarks.event_fidelity import compare_masks
+else:  # Direct invocation: python benchmarks/bench_usgs.py
+    from event_fidelity import compare_masks
+
 # The executable reference is deliberately a separate historian-style
 # comparison, not part of the production SampleSieve codec.
 if __package__:
@@ -342,6 +347,27 @@ def main():
         if max_error > tolerance:
             raise AssertionError("measured numeric error exceeds requested tolerance")
 
+        # Compare the exact registered mask with the original predicate truth,
+        # and separately measure what a downstream threshold on the lossy
+        # numeric reconstruction would have detected.
+        predicate_fidelity = {}
+        for predicate in predicates:
+            expected_mask = predicate_masks[predicate.name]
+            registered_mask = query_mask(stream, predicate.name)
+            decoded_threshold_mask = tuple(
+                predicate.evaluate(value) for value in reconstructed
+            )
+            if registered_mask != expected_mask:
+                raise AssertionError(
+                    f"registered mask changed for predicate {predicate.name}"
+                )
+            predicate_fidelity[predicate.name] = {
+                "threshold": predicate.value,
+                "registered_mask": compare_masks(expected_mask, registered_mask),
+                "decoded_numeric_threshold": compare_masks(
+                    expected_mask, decoded_threshold_mask
+                ),
+            }
 
         previous_snapshot_anchor_count = None
         previous_snapshot_max_error = None
@@ -412,6 +438,7 @@ def main():
             "samplesieve_decode_median_ms": decode_ms,
             "numeric_max_absolute_error": max_error,
             "registered_masks_exact": masks_exact,
+            "predicate_fidelity": predicate_fidelity,
             "verification_passed": report["passed"],
             "previous_snapshot_comparison_status": previous_snapshot_comparison_status,
             "samplesieve_numeric_only_encode_median_ms": samplesieve_numeric_encode_ms,
@@ -470,6 +497,13 @@ def main():
             ],
             "predicate_true_counts": {name: sum(mask) for name, mask in predicate_masks.items()},
             "tolerance_sweep": list(tolerances),
+            "event_fidelity_method": {
+                "sample_metrics": "TP/FP/FN/TN, precision, recall, F1, and accuracy over original sample indices",
+                "event_definition": "a maximal contiguous run of true samples; one false sample separates events",
+                "event_match": "one-to-one match when two events share at least one original sample index",
+                "comparison": "original predicate truth versus the exact registered mask, and versus the same predicate applied to decoded approximate numeric values",
+                "scope": "sampled-point classification only; no claim about event behavior between observations",
+            },
             "timestamped_archive_comparison": {
                 "status": "completed_uniform_cadence" if uniform_cadence else "skipped_nonuniform_cadence",
                 "method": "SampleSieve numeric-only encoder versus fixed-CompDev previous-Snapshot reference",
@@ -494,7 +528,15 @@ def main():
     with args.output.open("w", encoding="utf-8", newline="") as handle:
         writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
         writer.writeheader()
-        writer.writerows(rows)
+        writer.writerows([
+            {
+                **row,
+                "predicate_fidelity": json.dumps(
+                    row["predicate_fidelity"], sort_keys=True, separators=(",", ":")
+                ),
+            }
+            for row in rows
+        ])
     args.json_output.write_text(json.dumps(comparison, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({
         "observations": len(values),

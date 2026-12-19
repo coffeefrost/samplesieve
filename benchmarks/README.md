@@ -44,6 +44,34 @@ python benchmarks/fetch_usgs.py \
 
 The downloader is an acquisition utility. The benchmark loader verifies raw-page hashes and byte counts, checks that the CSV is exactly the documented field projection of those source pages, restricts the current v1 experiment to one time series, validates UTC timestamp coverage, and checks the derived CSV hash before benchmarking. Do not commit downloaded data or generalize the single-site result into an industrial performance claim. See [REAL_DATA.md](REAL_DATA.md) and [REAL_DATA_RESULTS.md](REAL_DATA_RESULTS.md).
 
+## Event-fidelity analysis
+
+The USGS benchmark now measures two distinct ways of preserving a registered
+threshold condition at the original observation indices:
+
+1. The stored registered Boolean mask is compared with the predicate evaluated
+   on the original values. This should be exact; a mismatch fails the benchmark.
+2. The same predicate is applied to the decoded approximate numeric values.
+   Its sample-wise and event-level precision/recall/F1 show what a consumer
+   would observe if it discarded the exact mask and re-thresholded the
+   reconstructed waveform.
+
+A true event is a maximal contiguous run of true samples; one false sample
+separates events. Event matches are one-to-one and require at least one shared
+original sample index. The report includes confusion counts and sample-wise
+precision/recall/F1/accuracy, plus event counts and event precision/recall/F1.
+The JSON report stores these metrics under each tolerance's
+`predicate_fidelity` field; the CSV carries the same object as a JSON string
+in its `predicate_fidelity` column.
+
+These are sampled-point classification metrics only. They do not infer what
+happened between observations, and they do not establish that a particular
+threshold is an operational alarm. Exactness applies only to predicates
+registered before encoding. The checked-in unit test also includes a
+deterministic one-sample spike where the numeric reconstruction misses the
+threshold crossing while the registered mask retains it; this is a designed
+mechanism test, not field-performance evidence.
+
 ## Scope still open
 
 Chimp and Chimp128 are included as pinned, implementation-specific lossless baselines. Their package maintainers state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. The first real-world data point and a same-series, common timestamp/value-frame comparison against a separate fixed-deviation previous-Snapshot reference are now available. Broader multi-site and industrial evaluation remains outstanding. The bounded greedy-chord reference is now included in the repository as a small-fixture comparison oracle; it is not a streaming algorithm or canonical Swinging Door Trending. No canonical SDT implementation or compatibility claim has been approved. The source-grounded SDT design/verification research is merged in `SDT_DESIGN.md`; the original Bristol 1990 proceedings paper remains to be retrieved directly, and no canonical compatibility claim is approved. Comparisons still require matching precision budgets, documented sampling assumptions, complete framing costs, and trustworthy data provenance. Do not use either synthetic or single-site results as a product performance claim.
