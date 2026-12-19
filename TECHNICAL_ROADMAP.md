@@ -72,7 +72,7 @@ USGS legacy WaterServices is scheduled to shut down on 2027-02-22. Do not build 
 
 **Exit criteria:** timestamp and channel semantics are explicit, tested, and losslessly round-trip.
 
-Design a v2 format rather than silently changing v1. The initial logical-model proposal is recorded in [ADR 0001](docs/adr/0001-timestamped-multichannel-v2.md); it is proposed, not an approved wire-format specification.
+Design a v2 format rather than silently changing v1. [ADR 0001](docs/adr/0001-timestamped-multichannel-v2.md) proposes the logical model; [ADR 0002](docs/adr/0002-v2-time-quality-semantics.md) proposes a conservative first profile for timestamp, quality, type, unit, gap, and three-state predicate semantics. Both are design proposals requiring independent schema review, not approved wire-format specifications. ADR 0002 deliberately limits lossy encoding to finite binary64 GOOD-quality segments with declared units; unsupported values require raw pass-through or explicit rejection.
 
 - Signed 64-bit integer timestamps with explicit unit and epoch; normalize interchange timestamps to UTC while preserving source-time metadata when needed.
 - Distinguish event/sample time from ingestion/receive time.
