@@ -77,6 +77,14 @@ def test_rejects_ineligible_data_conditions(tmp_path, field, value, reason):
         audit(path)
 
 
+def test_rejects_unapproved_observations(tmp_path):
+    path, manifest = _sample(tmp_path)
+    manifest["approval_status_counts"] = {'"Approved"': 1, '"Provisional"': 1}
+    path.write_text(json.dumps(manifest), encoding="utf-8")
+    with pytest.raises(ValueError, match="explicit Approved status"):
+        audit(path)
+
+
 def test_rejects_modified_raw_page(tmp_path):
     path, _ = _sample(tmp_path)
     (tmp_path / "raw-pages" / "page-0001.geojson").write_bytes(b"modified")

@@ -45,6 +45,10 @@ def audit(manifest_path: Path) -> dict:
     if document.get("out_of_order_observation_count_in_api_response") != 0:
         errors.append("out-of-order observations are present")
 
+    approval_counts = document.get("approval_status_counts")
+    if not isinstance(approval_counts, dict) or approval_counts != {'"Approved"': observation_count}:
+        errors.append("every observation must have an explicit Approved status")
+
     units = document.get("unit_of_measure_values")
     if not isinstance(units, list) or len(units) != 1 or not isinstance(units[0], str) or not units[0]:
         errors.append("expected exactly one non-empty unit of measure")
