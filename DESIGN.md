@@ -26,6 +26,8 @@ This is a sampled-data guarantee. It says nothing about unknown behavior between
 
 This bound check uses a conservative floating-point comparison: when the computed subtraction equals the requested tolerance, the implementation compares the exact integer ratios of the represented binary64 operands. If their exact difference exceeds the tolerance, the sample is retained as an anchor. Verification applies the same tie-break. This prevents a subtraction rounded down to the tolerance from being accepted as an in-bound point.
 
+The verification report's `numeric_max_error` is a conservative binary64 comparison value, not an arbitrary-precision decimal measurement. In the rare equality-boundary case where the exact difference between represented binary64 values exceeds the tolerance but subtraction rounds to that tolerance, the implementation advances the reported value by one representable step so the bound cannot pass falsely. At the largest finite binary64 value this conservative step can be positive infinity. The separate `numeric_bound_ok` field is the pass/fail result for the requested bound.
+
 ## Exact predicate invariant
 
 Masks are evaluated against the original finite sample sequence before the encoder returns. For each registered predicate \(p_j\):
