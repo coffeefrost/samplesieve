@@ -52,7 +52,7 @@ jobs:
             --static Kelmarsh_WT_static.csv \
             --record-metadata zenodo-record-metadata.json \
             --output kelmarsh-source-audit/source-inventory.json
-          python benchmarks/match_kelmarsh_sample.py \
+          python -m benchmarks.match_kelmarsh_sample \
             --archive Kelmarsh_SCADA_2022_4457.zip \
             --sample km_scada_sample_2022.csv \
             --output kelmarsh-source-audit/sample-turbine-match.json
