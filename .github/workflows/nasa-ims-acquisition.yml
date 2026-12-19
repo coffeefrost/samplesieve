@@ -155,7 +155,7 @@ jobs:
           from pathlib import Path
 
           root = Path("nasa-ims-audit/experiments")
-          timestamp_re = re.compile(r"^(\\d{4})\\.(\\d{2})\\.(\\d{2})\\.(\\d{2})\\.(\\d{2})\\.(\\d{2})$")
+          timestamp_re = re.compile(r"^(\d{4})\\.(\d{2})\\.(\d{2})\\.(\d{2})\\.(\d{2})\\.(\d{2})$")
           report = {
               "scope": "Structural audit of extracted IMS vibration snapshots; no files concatenated.",
               "experiments": {},
@@ -189,7 +189,7 @@ jobs:
                           line = line.strip()
                           if not line:
                               continue
-                          tokens = re.split(r"[,\\s]+", line)
+                          tokens = re.split(r"[,\s]+", line)
                           try:
                               values = [float(token) for token in tokens]
                           except ValueError as exc:
@@ -236,7 +236,7 @@ jobs:
                   raise SystemExit(f"Non-finite values found in {exp.name}")
               if len(row_counts) != 1 or len(column_counts) != 1:
                   raise SystemExit(f"Inconsistent snapshot shape in {exp.name}")
-          Path("nasa-ims-audit/structure-audit.json").write_text(json.dumps(report, indent=2)+"\\n")
+          Path("nasa-ims-audit/structure-audit.json").write_text(json.dumps(report, indent=2)+"\n")
           print(json.dumps(report, indent=2))
           PY
 
