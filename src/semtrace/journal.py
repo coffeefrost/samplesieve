@@ -250,7 +250,9 @@ def iter_journal_records(
     """Read complete, validated records in sequence order.
 
     A truncated final frame raises IncompleteJournalError. The reader never
-    silently discards bytes or automatically repairs a journal.
+    silently discards bytes or automatically repairs a journal. Readers do
+    not acquire the writer lock; scan after append returns, or be prepared to
+    observe an incomplete final frame during a concurrent append.
     """
     limit = _validate_payload_limit(max_payload_bytes)
     with open(path, "rb") as file:
@@ -325,13 +327,15 @@ class ChunkJournal:
 
     def _cleanup_failed_open(self) -> None:
         self._closed = True
-        if self._file is not None:
-            self._file.close()
+        try:
+            if self._file is not None:
+                self._file.close()
+        finally:
             self._file = None
-        lock_file = self._process_lock_file
-        self._process_lock_file = None
-        if lock_file is not None:
-            _release_process_lock(lock_file)
+            lock_file = self._process_lock_file
+            self._process_lock_file = None
+            if lock_file is not None:
+                _release_process_lock(lock_file)
 
     @property
     def next_sequence(self) -> int:
@@ -342,8 +346,9 @@ class ChunkJournal:
     def append(self, stream: EncodedStream) -> JournalRecord:
         """Append one complete STC1 payload and fsync before returning.
 
-        Calls through this instance are serialized across threads. Separate
-        writer instances or processes must not append to the same path.
+        Calls through this instance are serialized across threads. A second
+        cooperating writer instance or process for the same resolved path is
+        rejected by the persistent OS-level lock.
         """
         with self._lock:
             return self._append_locked(stream)

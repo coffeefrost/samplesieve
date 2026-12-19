@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a persistent local advisory lock for SSJ1 writers: POSIX `flock` and Windows one-byte `msvcrt` locking reject a second cooperating process for the same resolved path. The lock file is retained after close; readers remain lock-free and report incomplete frames if they race an active append.
+
 - Added an experimental SSJ1 local append-only chunk journal with sequenced STC1 frames, CRC-32 validation, explicit incomplete-tail detection and opt-in trailing-partial repair. Single-writer local persistence only; not a production durability guarantee.
 
 - Added sample-level and contiguous-event fidelity metrics to the USGS benchmark, comparing exact registered masks with the same predicates re-applied to reconstructed numeric values. The matching algorithm is exhaustively tested against an independent dynamic-programming oracle for every pair of Boolean masks up to six samples (5,461 pairs). This distinguishes exact registered-mask preservation from downstream detection on the approximate waveform; no v1 API or binary-format change.

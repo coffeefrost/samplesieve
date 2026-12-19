@@ -14,7 +14,7 @@ A journal is a concatenation of independently framed records. All fields are big
 | payload | variable | Complete serialized STC1 stream |
 | checksum | 4 bytes | CRC-32/IEEE over header plus payload |
 
-The parser validates frame magic, contiguous sequence numbers, payload-size limits, frame checksum, and the embedded STC1 payload before yielding a record. Writer ownership is protected separately by a persistent sibling lock file. The default payload limit is 64 MiB, matching the existing STC1 container ceiling.
+The parser validates frame magic, contiguous sequence numbers, payload-size limits, frame checksum, and the embedded STC1 payload before yielding a record. Writer ownership is protected separately by a persistent sibling lock file. Read-only scans do not acquire that lock; a scan concurrent with an append can observe an incomplete final frame, which is reported rather than hidden. The default payload limit is 64 MiB, matching the existing STC1 container ceiling.
 
 ## Append and recovery behavior
 
@@ -33,4 +33,4 @@ The parser validates frame magic, contiguous sequence numbers, payload-size limi
 - The journal stores only the existing STC1 data model. It does not add timestamps, channel/source IDs, units, quality flags, raw fallback, or cross-chunk interpolation.
 - This is a persistence primitive, not a production-ready ingestion agent. It does not independently bound the caller's source, queue, or total process RSS.
 
-Use one process as the writer and keep the source data until the append has returned successfully. On JournalWriteError, do not assume the frame was absent or present; reopen and scan the file before retrying to avoid duplicate records.
+Use one cooperating writer process per resolved journal path and keep the source data until the append has returned successfully. On JournalWriteError, do not assume the frame was absent or present; reopen and scan the file before retrying to avoid duplicate records.

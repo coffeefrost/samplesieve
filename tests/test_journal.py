@@ -272,6 +272,8 @@ except JournalLockError:
 
     with ChunkJournal(path) as journal:
         journal.append(_stream([1.0]))
+        with pytest.raises(JournalLockError):
+            ChunkJournal(path)
         blocked = subprocess.run(
             [sys.executable, "-c", script, str(path)],
             capture_output=True,
