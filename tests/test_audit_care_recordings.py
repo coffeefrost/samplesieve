@@ -71,7 +71,7 @@ def test_streaming_audit_counts_rows_missing_values_and_metadata(tmp_path):
         assert recording["average_channel_nonfinite_cells"] == {"power_avg": 1}
         assert recording["train_test_counts"] == {"test": 1, "train": 2}
         assert recording["train_test_transition_count"] == 1
-        assert recording["id_value_counts"] == {"0": 3}
+        assert recording["id_value_counts"] == {"0": 1, "1": 1, "2": 1}
         assert recording["status_type_id_counts"] == {"0": 2, "2": 1}
         assert recording["asset_id_counts"] == {"1": 3}
 
