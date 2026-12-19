@@ -1,0 +1,156 @@
+"""Audit the public Kelmarsh 2022 aggregate-power sample without redistributing it.
+
+The report is metadata-only: source checksum, CSV schema, row count, numeric
+summaries, and candidate timestamp cadence. It does not assign ramp labels or
+claim turbine-level/raw-SCADA semantics.
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import math
+from collections import Counter
+from datetime import datetime
+from pathlib import Path
+
+EXPECTED_MD5 = "6544c95b80701feec837cb2b88269ab0"
+SOURCE_DOI = "10.5281/zenodo.15799719"
+
+
+def digest(path: Path, algorithm: str) -> str:
+    h = hashlib.new(algorithm)
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def parse_timestamp(value: str):
+    if not value:
+        return None
+    try:
+        return datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+
+
+def audit(path: Path) -> dict:
+    actual_md5 = digest(path, "md5")
+    if actual_md5 != EXPECTED_MD5:
+        raise ValueError(f"source MD5 mismatch: expected {EXPECTED_MD5}, got {actual_md5}")
+
+    with path.open("r", encoding="utf-8-sig", newline="") as handle:
+        reader = csv.DictReader(handle)
+        columns = reader.fieldnames
+        if not columns or len(columns) != len(set(columns)):
+            raise ValueError("CSV has missing or duplicate column names")
+
+        numeric = {
+            name: {"count": 0, "missing": 0, "non_numeric": 0, "min": None, "max": None}
+            for name in columns
+        }
+        timestamp_samples = {name: [] for name in columns}
+        timestamp_valid = Counter()
+        row_count = 0
+
+        for row in reader:
+            row_count += 1
+            for name in columns:
+                value = (row.get(name) or "").strip()
+                if not value:
+                    numeric[name]["missing"] += 1
+                    continue
+                parsed_time = parse_timestamp(value)
+                if parsed_time is not None:
+                    timestamp_valid[name] += 1
+                    timestamp_samples[name].append(parsed_time)
+                try:
+                    number = float(value)
+                except (TypeError, ValueError, OverflowError):
+                    numeric[name]["non_numeric"] += 1
+                    continue
+                if not math.isfinite(number):
+                    numeric[name]["non_numeric"] += 1
+                    continue
+                item = numeric[name]
+                item["count"] += 1
+                item["min"] = number if item["min"] is None else min(item["min"], number)
+                item["max"] = number if item["max"] is None else max(item["max"], number)
+
+    if row_count == 0:
+        raise ValueError("CSV contains no data rows")
+
+    timestamp_candidates = []
+    for name, values in timestamp_samples.items():
+        valid = timestamp_valid[name]
+        if valid < max(10, math.ceil(row_count * 0.95)):
+            continue
+        deltas = [(right - left).total_seconds() for left, right in zip(values, values[1:])]
+        positive = [delta for delta in deltas if delta > 0]
+        sorted_positive = sorted(positive)
+        timestamp_candidates.append({
+            "column": name,
+            "valid_timestamp_count": valid,
+            "timezone_aware_count": sum(
+                value.tzinfo is not None and value.utcoffset() is not None for value in values
+            ),
+            "strictly_increasing": all(delta > 0 for delta in deltas),
+            "duplicate_or_reversed_steps": sum(delta <= 0 for delta in deltas),
+            "first": values[0].isoformat(),
+            "last": values[-1].isoformat(),
+            "min_positive_interval_seconds": min(positive) if positive else None,
+            "median_positive_interval_seconds": (
+                sorted_positive[len(sorted_positive) // 2] if sorted_positive else None
+            ),
+            "max_positive_interval_seconds": max(positive) if positive else None,
+            "gap_count_over_10_minutes": sum(delta > 600 for delta in positive),
+        })
+
+    return {
+        "source": {
+            "doi": SOURCE_DOI,
+            "file": path.name,
+            "expected_md5": EXPECTED_MD5,
+            "actual_md5": actual_md5,
+            "sha256": digest(path, "sha256"),
+            "bytes": path.stat().st_size,
+            "license_note": (
+                "The Zenodo record's own explicit rights statement must be "
+                "verified separately before reuse or redistribution."
+            ),
+        },
+        "csv": {
+            "row_count": row_count,
+            "columns": columns,
+            "numeric_summary": numeric,
+            "timestamp_candidates": timestamp_candidates,
+        },
+        "interpretation_limits": [
+            "This is an aggregate 10-minute power-statistics sample, not raw turbine telemetry.",
+            "No event or ramp labels are inferred by this audit.",
+            "A 10-minute series cannot support sub-10-minute timing claims.",
+            "A candidate timestamp column is not accepted as authoritative until its source semantics are verified.",
+        ],
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--input", type=Path, required=True)
+    parser.add_argument("--output", type=Path, required=True)
+    args = parser.parse_args()
+    result = audit(args.input)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    print(json.dumps({
+        "rows": result["csv"]["row_count"],
+        "columns": result["csv"]["columns"],
+        "timestamp_candidates": result["csv"]["timestamp_candidates"],
+        "sha256": result["source"]["sha256"],
+    }, indent=2))
+
+
+if __name__ == "__main__":
+    main()
