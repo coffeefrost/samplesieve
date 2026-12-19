@@ -2,14 +2,15 @@ name: Kelmarsh 2022 source inventory
 
 on:
   workflow_dispatch:
-  # Push-triggered only when this workflow definition changes. The 485 MB
-  # source archive is intentionally not re-downloaded for ordinary code edits.
-  # This run also verifies the observed-values/missingness split in the matcher.
+  # Re-run the large source audit only when its parser, matcher, or workflow changes.
+  # Documentation and unrelated code edits do not trigger another 485 MB download.
   push:
     branches:
       - docs/refresh-project-state-dec-19
     paths:
       - .github/workflows/kelmarsh-source-inventory.yml
+      - benchmarks/audit_kelmarsh_source.py
+      - benchmarks/match_kelmarsh_sample.py
 
 concurrency:
   group: kelmarsh-source-inventory-${{ github.ref }}
