@@ -1,192 +1,91 @@
-# SampleSieve
+# Benchmark methodology
 
-[![Tests](https://github.com/coffeefrost/samplesieve/actions/workflows/tests.yml/badge.svg)](https://github.com/coffeefrost/samplesieve/actions/workflows/tests.yml)
+The synthetic benchmark is a reproducibility and regression harness, not evidence of general performance superiority.
 
-**Approximate the signal. Keep the events exact.**
-
-SampleSieve is an experimental codec for sampled numeric time series. The current package supports Python 3.11–3.15 (Python 3.10 reached end of life in October 2026). It stores two deliberately separate channels:
-
-1. A piecewise-linear numeric reconstruction with a verified maximum absolute error bound at every original sample.
-2. Exact, bit-packed Boolean masks for predicates registered before encoding.
-
-A short spike may be smoothed out of the approximate waveform while its registered event mask still records the exact samples at which the condition was true.
-
-This is not lossless numeric compression. Original numeric samples between retained anchors are discarded. The current Python distribution and import name remain `semtrace` for 0.2.x compatibility. The `samplesieve-demo` command is the branded entry point; `semtrace-demo` remains as a compatibility alias. The distribution name will only change after its package-index availability and migration path are verified.
-
-## Install and run
+## Run
 
 ```bash
-python -m pip install -e ".[dev]"
-python -m pytest -q
-samplesieve-demo  # semtrace-demo remains available as a compatibility alias
+python -m pip install -e ".[benchmark]"
+python benchmarks/bench.py --repeats 5
 ```
 
-## Local evaluation workbench
+The optional benchmark extra pins `gorillacompression==1.0.2` and `floatbungler==0.1.2`. The core package CI matrix covers Python 3.11–3.15; the benchmark job currently runs on Python 3.14 because the third-party benchmark dependencies have not yet been validated on Python 3.15. Gorilla is provided by the [Python Gorilla implementation](https://github.com/ghilesmeddour/gorilla-time-series-compression); Chimp and Chimp128 are provided by the Rust-backed [floatbungler project](https://github.com/miikka/floatbungler). The harness verifies exact value round-trips for all three lossless codecs. It compares their encoded payloads against SampleSieve's complete serialized container; the Gorilla framed estimate adds an 8-byte sample count and 1-byte float-format tag, but does not include Python object overhead. Raw float64 and zlib(raw) are also reported.
 
-An optional browser-based CSV workbench is available for offline, single-column experiments.
-Install it with `python -m pip install -e ".[studio]"`, then run `samplesieve-studio`.
-It binds to localhost, processes the selected CSV locally, and exports a row-aligned
-verification CSV plus a JSON report. It is an experimental evaluation aid, not a
-production application. See [the Studio guide](docs/LOCAL_STUDIO.md) for its workflow
-and limitations.
+SampleSieve uses a registered `value >= 80` predicate and verifies exact mask equality and its numeric error bound on every dataset. Gorilla is lossless, so its values can be used to recompute any predicate; the two systems have different guarantees and are not interchangeable. SampleSieve's payload includes its registered mask and metadata.
 
-## Minimal API
+The benchmark performs two warmups and reports median encode/decode wall-clock times over five trials by default (`--repeats` changes the count). It also reports encoded sizes, isolated-process peak RSS for Gorilla, Chimp, Chimp128, and SampleSieve, SampleSieve's separate Python allocation peak from `tracemalloc`, anchor count, observed numeric error, and exact registered-mask status. RSS is measured in a fresh subprocess per codec and repeated for the configured trial count; the CSV reports median and maximum process peaks. This prevents one codec's allocator state from contaminating another's. The figure includes interpreter and imported-library overhead and should be interpreted as a comparable process peak, not codec-only memory. CI uses the same five-trial protocol. Hosted-runner results remain environment-dependent; for publication-quality results, pin the machine and runtime and repeat the full experiment on dedicated hardware; this CI measurement is still a hosted-runner observation.
 
-```python
-from semtrace import Predicate, encode, decode_numeric, query_mask, to_bytes, from_bytes
+## Experimental online encoder metrics
 
-samples = [65, 66, 67, 92, 67, 66]
-stream = encode(samples, [Predicate("overheat", "ge", 85)], tolerance=10)
+The synthetic benchmark also consumes the experimental `iter_encode_online` iterator incrementally and reports its segment count, anchor count, median iterator-consumption time, and observed samples per second. It does not retain the emitted segments during the timed pass. A separate untimed verification pass checks each segment's sampled-point numeric bound, exact registered predicate mask, contiguous numeric boundaries, and non-overlapping mask coverage.
 
-approximate = decode_numeric(stream)          # lossy numeric reconstruction
-alarm_truth = query_mask(stream, "overheat")  # exact original Boolean sequence
-blob = to_bytes(stream)
-restored = from_bytes(blob)
-```
+No online encoded-byte size is reported because `OnlineSegment` has no stable serialization or wire format. The online timing measures Python iterator consumption and segment-object production, not a transport codec, database write, or end-to-end pipeline. It must not be compared to a complete serialized SampleSieve container as if the representations were equivalent.
 
-For bounded pull-based processing, iter_encode_chunks yields independently
-encoded chunks and does not read the next chunk until the consumer asks for it:
+## Signal shapes
 
-```python
-from semtrace import Predicate, iter_encode_chunks
+The included deterministic synthetic signals cover smooth, smooth-with-spikes, periodic, random-noise, and rare-spike cases. They are useful for regression and for exposing expected failure modes: noisy inputs can expand, while lossless Gorilla may retain more precision than SampleSieve needs.
 
-for chunk in iter_encode_chunks(
-    sample_source(),
-    [Predicate("overheat", "ge", 85)],
-    tolerance=0.25,
-    max_samples=1024,
-):
-    send_or_store(chunk.to_bytes())
-```
+## Real-data evidence and next datasets
 
-This is a finite chunk iterator over the batch encoder, not a complete edge
-agent. The caller remains responsible for durable writes, sequence metadata,
-acknowledgements, retries, restart recovery, and upstream backpressure. It
-bounds the source buffer by sample count, not total process memory.
+The first reproducible public-data benchmark has been completed against USGS continuous discharge observations. The bounded sample contains 577 approved observations from one station, one parameter, and one week. The acquisition hashes, benchmark protocol, byte counts, timings, measured errors, and limitations are recorded in [REAL_DATA_RESULTS.md](REAL_DATA_RESULTS.md).
 
-A separate `iter_encode_online` prototype uses a greedy bounded-state strategy rather than calling the finite-batch STC1 encoder:
+This is a hydrology sample, not industrial customer telemetry. It does not establish a general compression advantage: SampleSieve only beat zlib(raw) by 12 bytes (2.9%) at the loosest tested tolerance and was larger at the tighter tolerances. SampleSieve also encoded more slowly than the tested lossless libraries in that run. Next datasets should broaden station, season, cadence, signal dynamics, and missing/irregular sampling, and should include a relevant database-native compression or deadband baseline.
 
-```python
-from semtrace import (
-    Predicate,
-    decode_online_segment,
-    iter_encode_online,
-    verify_online_segment,
-)
+USGS publishes continuous measurements through the modern [USGS Water Data OGC API](https://api.waterdata.usgs.gov/docs/ogcapi/). Do not build new tooling on legacy WaterServices: USGS schedules its shutdown for 2027-02-22. See [REAL_DATA.md](REAL_DATA.md) for acquisition guardrails.
 
-samples = [65, 66, 67, 92, 67, 66]
-for segment in iter_encode_online(
-    iter(samples),
-    [Predicate("overheat", "ge", 85)],
-    tolerance=1,
-    max_samples=64,
-):
-    original_segment = samples[segment.start_index : segment.end_index + 1]
-    assert verify_online_segment(segment, original_segment)["passed"]
-    approximate = decode_online_segment(segment)
-```
+## Fetching a reproducible USGS sample
 
-This experimental API emits `OnlineSegment` objects with global sample indices and exact registered masks. Adjacent numeric segments share one endpoint; later segments' masks omit that already-owned boundary, with `mask_start_index` identifying mask ownership. Its default segment cap is 64 samples (maximum 4,096), which bounds candidate-scan work per new sample without imposing a lifetime input limit. It uses a sample-count flush, not a wall-clock latency flush. It has no stable binary format, is not compatible with STC1 or `ChunkJournal`, and does not add timestamps, gaps, async backpressure, durable delivery, raw fallback, or restart recovery. It is a research prototype, not a production ingestion path.
+The standard-library downloader preserves each raw GeoJSON page, follows the API's pagination links, writes a field-projection CSV, and records SHA-256 hashes and query provenance. It validates the station/parameter identifiers and enforces the USGS three-year continuous-query limit. Optional API credentials are read from the USGS_API_KEY environment variable and are redacted from the manifest.
 
-## Local chunk journal
-
-An experimental local append-only journal is available through `ChunkJournal`:
-
-```python
-from semtrace import ChunkJournal, iter_encode_chunks
-
-with ChunkJournal("telemetry.ssj") as journal:
-    for chunk in iter_encode_chunks(sample_source(), max_samples=1024):
-        journal.append(chunk)
-```
-
-Each journal frame contains a sequence number, a complete STC1 payload, and CRC-32. Appends flush and fsync before returning. Incomplete final writes are rejected unless the caller explicitly opts into truncating only the final partial frame. See [SSJ1 journal documentation](docs/JOURNAL_V1.md) for recovery and single-writer limitations. This remains an experimental local persistence primitive, not a production streaming agent.
-
-## Guarantees
-
-- Numeric reconstruction is piecewise linear between retained anchors.
-- The encoder subdivides segments until every original sample's interpolation error is within the requested absolute tolerance.
-- Registered predicate masks preserve the exact sample-by-sample Boolean result from the original values.
-- Serialization is deterministic and validated with a CRC-32 checksum.
-
-See [DESIGN.md](DESIGN.md) for the mathematical invariants, correctness argument, complexity bounds, and open research questions.
-
-## Limitations
-
-- Unregistered predicates cannot be recovered exactly.
-- This is not lossless numeric compression and says nothing about unknown behavior between samples.
-- The core encoder and STC1 parser are finite-batch and in-memory. `iter_encode_chunks` still calls that batch encoder per chunk. `iter_encode_online` is a separate experimental sample-index prototype with no stable serialization or journal integration; neither API provides a production timestamp-aware ingestion pipeline, end-to-end backpressure, durable delivery, or total process-RSS limits.
-- The reference implementation caps streams at 1,000,000 samples, 256 predicates, 4,000,000 total predicate-mask cells, 50,000,000 encoder sample comparisons per call, 1,024 characters per predicate name, 1 MiB of predicate metadata, and 64 MiB per serialized container.
-- No entropy coding is implemented.
-- High-entropy/noisy inputs can become larger than raw storage.
-- CRC-32 detects accidental corruption; it is not cryptographic authentication.
-- The binary format is a reference implementation, not a finalized interoperability standard.
-
-## Preliminary synthetic benchmark
-
-Run `python -m pip install -e ".[benchmark]"` followed by `python benchmarks/bench.py`. The reproducible harness compares raw float64, zlib(raw), Gorilla, Chimp, Chimp128, SampleSieve, and zlib(SampleSieve) across deterministic synthetic signal shapes. Chimp/Chimp128 use a pinned third-party reference implementation with exact local round-trip checks; canonical implementation conformance is not yet independently verified. It reports encoded sizes, encode/decode times, SampleSieve allocation peak, numeric error, and exact registered-mask verification. Gorilla is a lossless baseline; SampleSieve is bounded-error, so their guarantees differ. See [benchmark methodology](benchmarks/README.md) for accounting details and limitations.
-
-Historical raw/zlib-only measurements from an earlier local run (Python 3.13; retained for context, not directly comparable to the newer CI run) produced:
-
-| Dataset | Anchors | Raw float64 | zlib(raw) | SampleSieve | zlib(SampleSieve) |
-|---|---:|---:|---:|---:|---:|
-| Smooth | 109 | 32,768 B | 29,911 B | 2,337 B | 1,222 B |
-| Smooth + 3 spikes | 118 | 32,768 B | 29,911 B | 2,481 B | 1,306 B |
-| Random noise | 3,885 | 32,768 B | 31,505 B | 62,753 B | 41,070 B |
-
-These are illustrative synthetic measurements, not general performance claims. For the current comparison and raw CI artifact, see [benchmarks/RESULTS.md](benchmarks/RESULTS.md). They show both the intended case (geometrically simple signals under a chosen tolerance) and an important failure mode (high-entropy signals). The benchmark now includes pinned Chimp/Chimp128 baselines; the latest CI artifact is linked from the results page. A separately implemented bounded-error Swing/Swinging Door baseline remains outstanding. The first USGS real-data comparison is now documented in [benchmarks/REAL_DATA_RESULTS.md](benchmarks/REAL_DATA_RESULTS.md), with acquisition and provenance requirements in [benchmarks/REAL_DATA.md](benchmarks/REAL_DATA.md).
-
-## Rare-event example
-
-The [rare-event example](examples/rare_event.py) demonstrates the central design: a one-sample spike can be absent from the approximate waveform while its pre-registered alarm bit remains exact.
+The query below is the first completed example and is documented in [REAL_DATA_RESULTS.md](REAL_DATA_RESULTS.md). Re-running it should reproduce the same derived CSV hash; raw response hashes can differ because the API includes a volatile response timestamp:
 
 ```bash
-python examples/rare_event.py
+python benchmarks/fetch_usgs.py \
+  --site USGS-01646500 \
+  --parameter 00060 \
+  --start 2024-01-01 \
+  --end 2024-01-07 \
+  --output benchmarks/data/usgs-01646500-00060-2024-01
 ```
 
-See [SECURITY.md](SECURITY.md) for the parser threat model and responsible reporting guidance.
+The downloader is an acquisition utility. The benchmark loader verifies raw-page hashes and byte counts, checks that the CSV is exactly the documented field projection of those source pages, restricts the current v1 experiment to one time series, validates UTC timestamp coverage, and checks the derived CSV hash before benchmarking. Do not commit downloaded data or generalize the single-site result into an industrial performance claim. See [REAL_DATA.md](REAL_DATA.md) and [REAL_DATA_RESULTS.md](REAL_DATA_RESULTS.md).
 
-## Commercial direction
+## Event-fidelity analysis
 
-The most plausible initial market is industrial and IoT telemetry preprocessing: reduce the amount of numeric history sent to or retained by an existing historian while keeping explicitly registered alarm conditions exact at the sampled input points. SampleSieve is not a historian, alerting system, or drop-in replacement for InfluxDB, Apache IoTDB, TimescaleDB, or an industrial PI system.
+The USGS benchmark now measures two distinct ways of preserving a registered
+threshold condition at the original observation indices:
 
-The commercial hypothesis is an edge-side SDK/agent plus paid deployment, integration, validation, and support—not a paywall around the current reference codec. Before making a savings claim or charging for a production deployment, the project needs a production-grade timestamp-aware ingestion path, end-to-end backpressure and durable recovery, permissioned customer telemetry evaluations, event-fidelity studies, operational observability, and an independently reproducible benchmark. See [COMMERCIALIZATION.md](COMMERCIALIZATION.md) for customer hypotheses, monetization options, validation gates, and risks, and [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) for the engineering standards and evidence-gated execution plan; [PILOT_OFFER.md](PILOT_OFFER.md) describes a paid, offline evaluation engagement without promising production readiness or savings.
+1. The stored registered Boolean mask is compared with the predicate evaluated
+   on the original values. This should be exact; a mismatch fails the benchmark.
+2. The same predicate is applied to the decoded approximate numeric values.
+   Its sample-wise and event-level precision/recall/F1 show what a consumer
+   would observe if it discarded the exact mask and re-thresholded the
+   reconstructed waveform.
 
-## Prior art and research status
+A true event is a maximal contiguous run of true samples; one false sample
+separates events. Event matches are one-to-one and require at least one shared
+original sample index. The report includes confusion counts and sample-wise
+precision/recall/F1/accuracy, plus event counts and event precision/recall/F1.
+The JSON report stores these metrics under each tolerance's
+`predicate_fidelity` field; the CSV carries the same object as a JSON string
+in its `predicate_fidelity` column.
 
-The broad problem area is established: lossy compression can affect downstream event detection, and semantic compression of numeric data has prior implementations. SampleSieve does not claim absolute first-ever novelty, patentability, or freedom to operate. Its narrower engineering hypothesis is that a separately addressable exact truth-mask channel paired with an error-bounded geometric reconstruction may be useful. Whether that combination is distinct or useful remains unproven.
+These are sampled-point classification metrics only. They do not infer what
+happened between observations, and they do not establish that a particular
+threshold is an operational alarm. Exactness applies only to predicates
+registered before encoding. The checked-in unit test also includes a
+deterministic one-sample spike where the numeric reconstruction misses the
+threshold crossing while the registered mask retains it; this is a designed
+mechanism test, not field-performance evidence.
 
-Starting points:
-- [MILTON: quantifying the impact of lossy transformations on event detection](https://dbis.ipd.kit.edu/english/722_2411.php)
-- [Evaluation of lossy compression and change-detection combinations](https://www.sciencedirect.com/science/article/pii/S0306437916300266)
-- [Sempress Core: semantic compression for numeric tabular data](https://github.com/jalyper/sempress-core)
-- [Progressive Bounded Error Piecewise Linear Approximation / Swing-RR](https://pmc.ncbi.nlm.nih.gov/articles/PMC11722988/) — directly relevant to the piecewise-linear bounded-error numeric channel.
-- [Gorilla: A Fast, Scalable, In-Memory Time Series Database](https://www.vldb.org/pvldb/vol8/p1816-teller.pdf)
-- [Chimp: Efficient Lossless Floating Point Compression](https://www.vldb.org/pvldb/vol15/p3058-li.pdf)
+## Scope still open
 
-See [TECHNICAL_ROADMAP.md](TECHNICAL_ROADMAP.md) for the detailed, current engineering roadmap and production-readiness gates.
+Chimp and Chimp128 are included as pinned, implementation-specific lossless baselines. Their package maintainers state that the implementations have not been tested against other implementations, so the harness verifies local exact round-trips but does not claim conformance with the canonical implementations. The first real-world data point and a same-series, common timestamp/value-frame comparison against a separate fixed-deviation previous-Snapshot reference are now available. Broader multi-site and industrial evaluation remains outstanding. The bounded greedy-chord reference is now included in the repository as a small-fixture comparison oracle; it is not a streaming algorithm or canonical Swinging Door Trending. No canonical SDT implementation or compatibility claim has been approved. The source-grounded SDT design/verification research is merged in `SDT_DESIGN.md`; the original Bristol 1990 proceedings paper remains to be retrieved directly, and no canonical compatibility claim is approved. Comparisons still require matching precision budgets, documented sampling assumptions, complete framing costs, and trustworthy data provenance. Do not use either synthetic or single-site results as a product performance claim.
 
-## Roadmap
+## Chimp and Chimp128 implementation note
 
-- [x] Piecewise-linear bounded-error numeric reconstruction
-- [x] Exact registered predicate masks
-- [x] Bit-packed masks and checksummed binary container
-- [x] Deterministic serialization round-trip and corruption tests
-- [x] Reproducible synthetic benchmark against raw float64, zlib, Gorilla, Chimp, and Chimp128
-- [x] Experimental bounded-state online segmentation reference
-- [ ] Production timestamp-aware ingestion with backpressure, durable sink acknowledgements, raw fallback, and restart recovery
-- [ ] Stateful predicates (hysteresis, dwell time, rate-of-change)
-- [ ] Independently implemented bounded-error Swinging Door baseline and real-database native compression/deadband comparisons
-- [x] Property-based round-trip tests and malformed-metadata regression cases
-- [ ] Dedicated fuzzing campaign and independent format review
-- [x] Acquire and benchmark a first real USGS continuous-data sample with raw-page and CSV checksums
-- [ ] Expand real-data evaluation across multiple sites, seasons, missing-data patterns, and database-native baselines
-- [ ] Package namespace migration from the legacy `semtrace` import
+The optional benchmark dependency pins `floatbungler==0.1.2`, a Rust-backed Python package providing Gorilla, Chimp, and Chimp128 encoders/decoders. Its maintainers describe it as an educational/reference implementation and explicitly state that the algorithms have not been tested against other implementations. SampleSieve benchmarks these as implementation-specific lossless baselines and verifies exact round-trips locally; this does not establish conformance with the original Chimp reference implementation. See [PyPI project documentation](https://pypi.org/project/floatbungler/) and [source repository](https://github.com/miikka/floatbungler).
 
-## Contributing
+## Swinging Door research
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Please include reproducible tests and benchmark methodology with performance claims.
-
-## License
-
-MIT
+A source-grounded research specification is maintained in [SDT_DESIGN.md](SDT_DESIGN.md). It distinguishes Bristol's patent endpoint variants, the 1995 review's shared/offset transitions, and the deployed FactoryTalk/PI Snapshot previous-value archival rule. A separate bounded reference implementation for the previous-Snapshot mode lives in [snapshot_previous.py](snapshot_previous.py), with original-sample archive output and an exact-rational maximum-error verifier. It is research code—not production code, a vendor clone, or a canonical SDT claim. The patent synthetic-crossover variant is not implemented; Bristol's 1990 ISA paper remains unavailable for direct inspection.
