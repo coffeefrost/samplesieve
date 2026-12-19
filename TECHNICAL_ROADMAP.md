@@ -98,7 +98,8 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 - [x] Pull-based sample-count chunk adapter over the finite-batch v1 encoder (`iter_encode_chunks`, default 1,024 samples; merged PR #36). It does not turn the underlying subdivision algorithm into an online encoder or guarantee a total-process-RSS ceiling.
 - [x] Specify per-chunk v1 semantics: sample indices restart within each chunk, each chunk is independently decoded, no interpolation crosses chunk boundaries, and registered masks are exact within each chunk.
 - [x] Add the local SSJ1 append-only journal (merged PR #41): contiguous record sequence, bounded STC1 payload size, CRC-32 frame validation, fsync per successful append, strict corruption handling, and explicit opt-in repair of an incomplete final frame.
-- [x] Serialize append/close/sequence reads across threads within one journal instance (merged PR #42). Separate writer instances/processes sharing a path are still unsupported.
+- [x] Serialize append/close/sequence reads across threads within one journal instance (merged PR #42).
+- [x] Exclude a second cooperating local writer instance/process for the same resolved journal path with a persistent sibling OS advisory lock (merged PR #45; POSIX `flock`, Windows `msvcrt`). This is not a distributed lock and direct external writes can bypass it.
 - [x] Test iterator-to-journal integration, journal reopen/sequence continuation, checksum and sequence corruption, partial header/payload/checksum recovery, simulated fsync failure, and concurrent appends.
 
 ### Remaining production work
@@ -107,7 +108,7 @@ Do not implement v2 binary encoding until the schema/invariants have an ADR and 
 - [ ] Prove or exhaustively validate the sampled-point error bound under floating-point arithmetic for any online algorithm.
 - [ ] Set and measure maximum buffer bytes, queue depth, total process RSS, encoder CPU/work, and flush duration. The current chunk adapter bounds input samples, not total memory.
 - [ ] Define end-to-end backpressure, cancellation, timeout, source-pause/reject semantics, and wall-clock flush policy. A synchronous caller can request chunks one at a time, but there is no asynchronous source/queue protocol.
-- [ ] Define external sink acknowledgements, retry/idempotency, replay, multi-process writer ownership, and restart recovery for an actual integration. SSJ1 is local and single-writer only.
+- [ ] Define external sink acknowledgements, retry/idempotency, replay, and restart recovery for an actual integration. SSJ1 remains local; its advisory lock only coordinates cooperating writers on a local filesystem, not distributed or remote sinks.
 - [ ] Provide a lossless/raw fallback path when validation fails, limits are exceeded, or encoding crashes. SSJ1 stores STC1 payloads, not original raw values.
 - [ ] Add timestamp/channel/quality/predicate identity to a separately reviewed v2 model; do not retrofit these into STC1.
 - [ ] Run sustained-load and fault-injection tests on supported platforms; benchmark throughput and p50/p95/p99 latency under bursty and slow-sink conditions.
