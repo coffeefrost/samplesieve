@@ -157,7 +157,13 @@ def audit_archive(
             raise ValueError("archive contains duplicate member paths")
         for name in names:
             path = PurePosixPath(name)
-            if path.is_absolute() or ".." in path.parts or "\\" in name:
+            has_windows_drive = bool(
+                path.parts
+                and len(path.parts[0]) == 2
+                and path.parts[0][0].isalpha()
+                and path.parts[0][1] == ":"
+            )
+            if path.is_absolute() or has_windows_drive or ".." in path.parts or "\\" in name:
                 raise ValueError(f"unsafe archive member path: {name!r}")
         actual = set(names)
         missing = sorted(expected - actual)
