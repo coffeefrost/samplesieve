@@ -126,7 +126,7 @@ jobs:
         with:
           python-version: '3.14'
       - run: python -m pip install --upgrade pip
-      - run: python -m pip install -e '.[dev]'
+      - run: python -m pip install -e '.[dev,benchmark]'
       - name: Fetch independent USGS site sample
         run: >-
           python benchmarks/fetch_usgs.py
@@ -157,13 +157,37 @@ jobs:
           --output usgs-early-spring
       - name: Audit seven-day early-spring sample
         run: python benchmarks/audit_usgs_sample.py usgs-early-spring/manifest.json
+      - name: Benchmark late-summer sample with station-specific thresholds
+        run: >-
+          python benchmarks/bench_usgs.py
+          --input usgs-late-summer/observations.csv
+          --manifest usgs-late-summer/manifest.json
+          --output usgs-late-summer-benchmark.csv
+          --json-output usgs-late-summer-benchmark.json
+          --repeats 5
+          --thresholds 8 10
+          --tolerances 0.25 0.5 0.75 1.0
+      - name: Benchmark early-spring sample with station-specific thresholds
+        run: >-
+          python benchmarks/bench_usgs.py
+          --input usgs-early-spring/observations.csv
+          --manifest usgs-early-spring/manifest.json
+          --output usgs-early-spring-benchmark.csv
+          --json-output usgs-early-spring-benchmark.json
+          --repeats 5
+          --thresholds 60 90
+          --tolerances 1 5 10 20
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usgs-multiseason-site-audit-${{ github.sha }}
+          name: usgs-multiseason-codec-benchmark-${{ github.sha }}
           path: |
             usgs-independent-sample/
             usgs-late-summer/
             usgs-early-spring/
+            usgs-late-summer-benchmark.csv
+            usgs-late-summer-benchmark.json
+            usgs-early-spring-benchmark.csv
+            usgs-early-spring-benchmark.json
           retention-days: 90
 
   security-audit:
