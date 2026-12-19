@@ -1,11 +1,6 @@
 name: Kelmarsh 2022 source inventory
 
 on:
-  pull_request:
-    paths:
-      - ".github/workflows/kelmarsh-source-inventory.yml"
-      - "benchmarks/audit_kelmarsh_source.py"
-      - "tests/test_audit_kelmarsh_source.py"
   workflow_dispatch:
 
 permissions:
