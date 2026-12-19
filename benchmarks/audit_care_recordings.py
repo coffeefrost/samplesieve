@@ -69,8 +69,9 @@ def _audit_recording(zipped: ZipFile, member: str) -> dict:
         first_timestamp = None
         last_timestamp = None
         malformed_rows = 0
-        duplicate_ids = 0
-        seen_row_ids = set()
+        id_value_counts = Counter()
+        train_test_transitions = 0
+        previous_train_test = None
 
         for row in reader:
             rows += 1
@@ -84,11 +85,12 @@ def _audit_recording(zipped: ZipFile, member: str) -> dict:
             ):
                 counter[(row.get(key) or "").strip() or "<blank>"] += 1
 
-            row_id = (row.get("id") or "").strip()
-            if row_id:
-                if row_id in seen_row_ids:
-                    duplicate_ids += 1
-                seen_row_ids.add(row_id)
+            # The source id is recording metadata, not assumed to be a unique row key.
+            id_value_counts[(row.get("id") or "").strip() or "<blank>"] += 1
+            split_value = (row.get("train_test") or "").strip() or "<blank>"
+            if previous_train_test is not None and split_value != previous_train_test:
+                train_test_transitions += 1
+            previous_train_test = split_value
 
             raw_timestamp = row.get("time_stamp") or ""
             try:
@@ -143,15 +145,16 @@ def _audit_recording(zipped: ZipFile, member: str) -> dict:
             "average_channel_finite_min": dict(sorted(finite_min.items())),
             "average_channel_finite_max": dict(sorted(finite_max.items())),
             "train_test_counts": dict(sorted(train_test_counts.items())),
+            "train_test_transition_count": train_test_transitions,
             "status_type_id_counts": dict(sorted(status_counts.items())),
             "asset_id_counts": dict(sorted(asset_counts.items())),
+            "id_value_counts": dict(sorted(id_value_counts.items())),
             "timestamp_parse_errors": timestamp_errors,
             "duplicate_timestamps": duplicate_timestamps,
             "nonmonotonic_timestamp_steps": nonmonotonic_timestamps,
             "positive_timestamp_delta_seconds": dict(sorted(cadence_counts.items())),
             "first_timestamp": first_timestamp.isoformat() if first_timestamp else None,
             "last_timestamp": last_timestamp.isoformat() if last_timestamp else None,
-            "duplicate_row_ids": duplicate_ids,
             "malformed_rows": malformed_rows,
         }
 
@@ -193,9 +196,6 @@ def audit_recordings(
                 "all_rows_well_formed": all(
                     report["malformed_rows"] == 0 for report in reports
                 ),
-                "all_row_ids_unique": all(
-                    report["duplicate_row_ids"] == 0 for report in reports
-                ),
             }
 
     recordings = [
@@ -211,7 +211,7 @@ def audit_recordings(
             "Missing, nonnumeric, and nonfinite values are counted separately.",
             "Timestamp deltas are computed only within each recording; no cross-file chronology is inferred.",
             "Timestamps are not assigned a timezone because the source values are anonymized and timezone-naive.",
-            "train_test and status_type_id are reported as supplied; neither is rewritten as event ground truth.",
+            "train_test, status_type_id, and the source id field are reported as supplied; id is not assumed to be a unique row key and no field is rewritten as event ground truth.",
             "This is a data-quality audit, not a compression benchmark or fault detector.",
         ],
     }
