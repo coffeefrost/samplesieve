@@ -76,7 +76,7 @@ def test_record_metadata_requires_exact_dataset_and_reports_license(tmp_path):
 def test_audit_reports_contiguous_missing_runs_and_shared_missing_rows(tmp_path):
     source = tmp_path / "sample.csv"
     source.write_text(
-        "time,power_a,power_b\\n"
+        ",power_a,power_b\\n"
         "2022-01-01T00:00:00Z,1,2\\n"
         "2022-01-01T00:10:00Z,,\\n"
         "2022-01-01T00:20:00Z,,\\n"
