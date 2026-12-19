@@ -19,7 +19,7 @@ from typing import Sequence
 from semtrace.core import Predicate, encode, to_bytes, verify
 
 MAX_UPLOAD_BYTES = 64 * 1024 * 1024
-MAX_SAMPLES = 1_000_000
+MAX_SAMPLES = 100_000
 MAX_PREDICATES = 8
 
 
