@@ -72,3 +72,31 @@ def test_record_metadata_requires_exact_dataset_and_reports_license(tmp_path):
     }), encoding="utf-8")
     with pytest.raises(ValueError, match="record ID"):
         load_record_metadata(metadata)
+
+def test_audit_reports_contiguous_missing_runs_and_shared_missing_rows(tmp_path):
+    source = tmp_path / "sample.csv"
+    source.write_text(
+        "time,power_a,power_b\\n"
+        "2022-01-01T00:00:00Z,1,2\\n"
+        "2022-01-01T00:10:00Z,,\\n"
+        "2022-01-01T00:20:00Z,,\\n"
+        "2022-01-01T00:30:00Z,4,5\\n"
+        "2022-01-01T00:40:00Z,,6\\n",
+        encoding="utf-8",
+    )
+    expected_md5 = hashlib.md5(source.read_bytes()).hexdigest()
+
+    result = audit(source, expected_md5)
+    missing = result["csv"]["missingness_by_column"]
+
+    assert missing["power_a"]["missing_row_count"] == 3
+    assert missing["power_a"]["contiguous_run_count"] == 2
+    assert missing["power_a"]["max_consecutive_missing_rows"] == 2
+    assert missing["power_a"]["first_missing_timestamp"] == "2022-01-01T00:10:00+00:00"
+    assert missing["power_a"]["last_missing_timestamp"] == "2022-01-01T00:40:00+00:00"
+    assert result["csv"]["shared_missing_rows"] == {
+        "columns": ["power_a", "power_b"],
+        "any_column_missing_row_count": 3,
+        "all_columns_missing_row_count": 2,
+        "identical_missing_row_sets": False,
+    }
