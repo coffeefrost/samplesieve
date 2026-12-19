@@ -186,11 +186,11 @@ def audit(
             ),
             "first_missing_timestamp": (
                 timestamp_values[first_index].isoformat()
-                if timestamp_column and timestamp_values[first_index] is not None else None
+                if timestamp_column is not None and timestamp_values[first_index] is not None else None
             ),
             "last_missing_timestamp": (
                 timestamp_values[last_index].isoformat()
-                if timestamp_column and timestamp_values[last_index] is not None else None
+                if timestamp_column is not None and timestamp_values[last_index] is not None else None
             ),
         }
 
