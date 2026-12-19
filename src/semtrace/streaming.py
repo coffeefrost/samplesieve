@@ -149,7 +149,7 @@ def iter_encode_chunks(
         yield _encode_chunk(chunk, predicate_tuple, tolerance)
 
 
-_MAX_ONLINE_COMPARISONS = 50_000_000
+_MAX_ONLINE_SEGMENT_SAMPLES = 4096
 
 
 @dataclass(frozen=True)
@@ -362,48 +362,23 @@ class OnlineSourceError(RuntimeError):
         self.pending_mask_start_index = pending_mask_start_index
 
 
-class OnlineEncodingError(RuntimeError):
-    """Online work ceiling reached; candidate and unfinished segment are retained."""
-
-    def __init__(
-        self,
-        message: str,
-        *,
-        pending_samples: tuple[float, ...],
-        pending_start_index: int,
-        pending_masks: tuple[tuple[str, tuple[bool, ...]], ...],
-        pending_mask_start_index: int,
-    ) -> None:
-        super().__init__(message)
-        self.pending_samples = pending_samples
-        self.pending_start_index = pending_start_index
-        self.pending_masks = pending_masks
-        self.pending_mask_start_index = pending_mask_start_index
-
-
 def _candidate_fits(
     pending: list[float],
     candidate: float,
     tolerance: float,
-    *,
-    comparison_budget_remaining: int,
-) -> tuple[bool, int]:
+) -> bool:
     """Check a proposed endpoint with the exact interpolation used by decoding."""
     if len(pending) <= 1:
-        return True, 0
+        return True
 
     anchor = pending[0]
     span = len(pending)
-    comparisons = 0
     for index, actual in enumerate(pending[1:], start=1):
-        comparisons += 1
-        if comparisons > comparison_budget_remaining:
-            raise OverflowError("online encoding comparison budget exhausted")
         fraction = index / span
         estimate = anchor * (1.0 - fraction) + candidate * fraction
         if _error_for_tolerance_check(actual, estimate, tolerance) > tolerance:
-            return False, comparisons
-    return True, comparisons
+            return False
+    return True
 
 
 def iter_encode_online(
@@ -426,23 +401,24 @@ def iter_encode_online(
     subdivision encoder and not a stable wire format. It uses sample indices,
     does not model timestamps or missing data, and does not promise minimum
     anchor count. Candidate validation scans the pending segment, so total work
-    is O(N * max_samples) in the worst case. A hard comparison ceiling bounds
-    geometric candidate-validation comparisons; it is not a total CPU budget. The iterator's
+    is O(N * max_samples) in the worst case. max_samples is capped at 4,096,
+    which bounds geometric comparisons for each new input sample without
+    imposing a fixed lifetime limit on a long-running iterator. The iterator's
     memory is bounded by the configured segment size and predicate-mask budget,
     not by total process RSS or memory retained by the caller.
 
-    Invalid samples raise OnlineInputError. Source failures with un-emitted
-    samples raise OnlineSourceError. The work ceiling raises OnlineEncodingError;
-    each exception exposes pending samples, global start index, and any
-    un-emitted predicate masks for an explicit recovery decision.
+    Invalid samples raise OnlineInputError and source failures with un-emitted
+    samples raise OnlineSourceError. Each exception exposes pending samples,
+    global start index, and any un-emitted predicate masks for an explicit
+    recovery decision.
     """
     if (
         isinstance(max_samples, bool)
         or not isinstance(max_samples, int)
-        or not 2 <= max_samples <= _MAX_SAMPLES
+        or not 2 <= max_samples <= _MAX_ONLINE_SEGMENT_SAMPLES
     ):
         raise ValueError(
-            f"max_samples must be an integer between 2 and {_MAX_SAMPLES}"
+            f"max_samples must be an integer between 2 and {_MAX_ONLINE_SEGMENT_SAMPLES}"
         )
 
     predicate_list: list[Predicate] = []
@@ -465,7 +441,6 @@ def iter_encode_online(
     pending_masks: list[list[bool]] = [[] for _ in predicate_tuple]
     start_index = 0
     owns_start_mask = True
-    comparisons_used = 0
 
     while True:
         try:
@@ -511,30 +486,7 @@ def iter_encode_online(
                 mask.append(bit)
             continue
 
-        budget_remaining = _MAX_ONLINE_COMPARISONS - comparisons_used
-        try:
-            fits, comparisons = _candidate_fits(
-                pending,
-                sample,
-                tolerance_value,
-                comparison_budget_remaining=budget_remaining,
-            )
-        except OverflowError as exc:
-            failed_masks = [
-                list(mask) + [bit]
-                for mask, bit in zip(pending_masks, current_mask)
-            ]
-            mask_start_index = start_index + (0 if owns_start_mask else 1)
-            raise OnlineEncodingError(
-                "online encoding comparison budget exhausted; inspect pending_samples",
-                pending_samples=tuple(pending) + (sample,),
-                pending_start_index=start_index,
-                pending_masks=_online_pending_masks(
-                    predicate_tuple, failed_masks
-                ),
-                pending_mask_start_index=mask_start_index,
-            ) from exc
-        comparisons_used += comparisons
+        fits = _candidate_fits(pending, sample, tolerance_value)
 
         if fits:
             pending.append(sample)
