@@ -112,6 +112,37 @@ jobs:
           path: benchmark-results.csv
           retention-days: 90
 
+
+  usgs-real-data-audit:
+    name: USGS independent-site data audit
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.14'
+      - run: python -m pip install --upgrade pip
+      - run: python -m pip install -e '.[dev]'
+      - name: Fetch independent USGS site sample
+        run: >-
+          python benchmarks/fetch_usgs.py
+          --site USGS-01491000
+          --parameter 00060
+          --start 2024-09-01
+          --end 2024-09-03
+          --output usgs-independent-sample
+      - name: Fail closed on data-quality or provenance issues
+        run: python benchmarks/audit_usgs_sample.py usgs-independent-sample/manifest.json
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: usgs-independent-site-audit-${{ github.sha }}
+          path: usgs-independent-sample/
+          retention-days: 90
+
   security-audit:
     runs-on: ubuntu-latest
     timeout-minutes: 15
