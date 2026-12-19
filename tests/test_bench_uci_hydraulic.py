@@ -108,3 +108,32 @@ def test_load_selected_cycles_rejects_empty_channel_file_cleanly(tmp_path, monke
     with zipfile.ZipFile(path) as archive:
         with pytest.raises(ValueError, match="row count 0 != expected 1"):
             MODULE.load_selected_cycles(archive, (0,))
+
+
+
+def test_summarize_rows_reports_aggregate_size_and_channel_counts():
+    base = {
+        "tolerance_fraction_of_sampled_channel_range": 0.01,
+        "samplesieve_verified": True,
+        "gorilla_encode_median_ms": 1.0,
+        "chimp_encode_median_ms": 0.2,
+        "chimp128_encode_median_ms": 0.1,
+        "samplesieve_encode_median_ms": 2.0,
+    }
+    rows = [
+        {**base, "channel": "A", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 90},
+        {**base, "channel": "A", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 110},
+        {**base, "channel": "B", "zlib_raw_bytes": 100, "zlib_samplesieve_bytes": 60},
+    ]
+
+    summary = MODULE.summarize_rows(rows)["0.01"]
+
+    assert summary["result_rows"] == 3
+    assert summary["verified_rows"] == 3
+    assert summary["all_sampled_point_checks_passed"] is True
+    assert summary["zlib_raw_bytes_total"] == 300
+    assert summary["zlib_samplesieve_container_bytes_total"] == 260
+    assert summary["zlib_samplesieve_size_change_percent"] == pytest.approx(-13.333333)
+    assert summary["channels_with_smaller_samplesieve_output"] == 1
+    assert summary["channels_with_equal_output"] == 1
+    assert summary["channels_with_larger_samplesieve_output"] == 0
