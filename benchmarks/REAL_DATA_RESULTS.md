@@ -143,6 +143,34 @@ The previous-Snapshot encode timings exclude the separate exact-rational error-v
 
 **No method dominates all tested tolerances.** On this one short public hydrology series, the differences are small and tolerance-dependent. The result does not establish commercial superiority, generalized storage savings, PI/FactoryTalk equivalence, or production performance. The previous-Snapshot reference intentionally models only the fixed-deviation geometry and EOF rule described in its source note; it omits CompMin, CompMax, Step, exception reporting, status/out-of-order bypasses, and proprietary server pipeline behavior. It is a separate research comparator, not a vendor clone.
 
+## Event-fidelity analysis addendum
+
+**Validation run:** [GitHub Actions #50441346412](https://github.com/coffeefrost/samplesieve/actions/runs/50441346412)  
+**Artifact:** `samplesieve-usgs-sample-50441346412`, artifact ID `17290332226` (retained through 2027-01-18).  
+**Runtime:** Python 3.14.11 on GitHub-hosted Ubuntu.  
+**Dataset:** the same 577 approved observations described above; the derived CSV SHA-256 again matched `0e7fc69bf3cfcabd7f3a4fe1f8a9df00e3a0ac130a2ab4b5f1f586d6d216831d`. The raw API response hash differs because the response includes a volatile retrieval timestamp.
+
+This run added two separate checks for each registered predicate:
+
+1. Compare the stored registered Boolean mask with the original predicate evaluated on the original values.
+2. Discard that mask, re-apply the predicate to decoded approximate values, and measure the resulting sample classifications and contiguous events.
+
+The registered masks were identical to the original predicate masks at every sample for both predicates and all four tolerances (10, 25, 50, and 100 ft³/s). Their sample-wise and event-wise scores were therefore 1.0 throughout. This confirms the explicit registered-mask path for this dataset; it is not a claim that arbitrary, unregistered predicates are preserved.
+
+### Re-thresholding the approximate numeric reconstruction
+
+| Predicate | Tolerance (ft³/s) | TP | FP | FN | TN | Sample recall | Sample accuracy | Event F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| discharge ≥ 8,000 | 10 and 25 | 151 | 0 | 0 | 426 | 1.000000 | 1.000000 | 1.000000 |
+| discharge ≥ 8,000 | 50 and 100 | 149 | 0 | 2 | 426 | 0.986755 | 0.996534 | 1.000000 |
+| discharge ≥ 9,000 | 10, 25, 50, and 100 | 68 | 0 | 0 | 509 | 1.000000 | 1.000000 | 1.000000 |
+
+For the ≥8,000 predicate, the original mask contains one contiguous event. The reconstructed waveform still produced one overlapping event at every tolerance, so event recall remained 1.0; at tolerances 50 and 100, however, two of the 151 positive samples were no longer above the threshold. For the ≥9,000 predicate, the original mask contains two events and both remained matched at all tested tolerances.
+
+**Interpretation:** event-level detection and sample-level classification are different measurements. A perfect event score did not mean every threshold-positive sample survived re-thresholding. The exact registered mask retained those samples; the approximate numeric waveform did not at the two looser tolerances. These thresholds are experimental analysis predicates, not official USGS or operational alarm setpoints.
+
+This remains one site, one parameter, one week, and a uniform-cadence public hydrology series. It is a mechanism/evidence check, not industrial validation, alarm certification, or proof of commercial performance. Nothing here implies preservation between sampled observations.
+
 ## Conclusions and limits
 
 1. The acquisition path works against the current USGS OGC API and preserves raw pages, request metadata, approval/qualifier information, and checksums.

@@ -1,9 +1,6 @@
 name: USGS real-data acquisition
 
 on:
-  push:
-    branches:
-      - feature/event-fidelity-benchmark
   workflow_dispatch:
     inputs:
       site:
