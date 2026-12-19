@@ -16,7 +16,7 @@ import zlib
 from pathlib import Path
 from typing import Sequence
 
-from .core import Predicate, encode, to_bytes, verify
+from semtrace.core import Predicate, encode, to_bytes, verify
 
 MAX_UPLOAD_BYTES = 64 * 1024 * 1024
 MAX_SAMPLES = 1_000_000
@@ -140,7 +140,7 @@ def run_app() -> None:
     import pandas as pd
     import streamlit as st
 
-    from .core import decode_numeric
+    from semtrace.core import decode_numeric
 
     st.set_page_config(page_title="SampleSieve Studio", page_icon="🧪", layout="wide")
     st.title("SampleSieve Studio")
