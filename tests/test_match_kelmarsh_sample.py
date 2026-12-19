@@ -79,10 +79,10 @@ def test_match_audit_detects_extra_turbine_rows(tmp_path, monkeypatch):
     with zipfile.ZipFile(archive, "w") as output:
         output.writestr(
             turbine.name,
-            "# export note\\n"
-            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\\n"
-            + "2022-01-01 00:00:00,10,1,8,12\\n"
-            + "2022-01-01 00:10:00,11,1,9,13\\n",
+            "# export note\n"
+            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\n"
+            + "2022-01-01 00:00:00,10,1,8,12\n"
+            + "2022-01-01 00:10:00,11,1,9,13\n",
         )
 
     result = audit(archive, sample)
@@ -106,9 +106,9 @@ def test_match_audit_does_not_treat_non_numeric_as_missing(tmp_path, monkeypatch
     with zipfile.ZipFile(archive, "w") as output:
         output.writestr(
             turbine.name,
-            "# export note\\n"
-            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\\n"
-            + "2022-01-01 00:00:00,invalid,1,8,12\\n",
+            "# export note\n"
+            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\n"
+            + "2022-01-01 00:00:00,invalid,1,8,12\n",
         )
 
     result = audit(archive, sample)
