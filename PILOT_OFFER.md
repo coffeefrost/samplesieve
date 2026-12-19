@@ -22,6 +22,8 @@ A pilot using the current v1 codec must stay within these limits:
 
 The package also exposes an experimental pull-based `iter_encode_chunks` helper (default 1,024 samples per chunk). It reuses the finite-batch v1 encoder and preserves the existing per-chunk sampled-point numeric and registered-mask guarantees. It is not a durable streaming service: it does not encode timestamps or channel metadata, persist frames, acknowledge durable writes, retry/replay after restart, or guarantee a bound on total process RSS. Treat it as an offline chunk-processing aid only, not production ingestion.
 
+A separate experimental `iter_encode_online` greedy segmentation API is also under evaluation. It emits non-STC1 `OnlineSegment` objects, has no stable serialization or SSJ1 integration, and is **not included in this v1 pilot scope**. It has no timestamp, gap, backpressure, durable sink, raw-fallback, or restart guarantees. Do not use it for customer production data paths.
+
 A customer whose acceptance criteria require native timestamp preservation, irregular-time interpolation, multichannel alignment, quality-state handling, duplicate/late timestamp semantics, or three-state event masks is not eligible for a v1 codec pilot on those requirements. Those capabilities remain proposed v2 work; they must not be simulated by silently flattening or cleaning the data.
 
 ## Scope
