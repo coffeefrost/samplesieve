@@ -148,3 +148,20 @@ def test_match_audit_rejects_sample_value_when_turbine_value_is_missing(tmp_path
     assert candidate["observed_values_match_within_tolerance"] is False
     assert candidate["observed_row_matches"] == 0
     assert candidate["fields"]["Power (kW)"]["turbine_missing_sample_present"] == 1
+
+def test_match_audit_rejects_non_finite_values(tmp_path, monkeypatch):
+    sample = tmp_path / "sample.csv"
+    turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
+    sample_rows = [["2022-01-01 00:00:00", "nan", "inf", "8", "12"]]
+    turbine_rows = [["2022-01-01 00:00:00", "10", "1", "8", "12"]]
+    make_sample(sample, sample_rows, monkeypatch)
+
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        write_turbine_member(output, turbine.name, turbine_rows)
+
+    candidate = audit(archive, sample)["comparison"]["candidates"][0]
+    assert candidate["fields"]["Power (kW)"]["non_numeric"] == 1
+    assert candidate["fields"]["Power, Standard deviation (kW)"]["non_numeric"] == 1
+    assert candidate["observed_values_match_within_tolerance"] is False
+    assert candidate["complete_match_within_tolerance"] is False
