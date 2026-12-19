@@ -1,0 +1,313 @@
+name: NASA IMS acquisition audit
+
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: nasa-ims-acquisition-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  acquire-and-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.11'
+
+      - name: Download the NASA PCoE source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p nasa-ims-audit
+          source_url="https://phm-datasets.s3.amazonaws.com/NASA/4.+Bearings.zip"
+          if ! curl --fail --location --retry 2 --retry-all-errors --connect-timeout 30 --max-time 2100 \
+            --user-agent "SampleSieve-research/1.0 (public dataset audit)" \
+            "$source_url" --output nasa-ims-audit/4-bearings.zip; then
+            echo "Primary NASA PCoE mirror unavailable; trying NASA Open Data distribution."
+            source_url="https://data.nasa.gov/docs/legacy/IMS.zip"
+            rm -f nasa-ims-audit/4-bearings.zip
+            curl --fail --location --retry 2 --retry-all-errors --connect-timeout 30 --max-time 2100 \
+              --user-agent "SampleSieve-research/1.0 (public dataset audit)" \
+              "$source_url" --output nasa-ims-audit/4-bearings.zip
+          fi
+          echo "$source_url" | tee nasa-ims-audit/source-url.txt
+          test -s nasa-ims-audit/4-bearings.zip
+          bytes="$(stat -c '%s' nasa-ims-audit/4-bearings.zip)"
+          echo "Downloaded archive bytes: $bytes"
+          if [ "$bytes" -gt 2147483648 ]; then
+            echo "Refusing archive larger than 2 GiB; investigate before processing." >&2
+            exit 1
+          fi
+          sha256sum nasa-ims-audit/4-bearings.zip | tee nasa-ims-audit/archive.sha256
+          file nasa-ims-audit/4-bearings.zip | tee nasa-ims-audit/archive.file
+
+      - name: Validate ZIP integrity and inventory without extracting
+        shell: bash
+        run: |
+          set -euo pipefail
+          python - <<'PY'
+          import hashlib
+          import json
+          import zipfile
+          from pathlib import Path
+
+          archive = Path("nasa-ims-audit/4-bearings.zip")
+          manifest_path = Path("nasa-ims-audit/archive-manifest.json")
+          digest = hashlib.sha256()
+          with archive.open("rb") as stream:
+              for block in iter(lambda: stream.read(1024 * 1024), b""):
+                  digest.update(block)
+
+          if not zipfile.is_zipfile(archive):
+              raise SystemExit("Downloaded source is not a ZIP archive")
+
+          with zipfile.ZipFile(archive) as zf:
+              bad_member = zf.testzip()
+              if bad_member is not None:
+                  raise SystemExit(f"ZIP CRC failure in member: {bad_member}")
+              infos = zf.infolist()
+              if not infos:
+                  raise SystemExit("ZIP archive is empty")
+              entries = []
+              for info in infos:
+                  name = info.filename
+                  if name.startswith("/") or ".." in Path(name).parts:
+                      raise SystemExit(f"Unsafe archive member path: {name!r}")
+                  entries.append({
+                      "name": name,
+                      "compressed_bytes": info.compress_size,
+                      "uncompressed_bytes": info.file_size,
+                      "crc32": f"{info.CRC:08x}",
+                      "is_directory": info.is_dir(),
+                  })
+              nested = [
+                  item for item in entries
+                  if item["name"].lower().endswith((".7z", ".rar", ".zip", ".tar", ".gz"))
+              ]
+              manifest = {
+                  "source_url": Path("nasa-ims-audit/source-url.txt").read_text(encoding="utf-8").strip(),
+                  "source_landing_page": "https://www.nasa.gov/intelligent-systems-division/discovery-and-systems-health/pcoe/pcoe-data-set-repository/",
+                  "archive_name": archive.name,
+                  "archive_bytes": archive.stat().st_size,
+                  "archive_sha256": digest.hexdigest(),
+                  "zip_crc_test": "passed",
+                  "member_count": len(entries),
+                  "total_uncompressed_member_bytes": sum(x["uncompressed_bytes"] for x in entries),
+                  "nested_archive_members": nested,
+                  "members": entries,
+                  "important_scope_note": "Inventory only. No nested archives extracted, no waveform files interpreted, and no codec benchmark performed by this workflow.",
+              }
+          manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+          Path("nasa-ims-audit/member-list.txt").write_text(
+              "\n".join(x["name"] for x in entries) + "\n", encoding="utf-8"
+          )
+          print(json.dumps({k: v for k, v in manifest.items() if k != "members"}, indent=2))
+          PY
+
+
+      - name: Extract nested experiments and audit representative snapshot structure
+        shell: bash
+        timeout-minutes: 65
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends unar poppler-utils
+          mkdir -p nasa-ims-audit/extracted/IMS nasa-ims-audit/experiments
+          python - <<'PY'
+          import zipfile
+          from pathlib import Path, PurePosixPath
+
+          archive = Path("nasa-ims-audit/4-bearings.zip")
+          destination = Path("nasa-ims-audit/extracted")
+          allowed = {
+              "IMS/Readme Document for IMS Bearing Data.pdf",
+              "IMS/1st_test.rar",
+              "IMS/2nd_test.rar",
+              "IMS/3rd_test.rar",
+          }
+          with zipfile.ZipFile(archive) as zf:
+              for info in zf.infolist():
+                  if info.filename not in allowed:
+                      continue
+                  path = PurePosixPath(info.filename)
+                  if path.is_absolute() or ".." in path.parts:
+                      raise SystemExit(f"Unsafe path: {info.filename}")
+                  target = destination.joinpath(*path.parts)
+                  target.parent.mkdir(parents=True, exist_ok=True)
+                  with zf.open(info) as src, target.open("wb") as dst:
+                      while block := src.read(1024 * 1024):
+                          dst.write(block)
+          PY
+          pdftotext "nasa-ims-audit/extracted/IMS/Readme Document for IMS Bearing Data.pdf" nasa-ims-audit/readme.txt
+          for experiment in 1st_test 2nd_test 3rd_test; do
+            echo "::group::Extract $experiment ($(date -u +%FT%TZ))"
+            mkdir -p "nasa-ims-audit/experiments/$experiment"
+            timeout --signal=TERM --kill-after=30s 18m unar -f \
+              -o "nasa-ims-audit/experiments/$experiment" \
+              "nasa-ims-audit/extracted/IMS/$experiment.rar"
+            echo "Finished extracting $experiment at $(date -u +%FT%TZ)"
+            echo "::endgroup::"
+          done
+          python - <<'PY'
+          import datetime as dt
+          import json
+          import math
+          import re
+          from collections import Counter
+          from pathlib import Path
+
+          root = Path("nasa-ims-audit/experiments")
+          timestamp_re = re.compile(r"^(\d{4})\.(\d{2})\.(\d{2})\.(\d{2})\.(\d{2})\.(\d{2})$")
+          readme_expected = {
+              "1st_test": {"snapshot_files": 2156, "channels": 8},
+              "2nd_test": {"snapshot_files": 984, "channels": 4},
+              "3rd_test": {"snapshot_files": 4448, "channels": 4},
+          }
+          expected_rows = 20480
+          report = {
+              "scope": (
+                  "Complete filename/size/timestamp inventory; detailed numeric and row-shape "
+                  "validation of early, middle, and late snapshots in each experiment. "
+                  "No snapshots concatenated. Filename timestamps remain timezone-unspecified."
+              ),
+              "deep_validation_policy": "3 representative snapshots per experiment: first, middle, last.",
+              "readme_expected_structure": {
+                  "snapshot_rows_per_file": expected_rows,
+                  "experiments": readme_expected,
+              },
+              "experiments": {},
+          }
+          for exp in sorted(p for p in root.iterdir() if p.is_dir()):
+              files = sorted(p for p in exp.rglob("*") if p.is_file())
+              data_files = []
+              for path in files:
+                  match = timestamp_re.match(path.name)
+                  if match:
+                      parts = [int(x) for x in match.groups()]
+                      stamp = dt.datetime(*parts)
+                      data_files.append((stamp, path))
+              data_files.sort()
+              if not data_files:
+                  raise SystemExit(f"No timestamp-named snapshots found in {exp}")
+              if len({stamp for stamp, _ in data_files}) != len(data_files):
+                  raise SystemExit(f"Duplicate filename timestamps in {exp}")
+              selected_indices = sorted({0, len(data_files)//2, len(data_files)-1})
+              samples = []
+              for index in selected_indices:
+                  stamp, path = data_files[index]
+                  rows = 0
+                  columns_per_row = Counter()
+                  finite_values = 0
+                  non_finite_values = 0
+                  value_min = None
+                  value_max = None
+                  with path.open("r", encoding="utf-8", errors="strict") as stream:
+                      for line_number, line in enumerate(stream, 1):
+                          line = line.strip()
+                          if not line:
+                              continue
+                          tokens = re.split(r"[,\s]+", line)
+                          try:
+                              values = [float(token) for token in tokens]
+                          except ValueError as exc:
+                              raise SystemExit(f"Non-numeric row in {path}:{line_number}: {exc}")
+                          rows += 1
+                          columns_per_row[len(values)] += 1
+                          for value in values:
+                              if not math.isfinite(value):
+                                  non_finite_values += 1
+                              else:
+                                  finite_values += 1
+                                  value_min = value if value_min is None else min(value_min, value)
+                                  value_max = value if value_max is None else max(value_max, value)
+                  if not rows:
+                      raise SystemExit(f"Empty sampled snapshot: {path}")
+                  if rows != expected_rows:
+                      raise SystemExit(
+                          f"Unexpected sample rows in {path}: expected {expected_rows}, got {rows}"
+                      )
+                  expected_columns = readme_expected[exp.name]["channels"]
+                  if columns_per_row != Counter({expected_columns: rows}):
+                      raise SystemExit(
+                          f"Unexpected channel/row shape in {path}: "
+                          f"expected {expected_columns} columns on every row, got {dict(columns_per_row)}"
+                      )
+                  if non_finite_values:
+                      raise SystemExit(f"Non-finite numeric values in sampled snapshot: {path}")
+                  samples.append({
+                      "file": path.name,
+                      "filename_timestamp": stamp.isoformat(),
+                      "file_bytes": path.stat().st_size,
+                      "rows": rows,
+                      "columns_per_row": dict(columns_per_row),
+                      "finite_numeric_values": finite_values,
+                      "non_finite_numeric_values": non_finite_values,
+                      "sampled_value_min": value_min,
+                      "sampled_value_max": value_max,
+                  })
+              timestamps = [stamp for stamp, _ in data_files]
+              gaps = Counter((b-a).total_seconds() for a,b in zip(timestamps, timestamps[1:]))
+              report["experiments"][exp.name] = {
+                  "readme_expected_snapshot_files": readme_expected[exp.name]["snapshot_files"],
+                  "snapshot_count_matches_readme": len(data_files) == readme_expected[exp.name]["snapshot_files"],
+                  "expected_channels_from_readme": readme_expected[exp.name]["channels"],
+                  "expected_rows_per_snapshot_from_readme": expected_rows,
+                  "all_extracted_files": len(files),
+                  "timestamped_snapshot_files": len(data_files),
+                  "non_timestamped_files": len(files)-len(data_files),
+                  "snapshot_file_bytes_total": sum(path.stat().st_size for _, path in data_files),
+                  "first_filename_timestamp": timestamps[0].isoformat(),
+                  "last_filename_timestamp": timestamps[-1].isoformat(),
+                  "duplicate_filename_timestamps": 0,
+                  "inter_snapshot_gap_seconds_distribution": dict(sorted(gaps.items())),
+                  "deep_validation_samples": samples,
+              }
+          expected = {"1st_test", "2nd_test", "3rd_test"}
+          actual = set(report["experiments"])
+          if actual != expected:
+              raise SystemExit(f"Experiment directories mismatch: expected {sorted(expected)}, got {sorted(actual)}")
+          Path("nasa-ims-audit/structure-audit.json").write_text(
+              json.dumps(report, indent=2) + "\n", encoding="utf-8"
+          )
+          print(json.dumps(report, indent=2))
+          PY
+
+      - name: Install benchmark dependencies
+        shell: bash
+        run: |
+          set -euo pipefail
+          python -m venv .venv
+          .venv/bin/python -m pip install --upgrade pip
+          .venv/bin/python -m pip install -e ".[benchmark]"
+
+      - name: Run representative snapshot codec comparison
+        shell: bash
+        timeout-minutes: 35
+        run: |
+          set -euo pipefail
+          .venv/bin/python benchmarks/bench_nasa_ims.py --root nasa-ims-audit/experiments --archive nasa-ims-audit/4-bearings.zip --output nasa-ims-audit/nasa-ims-codec-results.csv --json-output nasa-ims-audit/nasa-ims-codec-results.json --repeats 3
+
+      - name: Upload provenance, structure, and codec results only
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: nasa-ims-acquisition-audit-${{ github.sha }}
+          path: |
+            nasa-ims-audit/source-url.txt
+            nasa-ims-audit/archive.sha256
+            nasa-ims-audit/archive.file
+            nasa-ims-audit/archive-manifest.json
+            nasa-ims-audit/member-list.txt
+            nasa-ims-audit/readme.txt
+            nasa-ims-audit/structure-audit.json
+            nasa-ims-audit/nasa-ims-codec-results.csv
+            nasa-ims-audit/nasa-ims-codec-results.json
+          retention-days: 90
