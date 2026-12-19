@@ -32,3 +32,14 @@ def test_parse_cycles_rejects_out_of_range_indices():
 
 def test_native_sample_rates_match_documented_widths():
     assert MODULE.SAMPLE_RATES_HZ == {60: 1, 600: 10, 6000: 100}
+
+
+
+def test_channel_units_and_physical_quantities_cover_every_channel():
+    assert set(MODULE.CHANNEL_UNITS) == set(MODULE.CHANNEL_WIDTHS)
+    assert set(MODULE.CHANNEL_PHYSICAL_QUANTITIES) == set(MODULE.CHANNEL_WIDTHS)
+    assert MODULE.CHANNEL_UNITS["PS1"] == "bar"
+    assert MODULE.CHANNEL_UNITS["EPS1"] == "W"
+    assert MODULE.CHANNEL_UNITS["FS1"] == "l/min"
+    assert MODULE.CHANNEL_UNITS["TS1"] == "°C"
+    assert MODULE.CHANNEL_UNITS["VS1"] == "mm/s"

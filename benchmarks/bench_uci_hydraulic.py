@@ -30,6 +30,31 @@ CHANNEL_WIDTHS = {
 CYCLE_COUNT = 2205
 PROFILE_COLUMNS = 5
 SAMPLE_RATES_HZ = {60: 1, 600: 10, 6000: 100}
+CHANNEL_PHYSICAL_QUANTITIES = {
+    "CE": "Cooling efficiency (virtual)",
+    "CP": "Cooling power (virtual)",
+    "EPS1": "Motor power",
+    "FS1": "Volume flow",
+    "FS2": "Volume flow",
+    "PS1": "Pressure",
+    "PS2": "Pressure",
+    "PS3": "Pressure",
+    "PS4": "Pressure",
+    "PS5": "Pressure",
+    "PS6": "Pressure",
+    "SE": "Efficiency factor",
+    "TS1": "Temperature",
+    "TS2": "Temperature",
+    "TS3": "Temperature",
+    "TS4": "Temperature",
+    "VS1": "Vibration",
+}
+CHANNEL_UNITS = {
+    "CE": "%", "CP": "kW", "EPS1": "W", "FS1": "l/min", "FS2": "l/min",
+    "PS1": "bar", "PS2": "bar", "PS3": "bar", "PS4": "bar",
+    "PS5": "bar", "PS6": "bar", "SE": "%",
+    "TS1": "°C", "TS2": "°C", "TS3": "°C", "TS4": "°C", "VS1": "mm/s",
+}
 
 
 def sha256(path: Path) -> str:
@@ -120,7 +145,7 @@ def load_selected_cycles(archive: zipfile.ZipFile, selected: tuple[int, ...]):
         if set(cycle_values) != chosen:
             raise ValueError(f"{member} did not yield every selected cycle")
         data[channel] = cycle_values
-        audit[channel] = {"cycles": row_count, "samples_per_cycle": width, "sampling_rate_hz": SAMPLE_RATES_HZ[width]}
+        audit[channel] = {"cycles": row_count, "samples_per_cycle": width, "sampling_rate_hz": SAMPLE_RATES_HZ[width], "physical_quantity": CHANNEL_PHYSICAL_QUANTITIES[channel], "unit": CHANNEL_UNITS[channel]}
     return profile, data, audit
 
 
@@ -178,7 +203,7 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                     "cycle_index": cycle,
                     "profile": list(profile[cycle]),
                     "native_samples": len(values),
-                    "sampling_rate_hz": SAMPLE_RATES_HZ[len(values)],
+                    "sampling_rate_hz": SAMPLE_RATES_HZ[len(values)],\n                    "physical_quantity": CHANNEL_PHYSICAL_QUANTITIES[channel],\n                    "unit": CHANNEL_UNITS[channel],
                     "tolerance_fraction_of_sampled_channel_range": fraction,
                     "absolute_tolerance": tolerance,
                     "raw_float64_bytes": len(raw),
