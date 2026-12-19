@@ -160,6 +160,12 @@ jobs:
 
           root = Path("nasa-ims-audit/experiments")
           timestamp_re = re.compile(r"^(\d{4})\.(\d{2})\.(\d{2})\.(\d{2})\.(\d{2})\.(\d{2})$")
+          readme_expected = {
+              "1st_test": {"snapshot_files": 2156, "channels": 8},
+              "2nd_test": {"snapshot_files": 984, "channels": 4},
+              "3rd_test": {"snapshot_files": 4448, "channels": 4},
+          }
+          expected_rows = 20480
           report = {
               "scope": (
                   "Complete filename/size/timestamp inventory; detailed numeric and row-shape "
@@ -167,6 +173,10 @@ jobs:
                   "No snapshots concatenated. Filename timestamps remain timezone-unspecified."
               ),
               "deep_validation_policy": "3 representative snapshots per experiment: first, middle, last.",
+              "readme_expected_structure": {
+                  "snapshot_rows_per_file": expected_rows,
+                  "experiments": readme_expected,
+              },
               "experiments": {},
           }
           for exp in sorted(p for p in root.iterdir() if p.is_dir()):
@@ -214,8 +224,16 @@ jobs:
                                   value_max = value if value_max is None else max(value_max, value)
                   if not rows:
                       raise SystemExit(f"Empty sampled snapshot: {path}")
-                  if len(columns_per_row) != 1:
-                      raise SystemExit(f"Inconsistent columns within sampled snapshot: {path}")
+                  if rows != expected_rows:
+                      raise SystemExit(
+                          f"Unexpected sample rows in {path}: expected {expected_rows}, got {rows}"
+                      )
+                  expected_columns = readme_expected[exp.name]["channels"]
+                  if columns_per_row != Counter({expected_columns: rows}):
+                      raise SystemExit(
+                          f"Unexpected channel/row shape in {path}: "
+                          f"expected {expected_columns} columns on every row, got {dict(columns_per_row)}"
+                      )
                   if non_finite_values:
                       raise SystemExit(f"Non-finite numeric values in sampled snapshot: {path}")
                   samples.append({
@@ -232,6 +250,10 @@ jobs:
               timestamps = [stamp for stamp, _ in data_files]
               gaps = Counter((b-a).total_seconds() for a,b in zip(timestamps, timestamps[1:]))
               report["experiments"][exp.name] = {
+                  "readme_expected_snapshot_files": readme_expected[exp.name]["snapshot_files"],
+                  "snapshot_count_matches_readme": len(data_files) == readme_expected[exp.name]["snapshot_files"],
+                  "expected_channels_from_readme": readme_expected[exp.name]["channels"],
+                  "expected_rows_per_snapshot_from_readme": expected_rows,
                   "all_extracted_files": len(files),
                   "timestamped_snapshot_files": len(data_files),
                   "non_timestamped_files": len(files)-len(data_files),
