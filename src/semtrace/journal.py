@@ -1,8 +1,8 @@
 """Append-only local journal for independently checksummed STC1 chunks.
 
 The journal is a single-writer local file format. It detects torn final writes
-and corruption; it is not a replicated log, cross-process locking protocol,
-or production historian.
+and corruption and uses a persistent advisory lock to exclude cooperating
+writer processes; it is not a replicated log or production historian.
 """
 from __future__ import annotations
 
@@ -265,9 +265,9 @@ class ChunkJournal:
     that final incomplete frame is truncated to the last fully validated
     frame boundary and fsynced. Complete corruption is never auto-repaired.
 
-    Use one writer instance per path. Appends through that instance are
-    serialized across threads; cross-process locking is not implemented.
-    Each append flushes and fsyncs the file before returning.
+    A persistent sibling lock file excludes another cooperating writer
+    process. Appends through one instance are serialized across threads.
+    Each append flushes and fsyncs the journal file before returning.
     """
 
     def __init__(

@@ -305,6 +305,7 @@ def test_process_lock_file_is_persistent_and_normalizes_path_aliases(tmp_path):
         lock_path = journal.lock_path
         assert lock_path.exists()
         assert lock_path.stat().st_size == 1
-        assert journal.lock_path == alias.resolve().with_name(alias.resolve().name + ".lock")
+        expected_lock_path = Path(os.path.normcase(str(alias.resolve())) + ".lock")
+        assert journal.lock_path == expected_lock_path
 
     assert lock_path.exists()
