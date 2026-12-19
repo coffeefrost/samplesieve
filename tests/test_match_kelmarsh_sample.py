@@ -62,3 +62,30 @@ def test_match_audit_does_not_call_nonmatch_aggregation(tmp_path, monkeypatch):
     candidate = result["comparison"]["candidates"][0]
     assert candidate["complete_match_within_tolerance"] is False
     assert "does not prove site aggregation" in result["interpretation_limits"][1]
+
+
+def test_match_audit_detects_extra_turbine_rows(tmp_path, monkeypatch):
+    import benchmarks.match_kelmarsh_sample as module
+
+    sample = tmp_path / "sample.csv"
+    turbine = tmp_path / "Turbine_Data_Kelmarsh_1.csv"
+    with sample.open("w", newline="", encoding="utf-8") as stream:
+        writer = csv.writer(stream)
+        writer.writerow(["", *VALUE_COLUMNS])
+        writer.writerow(["2022-01-01 00:00:00", "10", "1", "8", "12"])
+    monkeypatch.setattr(module, "EXPECTED_SAMPLE_MD5", hashlib.md5(sample.read_bytes()).hexdigest())
+
+    archive = tmp_path / "archive.zip"
+    with zipfile.ZipFile(archive, "w") as output:
+        output.writestr(
+            turbine.name,
+            "# export note\\n"
+            + ",".join(["# Date and time", *VALUE_COLUMNS]) + "\\n"
+            + "2022-01-01 00:00:00,10,1,8,12\\n"
+            + "2022-01-01 00:10:00,11,1,9,13\\n",
+        )
+
+    result = audit(archive, sample)
+    candidate = result["comparison"]["candidates"][0]
+    assert candidate["row_count_equal"] is False
+    assert candidate["complete_match_within_tolerance"] is False
