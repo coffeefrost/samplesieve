@@ -54,7 +54,7 @@ The patent's detailed description explicitly calls \(E\) one-half the corridor h
 
 **Required before implementation:**
 
-1. Reconcile the patent's definitions, figures, equations, and claim 7 using the original document, with the exact meaning of \(E\) recorded.
+1. Reconcile the patent's definition of \\(E\\), its figures and equations, and the distinct endpoint options in claims 5–9 and 17–19; record which endpoint rule is being implemented and which error metric it actually supports.
 2. Obtain and cross-check Bristol's 1990 ISA paper if possible.
 3. Treat a centerline/midpoint endpoint as a separately named candidate and prove its own sampled-point bound; do not relabel it as the half-\(E\) variant.
 4. Add exact-rational tests for this fixture, boundary equality, near-parallel slopes, endpoint transitions, and end-of-stream behavior.
