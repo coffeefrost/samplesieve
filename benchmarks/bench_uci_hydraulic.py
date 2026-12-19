@@ -205,7 +205,7 @@ def benchmark(data, profile, cycles, tolerances, repeats):
                     },
                     sort_keys=True,
                     separators=(",", ":"),
-                ).encode("utf-8") + b"\\n"
+                ).encode("utf-8") + b"\n"
                 zlib_raw_record = zlib.compress(record_header + raw)
                 zlib_gorilla_record = zlib.compress(record_header + gorilla["encoded"])
                 zlib_chimp_record = zlib.compress(record_header + chimp_blob)
