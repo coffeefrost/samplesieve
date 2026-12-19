@@ -6,8 +6,6 @@
 
 - Made SSJ1 lock-file first creation race-safe: missing files are created exclusively and initialization writes byte zero without append mode. Added an eight-iteration simultaneous two-process regression test.
 
-- Added an interoperability crosswalk for the proposed v2 telemetry model, covering OPC UA source/server timestamps and 10-picosecond adjustments, Sparkplug metric versus payload timestamps and 8-bit sequence rollover semantics, and UCUM versioned unit terms. This is a design review only; no v2 schema or wire format is approved.
-
 - Added advisory cross-process writer exclusion for local SSJ1 journals using a persistent sibling lock file (`flock` on POSIX, one-byte `msvcrt` lock on Windows). Separate cooperating writers for the same resolved path are rejected; this is not a distributed lock.
 
 - Added an experimental SSJ1 local append-only chunk journal with sequenced STC1 frames, CRC-32 validation, explicit incomplete-tail detection, opt-in trailing-partial repair, per-instance thread safety, and persistent advisory writer exclusion for cooperating local processes. This is not a production or distributed durability guarantee.
