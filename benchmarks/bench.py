@@ -86,12 +86,21 @@ def verify_online(values: list[float], predicate: Predicate, tolerance: float) -
         if segment.mask_start_index != expected_mask_start:
             raise AssertionError("online predicate mask boundary is duplicated or missing")
         original = values[segment.start_index : segment.end_index + 1]
+        if segment.predicates != (predicate,):
+            raise AssertionError("online segment predicate metadata differs from the registered predicate")
         report = verify_online_segment(segment, original)
         if not report["passed"]:
             raise AssertionError(f"online segment verification failed at {segment.start_index}: {report}")
+        mask = dict(segment.masks).get(predicate.name)
+        mask_offset = segment.mask_start_index - segment.start_index
+        expected_mask = tuple(predicate.evaluate(value) for value in original[mask_offset:])
+        if mask != expected_mask:
+            raise AssertionError(f"online registered predicate mask differs at {segment.start_index}")
         maximum_error = max(maximum_error, report["numeric_max_error"])
         numeric_coverage += segment.sample_count - (1 if segment.start_index else 0)
-        mask_coverage += len(segment.masks[0][1])
+        if mask is None:
+            raise AssertionError("online segment omitted the registered predicate mask")
+        mask_coverage += len(mask)
         expected_start = segment.end_index
     if numeric_coverage != len(values) or mask_coverage != len(values):
         raise AssertionError(
