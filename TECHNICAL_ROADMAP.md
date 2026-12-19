@@ -162,6 +162,8 @@ See [Chunked processing and local journal profile](docs/STREAMING_CHUNKED_PROFIL
 
 ## Current execution order
 
+**Priority gate:** item 9 is the next milestone. Pause additional general-purpose format, connector, hosted-service, and algorithm expansion until customer interviews confirm a repeated, costly problem and at least one permissioned evaluation path.
+
 1. [x] Modernize CI and automated security checks (cross-platform Python matrix, CodeQL, Dependabot, pip-audit).
 2. [x] Correct benchmark documentation and publish the reviewed expanded benchmark artifact values; continue to label the evidence as synthetic and environment-specific.
 3. [x] Establish the USGS acquisition utility and manual workflow; retrieve and review the bounded sample next.
