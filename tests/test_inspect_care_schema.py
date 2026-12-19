@@ -93,7 +93,7 @@ def test_inspector_rejects_duplicate_recording_headers(tmp_path):
             write_table(zipped, prefix + "feature_description.csv", ["sensor_name", "statistics_type"], [["sensor_0", "average"]])
             zipped.writestr(
                 prefix + "datasets/0.csv",
-                "time_stamp;asset_id;id;train_test;status_type_id;sensor_0_avg;sensor_0_avg\\n",
+                "time_stamp;asset_id;id;train_test;status_type_id;sensor_0_avg;sensor_0_avg\n",
             )
     members = [
         f"CARE_To_Compare/Wind Farm {farm}/{name}"
