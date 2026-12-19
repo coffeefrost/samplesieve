@@ -7,30 +7,31 @@ from semtrace.core import Predicate, decode_numeric, query_mask
 from semtrace.studio import (
     build_output_csv,
     build_result,
-    parse_csv,
+    parse_csv_headers,
     parse_numeric_column,
 )
 
 
-def test_parse_csv_accepts_utf8_bom_and_preserves_rows():
-    headers, rows = parse_csv(b"\xef\xbb\xbftime,value\n2026-01-01,1.5\n2026-01-02,2.5\n")
-    assert headers == ["time", "value"]
-    assert len(rows) == 2
-    assert parse_numeric_column(rows, "value") == [1.5, 2.5]
+def test_parse_csv_accepts_utf8_bom_and_preserves_numeric_rows():
+    data = b"\xef\xbb\xbftime,value\n2026-01-01,1.5\n2026-01-02,2.5\n"
+    assert parse_csv_headers(data) == ["time", "value"]
+    assert parse_numeric_column(data, "value") == [1.5, 2.5]
 
 
 @pytest.mark.parametrize(
     ("data", "message"),
     [
+        (b"", "non-empty column headers"),
         (b"value\n", "no data rows"),
         (b"value,value\n1,2\n", "duplicate"),
         (b"value\n1,2\n", "more fields"),
         (b"value\n1\n\xff", "UTF-8"),
     ],
 )
-def test_parse_csv_rejects_ambiguous_or_invalid_input(data, message):
+def test_csv_parser_rejects_ambiguous_or_invalid_input(data, message):
     with pytest.raises(ValueError, match=message):
-        parse_csv(data)
+        headers = parse_csv_headers(data)
+        parse_numeric_column(data, headers[0])
 
 
 @pytest.mark.parametrize(
@@ -43,9 +44,9 @@ def test_parse_csv_rejects_ambiguous_or_invalid_input(data, message):
     ],
 )
 def test_numeric_column_fails_closed_on_bad_rows(raw, message):
-    _, rows = parse_csv(f"value\n1\n{raw}\n".encode())
+    data = f"value\n1\n{raw}\n".encode()
     with pytest.raises(ValueError, match=message):
-        parse_numeric_column(rows, "value")
+        parse_numeric_column(data, "value")
 
 
 def test_build_result_verifies_numeric_bound_and_exact_registered_mask():
@@ -77,7 +78,15 @@ def test_parse_csv_enforces_upload_limit(monkeypatch):
 
     monkeypatch.setattr(studio, "MAX_UPLOAD_BYTES", 3)
     with pytest.raises(ValueError, match="upload limit"):
-        parse_csv(b"value\\n1\\n")
+        parse_csv_headers(b"value\n1\n")
+
+
+def test_parse_csv_enforces_sample_limit(monkeypatch):
+    import semtrace.studio as studio
+
+    monkeypatch.setattr(studio, "MAX_SAMPLES", 1)
+    with pytest.raises(ValueError, match="sample limit"):
+        parse_numeric_column(b"value\n1\n2\n", "value")
 
 
 def test_output_csv_rejects_misaligned_sample_arrays():
