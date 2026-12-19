@@ -311,18 +311,18 @@ def summarize_rows(rows):
                 }
                 framed_size_change[codec] = 0.0
                 continue
-            smaller = sum(
+            framed_smaller = sum(
                 framed_by_channel[codec][channel] < raw_by_channel[channel]
                 for channel in raw_by_channel
             )
-            larger = sum(
+            framed_larger = sum(
                 framed_by_channel[codec][channel] > raw_by_channel[channel]
                 for channel in raw_by_channel
             )
             framed_channel_comparison[codec] = {
-                "smaller_than_raw_channels": smaller,
-                "equal_to_raw_channels": len(raw_by_channel) - smaller - larger,
-                "larger_than_raw_channels": larger,
+                "smaller_than_raw_channels": framed_smaller,
+                "equal_to_raw_channels": len(raw_by_channel) - framed_smaller - framed_larger,
+                "larger_than_raw_channels": framed_larger,
             }
             framed_size_change[codec] = (
                 (framed_totals[codec] / framed_totals["raw_zlib"] - 1) * 100
