@@ -226,6 +226,57 @@ def benchmark(data, profile, cycles, tolerances, repeats):
     return rows
 
 
+def summarize_rows(rows):
+    """Return reproducible aggregate size, fidelity, and timing summaries."""
+    summary = {}
+    fractions = sorted(
+        {row["tolerance_fraction_of_sampled_channel_range"] for row in rows},
+        key=float,
+    )
+    for fraction in fractions:
+        group = [
+            row for row in rows
+            if row["tolerance_fraction_of_sampled_channel_range"] == fraction
+        ]
+        raw_total = sum(row["zlib_raw_bytes"] for row in group)
+        samplesieve_total = sum(row["zlib_samplesieve_bytes"] for row in group)
+        by_channel = {}
+        for row in group:
+            totals = by_channel.setdefault(row["channel"], [0, 0])
+            totals[0] += row["zlib_samplesieve_bytes"]
+            totals[1] += row["zlib_raw_bytes"]
+        smaller = sum(samplesieve < raw for samplesieve, raw in by_channel.values())
+        larger = sum(samplesieve > raw for samplesieve, raw in by_channel.values())
+        summary[str(fraction)] = {
+            "result_rows": len(group),
+            "verified_rows": sum(bool(row["samplesieve_verified"]) for row in group),
+            "all_sampled_point_checks_passed": all(
+                bool(row["samplesieve_verified"]) for row in group
+            ),
+            "zlib_raw_bytes_total": raw_total,
+            "zlib_samplesieve_container_bytes_total": samplesieve_total,
+            "zlib_samplesieve_size_change_percent": (
+                (samplesieve_total / raw_total - 1) * 100 if raw_total else None
+            ),
+            "channels_with_smaller_samplesieve_output": smaller,
+            "channels_with_equal_output": len(by_channel) - smaller - larger,
+            "channels_with_larger_samplesieve_output": larger,
+            "median_samplesieve_encode_ms": statistics.median(
+                row["samplesieve_encode_median_ms"] for row in group
+            ),
+            "median_gorilla_encode_ms": statistics.median(
+                row["gorilla_encode_median_ms"] for row in group
+            ),
+            "median_chimp_encode_ms": statistics.median(
+                row["chimp_encode_median_ms"] for row in group
+            ),
+            "median_chimp128_encode_ms": statistics.median(
+                row["chimp128_encode_median_ms"] for row in group
+            ),
+        }
+    return summary
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--archive", type=Path, required=True)
@@ -271,7 +322,7 @@ def main():
         "repeats_after_one_warmup": args.repeats,
         "python": platform.python_version(),
         "documentation_excerpt": documentation[:1200],
-        "result_rows": len(rows),
+        "result_rows": len(rows),\n        "aggregate_summary_by_tolerance_fraction": summarize_rows(rows),
         "limitations": [
             "Only explicitly selected cycles are benchmarked; this is not a full 2,205-cycle evaluation.",
             "Channels and cycles are encoded independently at native sample counts; no resampling or concatenation.",
