@@ -137,10 +137,33 @@ jobs:
           --output usgs-independent-sample
       - name: Fail closed on data-quality or provenance issues
         run: python benchmarks/audit_usgs_sample.py usgs-independent-sample/manifest.json
+      - name: Fetch seven-day late-summer sample
+        run: >-
+          python benchmarks/fetch_usgs.py
+          --site USGS-01491000
+          --parameter 00060
+          --start 2024-09-01
+          --end 2024-09-08
+          --output usgs-late-summer
+      - name: Audit seven-day late-summer sample
+        run: python benchmarks/audit_usgs_sample.py usgs-late-summer/manifest.json
+      - name: Fetch seven-day early-spring sample
+        run: >-
+          python benchmarks/fetch_usgs.py
+          --site USGS-01491000
+          --parameter 00060
+          --start 2025-03-01
+          --end 2025-03-08
+          --output usgs-early-spring
+      - name: Audit seven-day early-spring sample
+        run: python benchmarks/audit_usgs_sample.py usgs-early-spring/manifest.json
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: usgs-independent-site-audit-${{ github.sha }}
-          path: usgs-independent-sample/
+          name: usgs-multiseason-site-audit-${{ github.sha }}
+          path: |
+            usgs-independent-sample/
+            usgs-late-summer/
+            usgs-early-spring/
           retention-days: 90
 
   security-audit:
