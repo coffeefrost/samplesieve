@@ -43,3 +43,31 @@ def test_audit_rejects_duplicate_columns(tmp_path):
 
     with pytest.raises(ValueError, match="duplicate column"):
         audit(source, expected_md5)
+
+
+def test_record_metadata_requires_exact_dataset_and_reports_license(tmp_path):
+    import json
+
+    from benchmarks.audit_kelmarsh_sample import load_record_metadata
+
+    metadata = tmp_path / "zenodo.json"
+    metadata.write_text(json.dumps({
+        "id": 15799719,
+        "metadata": {
+            "doi": "10.5281/zenodo.15799719",
+            "title": "Kelmarsh Power Data 2022",
+            "license": {"id": "cc-by-4.0", "title": "Creative Commons Attribution 4.0"},
+        },
+    }), encoding="utf-8")
+
+    result = load_record_metadata(metadata)
+
+    assert result["license_id"] == "cc-by-4.0"
+    assert result["license_metadata_present"] is True
+
+    metadata.write_text(json.dumps({
+        "id": 1,
+        "metadata": {"doi": "10.5281/zenodo.15799719"},
+    }), encoding="utf-8")
+    with pytest.raises(ValueError, match="record ID"):
+        load_record_metadata(metadata)
