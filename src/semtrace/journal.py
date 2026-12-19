@@ -97,14 +97,19 @@ def _acquire_process_lock(lock_path: Path) -> BinaryIO:
     except FileExistsError:
         lock_file = open(lock_path, "r+b")
     try:
-        # Acquire the OS lock before initializing the byte. Otherwise a second
-        # process can observe the newly-created, still-empty file and race the
-        # creator by writing its own initialization byte before either process
-        # owns the lock.
-        lock_file.seek(0)
         if os.name == "nt":
             import msvcrt
 
+            # Windows byte-range locking needs the byte to exist. Initialize
+            # it at offset zero before locking; simultaneous initializers write
+            # the same byte (never append), so this operation is idempotent.
+            lock_file.seek(0, os.SEEK_END)
+            if lock_file.tell() == 0:
+                lock_file.seek(0)
+                lock_file.write(b"\\x00")
+                lock_file.flush()
+                os.fsync(lock_file.fileno())
+            lock_file.seek(0)
             try:
                 msvcrt.locking(lock_file.fileno(), msvcrt.LK_NBLCK, 1)
             except OSError as exc:
@@ -114,6 +119,9 @@ def _acquire_process_lock(lock_path: Path) -> BinaryIO:
         elif os.name == "posix":
             import fcntl
 
+            # POSIX flock works on an empty file. Acquire it before writing
+            # the initialization byte so only its owner initializes the file.
+            lock_file.seek(0)
             try:
                 fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
             except OSError as exc:
@@ -122,18 +130,16 @@ def _acquire_process_lock(lock_path: Path) -> BinaryIO:
                         f"another ChunkJournal writer already holds {lock_path}"
                     ) from exc
                 raise JournalError(f"could not acquire journal process lock {lock_path}") from exc
+
+            lock_file.seek(0, os.SEEK_END)
+            if lock_file.tell() == 0:
+                lock_file.seek(0)
+                lock_file.write(b"\\x00")
+                lock_file.flush()
+                os.fsync(lock_file.fileno())
         else:
             raise JournalError(f"journal process locking is unsupported on os.name={os.name!r}")
 
-        # Keep this file permanently: deleting it while a process is holding
-        # the lock could let another process lock a different inode. The
-        # exclusive OS lock makes first-time initialization single-writer.
-        lock_file.seek(0, os.SEEK_END)
-        if lock_file.tell() == 0:
-            lock_file.seek(0)
-            lock_file.write(b"\x00")
-            lock_file.flush()
-            os.fsync(lock_file.fileno())
         lock_file.seek(0)
         return lock_file
     except Exception:
