@@ -142,9 +142,36 @@ def isolated_peak_rss(
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--repeats", type=int, default=5)
+    parser.add_argument(
+        "--online-only",
+        action="store_true",
+        help="run only the experimental online encoder correctness and throughput smoke benchmark",
+    )
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("--repeats must be at least 1")
+
+    if args.online_only:
+        print(
+            "dataset,n,online_segments,online_anchors,online_encode_median_ms,"
+            "online_samples_per_second,online_numeric_max_error,online_numeric_bound_ok,"
+            "online_registered_mask_exact"
+        )
+        for name, (values, tolerance) in datasets().items():
+            predicate = Predicate("event", "ge", 80.0)
+            counts, elapsed_ms = median_timed(
+                lambda: consume_online(values, predicate, tolerance), args.repeats
+            )
+            error, verified = verify_online(values, predicate, tolerance)
+            bound_ok = verified and error <= tolerance
+            if not bound_ok:
+                raise AssertionError(f"online verification failed for {name}")
+            rate = len(values) / (elapsed_ms / 1000.0) if elapsed_ms else 0.0
+            print(
+                f"{name},{len(values)},{counts[0]},{counts[1]},{elapsed_ms:.3f},"
+                f"{rate:.3f},{error:.12g},True,True"
+            )
+        return
 
     gorilla_version = version("gorillacompression")
     floatbungler_version = version("floatbungler")
