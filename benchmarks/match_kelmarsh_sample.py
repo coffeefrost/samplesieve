@@ -10,7 +10,6 @@ import argparse
 import csv
 import hashlib
 import io
-import itertools
 import json
 import math
 import zipfile
@@ -90,10 +89,11 @@ def compare_rows(
     row_matches = 0
     turbine_count = 0
 
-    for sample, turbine in itertools.zip_longest(sample_rows, turbine_rows):
-        if turbine is None or sample is None:
-            break
+    for index, turbine in enumerate(turbine_rows):
         turbine_count += 1
+        if index >= len(sample_rows):
+            continue
+        sample = sample_rows[index]
         timestamp_ok = (
             normalize_timestamp(sample.get(TIMESTAMP_SAMPLE_COLUMN))
             == normalize_timestamp(turbine.get(TIMESTAMP_TURBINE_COLUMN))
