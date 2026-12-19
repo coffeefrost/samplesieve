@@ -130,7 +130,7 @@ def build_output_csv(
     # Prefix those names with an apostrophe so the downloaded report opens as text.
     export_mask_names = [
         "'" + name
-        if name.lstrip(" \\t\\r\\n").startswith(("=", "+", "-", "@"))
+        if name.lstrip().startswith(("=", "+", "-", "@"))
         else name
         for name in mask_names
     ]

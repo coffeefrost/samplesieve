@@ -98,10 +98,18 @@ def test_output_csv_rejects_headers_that_collide_or_are_ambiguous():
         build_output_csv([1.0], [1.0], {"Alarm": (True,), "alarm": (False,)})
 
 
-def test_output_csv_neutralizes_formula_like_predicate_headers():
-    data = build_output_csv([1.0], [1.0], {" =HYPERLINK(\\\"https://example.invalid\\\")": (True,)})
+@pytest.mark.parametrize(
+    "name",
+    [
+        " =HYPERLINK(\\\"https://example.invalid\\\")",
+        "\\t=SUM(1,1)",
+        "\\r\\n@malicious",
+    ],
+)
+def test_output_csv_neutralizes_formula_like_predicate_headers(name):
+    data = build_output_csv([1.0], [1.0], {name: (True,)})
     headers = next(csv.reader(io.StringIO(data.decode("utf-8"))))
-    assert headers[-1].startswith("' =HYPERLINK(")
+    assert headers[-1].startswith("'")
 
 def test_output_csv_rejects_misaligned_sample_arrays():
     with pytest.raises(ValueError, match="sample counts"):
