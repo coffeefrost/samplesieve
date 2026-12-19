@@ -11,7 +11,7 @@ def make_archive(path: Path, members: dict[str, bytes]) -> str:
     with ZipFile(path, "w") as zipped:
         for name, content in members.items():
             zipped.writestr(name, content)
-    return hashlib.md5(path.read_bytes()).hexdigest()
+    return hashlib.md5(path.read_bytes(), usedforsecurity=False).hexdigest()
 
 
 def test_archive_audit_checks_inventory_crc_and_hash(tmp_path):
@@ -62,7 +62,7 @@ def test_archive_audit_rejects_duplicate_members(tmp_path):
     with ZipFile(archive, "w") as zipped:
         zipped.writestr("same.txt", b"one")
         zipped.writestr("same.txt", b"two")
-    digest = hashlib.md5(archive.read_bytes()).hexdigest()
+    digest = hashlib.md5(archive.read_bytes(), usedforsecurity=False).hexdigest()
     with pytest.raises(ValueError, match="duplicate"):
         audit_archive(archive, expected_files=["same.txt"], expected_md5=digest, expected_size=archive.stat().st_size)
 
@@ -73,3 +73,21 @@ def test_pinned_care_manifest_has_expected_recording_distribution():
     assert sum("Wind Farm A/datasets/" in name for name in EXPECTED_FILES) == 22
     assert sum("Wind Farm B/datasets/" in name for name in EXPECTED_FILES) == 15
     assert sum("Wind Farm C/datasets/" in name for name in EXPECTED_FILES) == 58
+
+
+def test_archive_audit_rejects_wrong_size(tmp_path):
+    archive = tmp_path / "care.zip"
+    digest = make_archive(archive, {"a.txt": b"ok"})
+    with pytest.raises(ValueError, match="size mismatch"):
+        audit_archive(archive, expected_files=["a.txt"], expected_md5=digest, expected_size=archive.stat().st_size + 1)
+
+
+def test_archive_audit_rejects_corrupt_member_crc(tmp_path):
+    archive = tmp_path / "care.zip"
+    make_archive(archive, {"a.txt": b"payload" * 100})
+    content = bytearray(archive.read_bytes())
+    content[40] ^= 0x01
+    archive.write_bytes(content)
+    digest = hashlib.md5(archive.read_bytes(), usedforsecurity=False).hexdigest()
+    with pytest.raises(ValueError, match="ZIP CRC failure"):
+        audit_archive(archive, expected_files=["a.txt"], expected_md5=digest, expected_size=archive.stat().st_size)
