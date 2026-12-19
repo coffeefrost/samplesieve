@@ -13,4 +13,17 @@ from .streaming import (
     iter_encode_chunks,
 )
 
-__all__ = ["EncodedStream", "Predicate", "decode_numeric", "encode", "from_bytes", "query_mask", "to_bytes", "verify", "iter_encode_chunks", "ChunkInputError", "ChunkSourceError", "ChunkEncodingError"]
+__all__ = [
+    "EncodedStream",
+    "Predicate",
+    "decode_numeric",
+    "encode",
+    "from_bytes",
+    "query_mask",
+    "to_bytes",
+    "verify",
+    "iter_encode_chunks",
+    "ChunkInputError",
+    "ChunkSourceError",
+    "ChunkEncodingError",
+]

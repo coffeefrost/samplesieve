@@ -162,7 +162,8 @@ def test_iterator_rejects_invalid_sample_before_consuming_later_source_values():
 )
 def test_iterator_validates_each_sample_with_batch_encoder_rules(invalid):
     chunks = iter_encode_chunks([1.0, invalid, 2.0], max_samples=3)
-    expected = "finite numbers" if isinstance(invalid, (bool, str, bytes, bytearray)) or isinstance(invalid, int) else "finite"
+    is_textual_or_integer = isinstance(invalid, (bool, str, bytes, bytearray, int))
+    expected = "finite numbers" if is_textual_or_integer else "finite"
     with pytest.raises(ValueError, match=expected):
         next(chunks)
 

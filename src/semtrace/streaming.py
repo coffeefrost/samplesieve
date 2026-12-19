@@ -21,7 +21,13 @@ from .core import (
 class ChunkInputError(ValueError):
     """Invalid source sample; exposes the valid buffered prefix and rejected value."""
 
-    def __init__(self, message: str, *, pending_samples: tuple[float, ...], rejected_value: object) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        pending_samples: tuple[float, ...],
+        rejected_value: object,
+    ) -> None:
         super().__init__(message)
         self.pending_samples = pending_samples
         self.rejected_value = rejected_value
@@ -43,7 +49,11 @@ class ChunkEncodingError(RuntimeError):
         self.pending_samples = pending_samples
 
 
-def _encode_chunk(chunk: list[float], predicates: tuple[Predicate, ...], tolerance: float) -> EncodedStream:
+def _encode_chunk(
+    chunk: list[float],
+    predicates: tuple[Predicate, ...],
+    tolerance: float,
+) -> EncodedStream:
     try:
         return encode(chunk, predicates, tolerance)
     except Exception as exc:
@@ -68,8 +78,10 @@ def iter_encode_chunks(
 
     The iterator is pull-based: it does not request samples for the next chunk
     until the consumer asks for the next result. Empty input yields no chunks.
-    A source or encoding error is raised; an incomplete final chunk is never
-    yielded as if it had been encoded successfully.
+    Invalid samples raise ChunkInputError and retain the valid pending prefix
+    plus the rejected value. Source and encoding failures raise ChunkSourceError
+    or ChunkEncodingError with pending_samples attached for explicit recovery.
+    An incomplete final chunk is never yielded as a successful encoded result.
 
     This bounds the input-sample buffer, not total process RSS or memory held
     by results retained by the caller. The consumer owns persistence,
