@@ -134,7 +134,7 @@ def test_event_metrics_reports_onset_offset_duration_and_temporal_overlap():
     assert result["matched_event_count"] == 1
     assert result["mean_absolute_onset_error_samples"] == 0.0
     assert result["mean_absolute_offset_error_samples"] == 2.0
-    assert result["mean_absolute_duration_error_samples"] == 1.0
+    assert result["mean_absolute_duration_error_samples"] == 2.0
     assert result["mean_temporal_iou"] == pytest.approx(1 / 3)
     assert result["matched_event_details"] == [{
         "reference_start": 1,
@@ -143,7 +143,7 @@ def test_event_metrics_reports_onset_offset_duration_and_temporal_overlap():
         "observed_stop": 2,
         "absolute_onset_error_samples": 0,
         "absolute_offset_error_samples": 2,
-        "absolute_duration_error_samples": 1,
+        "absolute_duration_error_samples": 2,
         "temporal_iou": pytest.approx(1 / 3),
     }]
 
