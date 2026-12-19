@@ -85,3 +85,34 @@ def test_archive_rejects_unrecognized_single_column_csv(tmp_path):
         output.writestr("data.csv", "# export note\njust one column\n")
     with pytest.raises(ValueError, match="could not identify"):
         inspect_archive(archive)
+
+
+def test_mapping_review_flags_power_signal_with_energy_unit():
+    from benchmarks.audit_kelmarsh_source import review_signal_mapping
+
+    mapping = {
+        "records": [{
+            "Greenbyte Signal ID": "5",
+            "Greenbyte Title": "Power",
+            "Manufacturer Title": "Actual value of active power",
+            "Unit": "kWh",
+        }]
+    }
+    flags = review_signal_mapping(mapping)
+    assert len(flags) == 1
+    assert flags[0]["signal_id"] == "5"
+    assert "confirm source semantics" in flags[0]["issue"]
+
+
+def test_mapping_review_does_not_flag_active_power_with_kw():
+    from benchmarks.audit_kelmarsh_source import review_signal_mapping
+
+    mapping = {
+        "records": [{
+            "Greenbyte Signal ID": "5",
+            "Greenbyte Title": "Power",
+            "Manufacturer Title": "Actual value of active power",
+            "Unit": "kW",
+        }]
+    }
+    assert review_signal_mapping(mapping) == []
