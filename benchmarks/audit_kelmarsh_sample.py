@@ -87,17 +87,26 @@ def audit(path: Path, expected_md5: str = EXPECTED_MD5) -> dict:
         valid = timestamp_valid[name]
         if valid < max(1, math.ceil(row_count * 0.95)):
             continue
-        deltas = [(right - left).total_seconds() for left, right in zip(values, values[1:])]
+        awareness = [
+            value.tzinfo is not None and value.utcoffset() is not None
+            for value in values
+        ]
+        timezone_consistent = len(set(awareness)) <= 1
+        deltas = (
+            [(right - left).total_seconds() for left, right in zip(values, values[1:])]
+            if timezone_consistent else []
+        )
         positive = [delta for delta in deltas if delta > 0]
         sorted_positive = sorted(positive)
         timestamp_candidates.append({
             "column": name,
+            "display_name": name if name else "<unnamed>",
+            "header_is_blank": not bool(name),
             "valid_timestamp_count": valid,
-            "timezone_aware_count": sum(
-                value.tzinfo is not None and value.utcoffset() is not None for value in values
-            ),
-            "strictly_increasing": all(delta > 0 for delta in deltas),
-            "duplicate_or_reversed_steps": sum(delta <= 0 for delta in deltas),
+            "timezone_aware_count": sum(awareness),
+            "timezone_consistent": timezone_consistent,
+            "strictly_increasing": all(delta > 0 for delta in deltas) if timezone_consistent else None,
+            "duplicate_or_reversed_steps": sum(delta <= 0 for delta in deltas) if timezone_consistent else None,
             "first": values[0].isoformat(),
             "last": values[-1].isoformat(),
             "min_positive_interval_seconds": min(positive) if positive else None,
@@ -105,7 +114,7 @@ def audit(path: Path, expected_md5: str = EXPECTED_MD5) -> dict:
                 sorted_positive[len(sorted_positive) // 2] if sorted_positive else None
             ),
             "max_positive_interval_seconds": max(positive) if positive else None,
-            "gap_count_over_10_minutes": sum(delta > 600 for delta in positive),
+            "gap_count_over_10_minutes": sum(delta > 600 for delta in positive) if timezone_consistent else None,
         })
 
     return {
@@ -124,7 +133,11 @@ def audit(path: Path, expected_md5: str = EXPECTED_MD5) -> dict:
         "csv": {
             "row_count": row_count,
             "columns": columns,
-            "numeric_summary": numeric,
+            "numeric_summary": {
+                name: summary
+                for name, summary in numeric.items()
+                if name not in {item["column"] for item in timestamp_candidates}
+            },
             "timestamp_candidates": timestamp_candidates,
         },
         "interpretation_limits": [
