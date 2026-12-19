@@ -78,6 +78,7 @@ def compare_rows(
             "paired_numeric": 0,
             "both_missing": 0,
             "missingness_mismatch": 0,
+            "non_numeric": 0,
             "exact_matches": 0,
             "within_tolerance_matches": 0,
             "max_absolute_difference": 0.0,
@@ -103,14 +104,22 @@ def compare_rows(
         all_values_ok = True
 
         for name in VALUE_COLUMNS:
-            left = parse_number(sample.get(name))
-            right = parse_number(turbine.get(name))
+            raw_left = sample.get(name)
+            raw_right = turbine.get(name)
+            left_blank = raw_left is None or not raw_left.strip()
+            right_blank = raw_right is None or not raw_right.strip()
             stats = field_stats[name]
-            if left is None and right is None:
+            if left_blank and right_blank:
                 stats["both_missing"] += 1
                 continue
-            if left is None or right is None:
+            if left_blank or right_blank:
                 stats["missingness_mismatch"] += 1
+                all_values_ok = False
+                continue
+            left = parse_number(raw_left)
+            right = parse_number(raw_right)
+            if left is None or right is None:
+                stats["non_numeric"] += 1
                 all_values_ok = False
                 continue
             stats["paired_numeric"] += 1
@@ -150,7 +159,8 @@ def iter_turbine_rows(archive: zipfile.ZipFile, member: zipfile.ZipInfo):
         text = io.TextIOWrapper(binary, encoding="utf-8-sig", newline="")
         for _ in range(schema["header_line_number"] - 1):
             next(text, None)
-        reader = csv.DictReader(text, delimiter=",")
+        delimiter = { "comma": ",", "semicolon": ";", "tab": "\\t" }[schema["delimiter"]]
+        reader = csv.DictReader(text, delimiter=delimiter)
         if reader.fieldnames != schema["columns"]:
             raise ValueError(f"{member.filename}: header changed between schema and data pass")
         yield from reader
