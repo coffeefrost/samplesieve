@@ -3,7 +3,7 @@
 **Project:** SampleSieve  
 **Repository:** https://github.com/coffeefrost/samplesieve  
 **Checkpoint reviewed:** 2026-12-19  
-**Main commit at checkpoint:** `744a5240356a9ae049a163f91081a4eed2e4aaa2` (PR #38; post-merge main validation is being tracked separately)  
+**Main commit at checkpoint:** `744a5240356a9ae049a163f91081a4eed2e4aaa2` (PR #38; post-merge tests, CodeQL, and Workflow security passed)  
 **Product maturity:** experimental Python reference codec; not production-ready.
 
 This file is the continuity record for future engineering sessions. Update it whenever a material decision, verified result, or project status changes. The repository and its tests are the source of truth; never infer completion from this checkpoint alone.
@@ -16,7 +16,7 @@ Package/import/CLI compatibility remains `semtrace` for the 0.2.x line. Do not r
 
 ## Verified engineering state
 
-## 2026-12-19 engineering updates
+### 2026-12-19 engineering updates
 
 - **PR #36 — experimental chunk iterator:** merged as `f046f7ede4acc9d7082c82af5ccb8bbfbafebae1`. Added public `iter_encode_chunks` with default 1,024-sample chunks, pull-based source consumption, immediate sample normalization, and explicit `ChunkInputError`, `ChunkSourceError`, and `ChunkEncodingError` carrying pending samples for recovery decisions. Exact head passed all 15 OS/Python test combinations, package build/twine checks, benchmark, 10,000-run fuzz smoke, dependency audit, CodeQL, and Workflow security. This is not a durable streaming agent and does not bound total process RSS.
 - **PR #37 — lower routine PR CI load:** merged as `bb12a426b30141291cd7e03db9d4c6104b025702`. Ordinary PRs now run the core test suite on Ubuntu/Python 3.11 and 3.15, security audit, and 1,000-run fuzz smoke. The full 3-OS × 5-Python compatibility matrix, 10,000-run fuzz pass, and benchmark remain scheduled/manual. Exact PR head passed its two core lanes, fuzz smoke, dependency audit, CodeQL, and Workflow security.
