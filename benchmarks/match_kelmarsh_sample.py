@@ -95,9 +95,13 @@ def compare_rows(
         if index >= len(sample_rows):
             continue
         sample = sample_rows[index]
+        sample_timestamp = normalize_timestamp(sample.get(TIMESTAMP_SAMPLE_COLUMN))
+        turbine_timestamp = normalize_timestamp(turbine.get(TIMESTAMP_TURBINE_COLUMN))
+        # Two absent timestamps are not evidence of row identity.
         timestamp_ok = (
-            normalize_timestamp(sample.get(TIMESTAMP_SAMPLE_COLUMN))
-            == normalize_timestamp(turbine.get(TIMESTAMP_TURBINE_COLUMN))
+            sample_timestamp is not None
+            and turbine_timestamp is not None
+            and sample_timestamp == turbine_timestamp
         )
         timestamp_matches += int(timestamp_ok)
         timestamp_mismatches += int(not timestamp_ok)
