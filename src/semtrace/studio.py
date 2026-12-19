@@ -162,6 +162,7 @@ def main() -> int:
     return subprocess.call([
         sys.executable, "-m", "streamlit", "run", str(Path(__file__).resolve()),
         "--server.address=127.0.0.1",
+        f"--server.maxUploadSize={MAX_UPLOAD_BYTES // (1024 * 1024)}",
         "--browser.gatherUsageStats=false",
     ])
 
