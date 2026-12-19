@@ -37,8 +37,8 @@ References:
 - [x] Resource ceilings for sample count, predicate count, mask cells, metadata, container size, and encoder work.
 - [x] Property-based round-trip tests and malformed-container regression tests.
 - [x] Explicit documentation that CRC-32 is not authentication.
-- [ ] Independent implementation or conformance vectors for the binary format.
-- [ ] Adversarial numeric corpus: subnormals, signed zero, extreme magnitudes, threshold equality, and interpolation boundaries.
+- [ ] Independent implementation or conformance vectors for the binary format. PR #31 adds an initial fixed STC1 golden vector; broader cross-language vectors remain open until independently reviewed.
+- [ ] Adversarial numeric corpus: subnormals, signed zero, extreme magnitudes, threshold equality, and interpolation boundaries. PR #31 adds an initial Python regression corpus; merge remains gated on passing CI.
 - [ ] Differential tests across supported Python versions and architectures.
 - [ ] Consistent numeric input and threshold coercion policy, documented and tested.
 
