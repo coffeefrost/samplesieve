@@ -58,7 +58,8 @@ References:
 - [ ] Compare with native deadband and compression options in a real target database.
 - [x] Add a standard-library USGS OGC API downloader, pagination, raw-page preservation, SHA-256 manifest, bounded-memory CSV export, redirect-host validation, unit tests, and manual GitHub Actions acquisition workflow.
 - [x] Execute and review the first real USGS retrieval: 577 approved 15-minute observations from USGS-01646500 / parameter 00060, with source-page and derived-CSV hashes recorded. PR #20 adds a same-series comparison against a bounded previous-Snapshot research reference. This is one short hydrology series only; multi-site, seasonal, irregular/missing-data, and industrial evaluation remain open.
-- [x] Use real public telemetry with exact query, source, retrieval date, checksum, preprocessing, qualifiers, missing-value policy, and attribution for the first USGS sample. [ ] Expand to multiple sites/seasons and missing/irregular sampling regimes.
+- [x] Use real public telemetry with exact query, source, retrieval date, checksum, preprocessing, qualifiers, missing-value policy, and attribution for the first USGS sample.
+- [ ] Expand evaluation to multiple sites/seasons, sampling cadences, signal regimes, and missing/irregular data.
 - [ ] Publish negative results and regressions as well as wins.
 
 ### Real-data candidate
