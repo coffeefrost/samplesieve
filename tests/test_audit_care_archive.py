@@ -4,7 +4,7 @@ from zipfile import ZipFile
 
 import pytest
 
-from benchmarks.audit_care_archive import audit_archive
+from benchmarks.audit_care_archive import EXPECTED_FILES, audit_archive
 
 
 def make_archive(path: Path, members: dict[str, bytes]) -> str:
@@ -65,3 +65,11 @@ def test_archive_audit_rejects_duplicate_members(tmp_path):
     digest = hashlib.md5(archive.read_bytes()).hexdigest()
     with pytest.raises(ValueError, match="duplicate"):
         audit_archive(archive, expected_files=["same.txt"], expected_md5=digest, expected_size=archive.stat().st_size)
+
+
+def test_pinned_care_manifest_has_expected_recording_distribution():
+    assert len(EXPECTED_FILES) == 103
+    assert sum("/datasets/" in name for name in EXPECTED_FILES) == 95
+    assert sum("Wind Farm A/datasets/" in name for name in EXPECTED_FILES) == 22
+    assert sum("Wind Farm B/datasets/" in name for name in EXPECTED_FILES) == 15
+    assert sum("Wind Farm C/datasets/" in name for name in EXPECTED_FILES) == 58
